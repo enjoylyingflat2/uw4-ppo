@@ -100,32 +100,33 @@ public sealed partial class PortManager
         RefitIntent intent = ForcedRefitIntent ?? RefitIntent.Auto;
         bool war = intent == RefitIntent.War || (intent == RefitIntent.Auto && WarRefitWanted?.Invoke() == true);
 
+        bool rapidPortUpgrade = WarConfig && W.Towns[town].MilitaryDev >= 7000
+            && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) == 2 && s.CannonId < 5);
+        long effWarGold = rapidPortUpgrade ? Math.Min(WarRefitGold, 250000) : WarRefitGold;
+
         // 明確要求商船擴艙，或一般模式尚未要改戰艦時：優先免費／低價把貨艙擴到 5 格（含萬用追加艙 21/22 與伍丁 3 號船兵員室），並順手追加帆。
-        if (intent == RefitIntent.MerchantCargo || (intent == RefitIntent.Auto && !(war && _bs.Gold >= WarRefitGold)))
+        if (intent == RefitIntent.MerchantCargo || (intent == RefitIntent.Auto && !(war && _bs.Gold >= effWarGold)))
         {
             if (PlanMerchantCargoRefit(town, allowSails: !Phase40Flags.NoSail && _bs.Gold >= SailRefitMinGold,
                     allowDowngradeWarship: intent == RefitIntent.MerchantCargo))
                 return;
         }
-        // 僅追加帆（門檻由 15 萬降至 3 萬，每面帆僅約 1,000 金；保留阿拉伯縱帆主帆，避免手動逆風與海戰撤退縱帆力暴跌 67%！）。
-        if (intent == RefitIntent.SailsOnly || (intent == RefitIntent.Auto && !Phase40Flags.NoWarRefit && !Phase40Flags.NoSail && !(war && _bs.Gold >= WarRefitGold) && _bs.Gold >= SailRefitMinGold && _bs.ElapsedDays - _lastSailPlanDay >= 60))
+        // 僅追加帆（門檻由 15 萬降至 3 萬，每面帆僅約 1,000 金）。
+        if (intent == RefitIntent.SailsOnly || (intent == RefitIntent.Auto && !Phase40Flags.NoWarRefit && !Phase40Flags.NoSail && !(war && _bs.Gold >= effWarGold) && _bs.Gold >= SailRefitMinGold && _bs.ElapsedDays - _lastSailPlanDay >= 60))
         {
             PlanSailRefit(town);
             return;
         }
         if (intent is RefitIntent.MerchantCargo or RefitIntent.SailsOnly) return;
-        bool rapidPortUpgrade = WarConfig && W.Towns[town].MilitaryDev >= 7000
-            && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) == 2 && s.CannonId < 5);
         bool cannonUp = WarConfig && W.Towns[town].MilitaryDev >= 5000 && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) == 2 && s.CannonId < R.Shipyard.AvailableCannonTypesCount(W.Towns[town].MilitaryDev) - 1);
-        long effWarGold = rapidPortUpgrade ? Math.Min(WarRefitGold, 250000) : WarRefitGold;
-        if ((!war && !rapidPortUpgrade) || _bs.Gold < effWarGold || (_bs.ElapsedDays - _lastRefitPlanDay < 30 && !cannonUp && intent != RefitIntent.War)) return;
+        if (!war || _bs.Gold < effWarGold || (_bs.ElapsedDays - _lastRefitPlanDay < 30 && !cannonUp && !rapidPortUpgrade && intent != RefitIntent.War)) return;
         try
         {
             RuleBook r = R;
             int mil = W.Towns[town].MilitaryDev;
             int bestCannon = r.Shipyard.AvailableCannonTypesCount(mil) - 1;
-            // 預算＝存款 − Max(100 萬, 安全週轉金×2)（主線買勢力值、投資要留錢）；若已站在 7,000 軍港直接補裝連射砲 #5，僅留 12 萬週轉金，絕不帶著 #4 砲出遠門！
-            _refitKeepGold = rapidPortUpgrade ? Math.Max(120000, SafetyReserve * 2) : Math.Max(WarRefitKeep, SafetyReserve * 2);
+            // 預算＝存款 − Max(100 萬, 安全週轉金×2)（主線買勢力值、投資要留錢）；但人已站在 7000 軍港換 #5 連射砲時放寬保留金至 12 萬立即裝滿！
+            _refitKeepGold = rapidPortUpgrade ? Math.Max(120000, SafetyReserve) : Math.Max(WarRefitKeep, SafetyReserve * 2);
             long budget = SpendableRefitGold;
             // 依艦隊順序（旗艦優先：旗艦沉＝GameOver）逐艘分配預算；120 天內改過的船不再改（除非之後更有錢再規劃）。
             var ships = _bs.PlayerFleet.ShipInstanceIds.Where(id => id != Uw4Constants.NO_SHIP && id < W.Ships.Length).Select(id => (int)id)
@@ -291,28 +292,31 @@ public sealed partial class PortManager
                 if (_cargoRefitDay.TryGetValue(id, out long cd) && _bs.ElapsedDays - cd < 30) continue;
                 Ship ship = W.Ships[id];
                 byte[] cur = ship.RoomTypes;
-                // Auto 模式下，已經改裝成戰艦的大型船（≥3 砲台、大型船已加裝甲、或已做過戰艦改造）絕不降級改回商船；
-                // 但開局自帶裝甲的中型船（如伍丁 3 號船 #25 eq=212）在早期和平期允許拆砲擴為 5 貨艙＋3 物資倉！
-                bool isWarship = CountOf(cur, 8) >= 3 || _refitDay.ContainsKey(id) || (r.Ships.SizeClass(ship) == 2 && (ship.EquipmentFlags & 0b1100) != 0);
+                // Auto 模式下，已經改裝成戰艦的船（≥3 砲台、大型船已加裝甲、或已做過戰艦改造）絕不降級改回商船。
+                // 方案 B 開局時檢查 SizeClass == 2，避免伍丁 Day-0 3 號中型船 #25 (eq=212) 被誤判為戰艦而無法免費改 5 貨艙！
+                bool armorWarship = PreferSchemeBOpening
+                    ? (r.Ships.SizeClass(ship) == 2 && (ship.EquipmentFlags & 0b1100) != 0)
+                    : (ship.EquipmentFlags & 0b1100) != 0;
+                bool isWarship = CountOf(cur, 8) >= 3 || armorWarship || _refitDay.ContainsKey(id);
                 if (!allowDowngradeWarship && isWarship) continue;
                 int curK = CountOf(cur, 10);
-                if (curK >= 5) continue;
+                bool earlyStripGuns = PreferSchemeBOpening && !AtWarAny() && _bs.ElapsedDays < 450 && ship.CannonId <= 3;
+                if (curK >= 5 && !(earlyStripGuns && CountOf(cur, 8) > 0)) continue;
 
                 bool figure = ShipyardRules.FigureheadOf(ship) != null;
                 byte[] target = (byte[])cur.Clone();
                 int k = curK;
+                int minMerchantSup = PreferSchemeBOpening ? (r.Ships.SizeClass(ship) >= 1 ? 3 : 2) : 0;
 
-                // 若原本精簡續航低於 22 天，或中大型船物資倉少於 3 間（艦隊共用儲水糧池，#25 僅 2 間物資倉會拖垮整個主力艦隊續航！），
-                // 優先把空餘兵員室／萬用艙（前期和平跑商期也含無用低階砲台 8，拆砲退錢又每間省 20 名必要水手！）改成物資倉庫（9）補齊 3 間救回全隊續航，再擴充貨艙（10）至滿格 5 格！
-                bool earlyStripGuns = !AtWarAny() && _bs.ElapsedDays < 450 && ship.CannonId <= 3;
-                int minMerchantSup = r.Ships.SizeClass(ship) >= 1 ? 3 : 2;
+                // 若原本精簡續航低於 22 天（例如 2 物資倉小船 t25/t26），優先把空餘兵員室／萬用艙（方案 B 和平前期含低階砲台 8）改成物資倉庫（9）救回續航，再擴充貨艙（10）！
                 for (int i = 0; i < target.Length; i++)
                 {
                     if (figure && i == 4) continue;
-                    if (target[i] is not (7 or 21 or 22) && !(earlyStripGuns && target[i] == 8)) continue;
+                    bool convertible = target[i] is (7 or 21 or 22) || (earlyStripGuns && target[i] == 8);
+                    if (!convertible) continue;
                     var tmpCheck = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = ship.EquipmentFlags, SailConfig = ship.SailConfig, RoomTypes = target };
                     double curSupRange = LeanRange(CountOf(target, 9), r.Ships.RequiredCrew(tmpCheck));
-                    if (CountOf(target, 9) < minMerchantSup || curSupRange < 22.0)
+                    if (curSupRange < 22.0 || CountOf(target, 9) < minMerchantSup)
                     {
                         target[i] = 9;
                     }
@@ -320,6 +324,10 @@ public sealed partial class PortManager
                     {
                         target[i] = 10;
                         k++;
+                    }
+                    else if (earlyStripGuns && target[i] == 8)
+                    {
+                        target[i] = 9;
                     }
                 }
                 // 僅當上層明確指定 MerchantCargo 且物資倉富餘（≥4 且轉完精簡續航仍 ≥28 天）時，才額外轉 1 間以上多餘物資倉。
@@ -342,7 +350,7 @@ public sealed partial class PortManager
                     }
                 }
 
-                if (k <= curK) continue;
+                if (k <= curK && target.SequenceEqual(cur)) continue;
 
                 // 順手在同一趟造船廠改造加上便宜追加帆（省一次 2 天工期）。
                 byte[] sail = ship.SailConfig;
@@ -403,29 +411,17 @@ public sealed partial class PortManager
 
     private long _lastSailPlanDay = -9999;
 
-    /// <summary>Core AbilityRules 測量室（艙室 3）有效測量 ≥ 120：已解鎖自動航行，翻成全橫帆 [15,15,15] 可讓自動航行非頂風基速 21→27（+28.6%）。</summary>
-    private bool HasAutoSailSurveyor()
-    {
-        try
-        {
-            int surv = CabinPerson(SurveyRoom);
-            return surv >= 0 && R.Ability.GetPersonStat(surv, 3, SurveyRoom, 0) >= 120;
-        }
-        catch { return false; }
-    }
-
     /// <summary>
     /// 追加帆：每根有帆的桅加頂帆（bit 4，橫帆力 +3、必要水手 +2）與三角帆（bit 8，縱帆力 +4、必要水手 +1）——ShipRules.SailPower／RequiredCrew。
-    /// 若已解鎖自動航行（preferSquare=true），同時把縱帆主帆翻為橫帆（bit 2），讓自動航行基速 21→27（+28.6%）。
+    /// 改造費每項 1,000（ShipyardRules.RemodelRawCost）。
     /// </summary>
-    private static byte[] SailUpgrade(Ship ship, out int added, bool preferSquare = false)
+    private static byte[] SailUpgrade(Ship ship, out int added)
     {
         byte[] s = (byte[])ship.SailConfig.Clone();
         added = 0;
         for (int m = 0; m < s.Length && m < 3; m++)
         {
             if ((s[m] & 1) == 0) continue;
-            if (preferSquare && (s[m] & 2) == 0) { s[m] |= 2; added++; }
             if ((s[m] & 4) == 0) { s[m] |= 4; added++; }
             if ((s[m] & 8) == 0) { s[m] |= 8; added++; }
         }
@@ -612,11 +608,6 @@ public sealed partial class PortManager
         {
             for (int mi = 0; mi < 3 && mi < ps.Length && mi < rs.Sail.Length; mi++)
             {
-                if (((ps[mi] ^ rs.Sail[mi]) & 2) != 0 && _refitSailClicks[6 + mi] < 2)
-                {
-                    _refitSailClicks[6 + mi]++;
-                    return _ui.Do(new RemodelAction(RemodelSession.SailTypeControlBase + mi), "切換橫帆");
-                }
                 if (((ps[mi] ^ rs.Sail[mi]) & 4) != 0 && _refitSailClicks[mi] < 2)
                 {
                     _refitSailClicks[mi]++;

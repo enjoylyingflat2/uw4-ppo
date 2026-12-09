@@ -190,7 +190,7 @@ switch (command)
             {
                 Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
             };
-            var st = env.Reset(hero, seed);
+            var st = env.Reset(hero, seed, preferSchemeB: teacher.UseSchemeB);
             int macroSteps = 0;
             using (var writer = new StreamWriter(outPath, false, new UTF8Encoding(false)))
             {

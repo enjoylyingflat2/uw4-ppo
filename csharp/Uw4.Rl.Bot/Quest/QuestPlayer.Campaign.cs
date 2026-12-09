@@ -234,9 +234,9 @@ public sealed partial class QuestPlayer
                 continue;
             }
             Town town0 = W.Towns[t];
-            // 港口砲台威力 2×(武裝÷3000×3＋1)：極弱商船隊（戰力 <1,200）只打弱港（<2,400）防硬撞京城疲勞 100 陣亡；
-            // 中期武裝艦隊（≥1,200）可打 5,500；3 艘 3 砲台連射砲 #5 主力艦隊可遠距轟開 10,000 高防城！
-            int milLimit = rapidFleet ? 10000 : (my >= 1200 ? 5500 : 2400);
+            // 港口砲台威力 2×(武裝÷3000×3＋1)：未成形艦隊上限武裝 6000；已有 ≥3 艘 3 砲台連射砲 #5 主力艦隊時可遠距轟開高武裝港（上限 10000），
+            // 解決後期新大陸哈瓦那／美利達／特盧希優城防長到 6500～9999 被永久鎖死無法消滅的問題。
+            int milLimit = rapidFleet ? 10000 : 6000;
             if (town0.MilitaryDev >= milLimit)
             {
                 note = $"{_bs.TownName(t)} 城防武裝 {town0.MilitaryDev}（砲台太強，上限 {milLimit}）";

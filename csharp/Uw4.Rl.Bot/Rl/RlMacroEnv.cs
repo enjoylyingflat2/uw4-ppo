@@ -76,7 +76,7 @@ public sealed class RlMacroEnv
             _bs.Tape = ActionTape.Open(recordTapePath, _bs, hero, rngSeed);
         }
         _qp = new QuestPlayer(_knowledge, _bs, hero, seed);
-        if (preferSchemeB) _qp.Base.Port.PreferSchemeBOpening = true;
+        _qp.Base.Port.PreferSchemeBOpening = preferSchemeB;
         if (hero == 5)
         {
             foreach (int pid in WoodinKeepInFleet)

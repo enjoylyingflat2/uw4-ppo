@@ -33,16 +33,6 @@ public sealed class TradePlanner
     /// <summary>最近一次規劃的說明（報表與日誌用）。</summary>
     public string LastReason { get; private set; } = "";
 
-    /// <summary>R2 鎖區護欄：當上層強制鎖定主攻大海域且艦隊已在該區時，跑商與閒逛優先鎖在同大海域內，防止跨洋回逃。</summary>
-    public Func<int?>? FocusRegion { get; set; }
-
-    private int? ActiveFocusRegion(int here)
-    {
-        if (here < 0 || here >= Uw4Constants.TOWN_COUNT || here >= W.Towns.Length) return null;
-        if (FocusRegion?.Invoke() is int fr && fr >= 0 && TownQueries.RegionOf(W, here) == fr) return fr;
-        return null;
-    }
-
     private World W => _bs.World;
 
     private RuleBook R => _bs.Queries.For(W);
@@ -277,12 +267,7 @@ public sealed class TradePlanner
         long budget = TradeBudget();
         bool canBuyHere = Share(here) > 0;
         // 航程超過補給範圍的港也列入（出港時沿航線找中繼港分段補給，見 HopToward），只是距離本身就會讓分數變低。
-        var allTowns = TradeTowns().Where(t => t != here && Days(here, t) <= range * 2.5 && Reachable(here, t)).ToList();
-        int? focusReg = ActiveFocusRegion(here);
-        var towns = focusReg is int fr0
-            ? allTowns.Where(t => TownQueries.RegionOf(W, t) == fr0).ToList()
-            : allTowns;
-        if (towns.Count == 0) towns = allTowns;
+        var towns = TradeTowns().Where(t => t != here && Days(here, t) <= range * 2.5 && Reachable(here, t)).ToList();
 
         double bestScore = 0;
         GoalDecision? best = null;
@@ -310,7 +295,6 @@ public sealed class TradePlanner
                 foreach (int b in TradeTowns())
                 {
                     if (b == a) continue;
-                    if (focusReg is int fr1 && TownQueries.RegionOf(W, b) != fr1) continue;
                     double db = Days(a, b);
                     if (db > range * 2.5 || !Reachable(a, b)) continue;
                     var (p, _) = BuyValue(a, b, Math.Max(0, capacity - held.Count), budget);
@@ -546,8 +530,7 @@ public sealed class TradePlanner
         double safeLegPx = (range / 0.7) * Math.Max(60, _nav.PlanPixelsPerDay) * 0.72;
         IReadOnlyList<Uw4.Core.Sailing.SailRoute>? path = Phase41Flags.NoRapidKite
             ? _bs.Data.Texts.SailRoutes.Path(here, target)
-            : (RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx, t => !_nav.IsHostileMonopoly(t) && !_nav.AngryBlocked(t))
-                ?? RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx, t => !_nav.IsHostileMonopoly(t)));
+            : RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx);
         if (path is not { Count: > 1 }) return dest;
         int cur = here, hop = -1, first = -1;
         double acc = 0;
@@ -587,9 +570,6 @@ public sealed class TradePlanner
     {
         // Phase 3.5（伍丁 17 萬→0 的主因之一）：沒有好路線時每到一港就重新亂選，結果在西非兩個小港之間來回、每趟都在付補給費。
         // 選定「回據點」後黏著 90 天，沿途分段（HopToward）一路回去，到了才重選。
-        // R2 鎖區護欄：若已鎖定主攻海域，取消任何跨海區的舊回據點目標。
-        int? focusReg = ActiveFocusRegion(here);
-        if (_wanderHome >= 0 && focusReg is int frw && TownQueries.RegionOf(W, _wanderHome) != frw) _wanderHome = -1;
         if (_wanderHome >= 0 && _wanderHome != here && _bs.ElapsedDays < _wanderUntil && !Avoided(_wanderHome))
             return new GoalDecision(GoalKind.TradeAndGrow, SeaDestination.Town(W, _wanderHome, "回據點"), 0.01, $"沒有好路線，繼續回據點 {_bs.TownName(_wanderHome)}");
         _wanderHome = -1;
@@ -605,23 +585,11 @@ public sealed class TradePlanner
     private GoalDecision WanderPick(int here)
     {
         double range = MaxTripDays() * 0.8;
-        int? focusReg = ActiveFocusRegion(here);
-        // 閒逛優先去「能交易、佔有率最高」的港（鎖區時限同海域），沒有才隨機去範圍內的已知港。
-        int home = TradeTowns()
-            .Where(t => t != here && (focusReg == null || TownQueries.RegionOf(W, t) == focusReg.Value))
-            .OrderByDescending(t => Share(t) * (W.Towns[t].EconomyDev + 1000))
-            .FirstOrDefault(-1);
-        if (home < 0 && focusReg == null)
-            home = TradeTowns().Where(t => t != here).OrderByDescending(t => Share(t) * (W.Towns[t].EconomyDev + 1000)).FirstOrDefault(-1);
+        // 閒逛優先去「能交易、佔有率最高」的港（通常是母港），沒有才隨機去範圍內的已知港。
+        int home = TradeTowns().Where(t => t != here).OrderByDescending(t => Share(t) * (W.Towns[t].EconomyDev + 1000)).FirstOrDefault(-1);
         if (home >= 0 && (_rng.Next(3) > 0 || _bs.Gold < 20000))
             return new GoalDecision(GoalKind.TradeAndGrow, SeaDestination.Town(W, home, "回據點"), 0.01, $"沒有好路線，回佔有率最高的 {_bs.TownName(home)}（{Share(home)}%）");
-        var towns = KnownTowns().Where(t => t != here && !Avoided(t)
-            && (focusReg == null || TownQueries.RegionOf(W, t) == focusReg.Value)
-            && (here >= Uw4Constants.TOWN_COUNT || Days(here, t) <= range)).ToList();
-        if (towns.Count == 0 && focusReg != null)
-            towns = KnownTowns().Where(t => t != here && !Avoided(t) && TownQueries.RegionOf(W, t) == focusReg.Value).OrderBy(t => Days(here, t)).Take(2).ToList();
-        if (towns.Count == 0)
-            towns = KnownTowns().Where(t => t != here && !Avoided(t) && (here >= Uw4Constants.TOWN_COUNT || Days(here, t) <= range)).ToList();
+        var towns = KnownTowns().Where(t => t != here && !Avoided(t) && (here >= Uw4Constants.TOWN_COUNT || Days(here, t) <= range)).ToList();
         if (towns.Count == 0 && here < Uw4Constants.TOWN_COUNT) towns = KnownTowns().Where(t => t != here).OrderBy(t => Days(here, t)).Take(1).ToList();
         if (towns.Count == 0) return new GoalDecision(GoalKind.TradeAndGrow, null, 0, "沒有其他已知港");
         int pick = towns[_rng.Next(towns.Count)];

@@ -15,11 +15,12 @@ public sealed class WoodinGuideTeacher
         long EarlyTradeGoldTarget,
         long EarlyTradeMaxDay,
         long WarRefitGoldTarget,
-        bool UseNagapurAccel);
+        bool UseNagapurAccel,
+        bool UseSchemeB = false);
 
     public static readonly VariantConfig[] Variants =
     [
-        // V0：提早滅新大陸環球線（地中海裝滿連射砲 #5＋收謝爾後立刻打新大陸，趁埃斯康特城防未滿先滅雙雄，再拿北海回印度洋收尾）
+        // V0：V5.7_clean 基準（同 V5.6 v0，純驗證 Fixes 1-4 的淨效果）
         new("world_loop_nw_early", [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true),
         // V1：原環球線（先北海再新大陸）
         new("world_loop_ns_first", [4, 5, 2, 1, 0, 6, 3], 120000, 180, 500000, true),
@@ -31,10 +32,8 @@ public sealed class WoodinGuideTeacher
         new("loop_noaccel",        [4, 5, 2, 1, 6, 0, 3], 150000, 220, 520000, false),
         // V5：西進非洲優先（先非洲→地中海→新大陸→北海→東南亞→東亞→印度洋）
         new("west_loop",           [2, 1, 6, 0, 4, 5, 3], 150000, 220, 500000, true),
-        // V6：R2 速通節奏（收米哈易爾＋5 船＋22 萬金即提早離印度洋帶著買股本錢衝東南亞、關納哥普爾破產省 10 萬＋100 天、提早杭州連射砲備戰、320 天快轉）
-        new("v6_speedrun",         [4, 5, 2, 1, 6, 0, 3], 120000, 180, 420000, false),
-        // V7：R2 方案 B 開局（#25 快速 5 船滾雪球＋24 萬無縫換大船＋同 V6 速通節奏，公平頭對頭對照！）
-        new("v7_scheme_b",         [4, 5, 2, 1, 6, 0, 3], 120000, 180, 420000, false),
+        // V6：純單變因方案 B（與 V0 完全相同，唯獨開啟 Day-0 5 艘 #25 × 25 貨艙＋240k 汰換大船）
+        new("v57_scheme_b",        [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true),
     ];
 
     private readonly VariantConfig _cfg;
@@ -51,7 +50,7 @@ public sealed class WoodinGuideTeacher
     }
 
     public string VariantName => _cfg.Name;
-    public bool UseSchemeB => _cfg.Name == "v7_scheme_b";
+    public bool UseSchemeB => _cfg.UseSchemeB;
 
     public int ChooseAction(MacroStepResult state)
     {
@@ -65,12 +64,8 @@ public sealed class WoodinGuideTeacher
 
         bool hasMikhail = obs[61] > 0.5f;
 
-        bool isV6 = _cfg.Name is "v6_speedrun" or "v7_scheme_b";
-        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機；V6/V7 湊齊米哈易爾＋5 船＋30 萬現金（一口氣買穿東南亞 2,000 勢力！）或滿 300 天即出航東南亞！
-        bool earlyIndianStay = isV6
-            ? state.Days < 300 && !(hasMikhail && obs[50] >= 0.99f && state.Gold >= 300000 && state.Days >= 150)
-            : state.Days < 360;
-        if (earlyIndianStay && mask[(int)MacroAction.FocusRegion3])
+        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機，固定至第 360 天再轉進東南亞
+        if (state.Days < 360 && mask[(int)MacroAction.FocusRegion3])
         {
             if (state.Gold < 40000 && state.Days < 120) return (int)MacroAction.TradeMerchant;
             TrackRegion(3, state);
@@ -103,8 +98,7 @@ public sealed class WoodinGuideTeacher
         float warshipRatio = obs[56];
         bool needWarship = warshipRatio < 0.79f && state.Gold >= _cfg.WarRefitGoldTarget;
         bool needRapid = rapidRatio < 0.59f && state.Gold >= Math.Max(_cfg.WarRefitGoldTarget, 550000);
-        long warStartDay = isV6 ? 450 : 600;
-        if (state.Days >= warStartDay && mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
+        if (state.Days >= 600 && mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
             return (int)MacroAction.UpgradeWarFleet;
 
         int remainingRegions = 0;
@@ -118,7 +112,7 @@ public sealed class WoodinGuideTeacher
             {
                 _activeRegion = -1;
             }
-            else if (remainingRegions > 1 && state.Days - _regionStartDay >= (isV6 ? 500 : 450))
+            else if (remainingRegions > 1 && state.Days - _regionStartDay >= 450)
             {
                 _regionCooldownUntil[_activeRegion] = state.Days + 100;
                 _activeRegion = -1;
@@ -152,7 +146,7 @@ public sealed class WoodinGuideTeacher
             bool rapidReady = rapidRatio >= 0.59f;
             bool hardWarRegion = (nextRegion == 1 && obs[58] > 0.5f && rapidReady)
                 || (nextRegion == 6 && (obs[59] > 0.5f || obs[60] > 0.5f) && rapidReady)
-                || (nextRegion == 2 && myInf < 2000f && rapidReady && state.Gold >= 350000);
+                || (nextRegion is 2 or 5 && myInf < 2000f && rapidReady);
             if (inTargetRegion && hardWarRegion && state.FocusRegion == nextRegion && myPower >= 2200f && mask[(int)MacroAction.AttackFocusForce])
                 return (int)MacroAction.AttackFocusForce;
 

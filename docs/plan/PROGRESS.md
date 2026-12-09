@@ -1,40 +1,46 @@
 # UW4_PPO 施工進度（Neon 維護）
 
-- **更新時間**：2026-12-09 23:52 (UTC+8)
-- **目前階段**：**R2 施工第 3 輪（Step 2B：V6.1c / V7 完整 32 種子頭對頭對照 ＋ 開局 5 船 × 25 貨艙實裝與 V6.2f 淨化）完成！** 單變因實證 **方案 B（`#25`）全面勝過方案 A（通關 8/32 vs 5/32、7/7 翻倍 10 vs 5、最快 -673d、中位 -1,081d）**；同時完成 Day-0 連買 2 艘 `#25`＋25 貨艙（水手 -104 人、波斯灣 73 天淨賺 +22 萬）、7,000 軍港就地裝 `#5`（地中海 `#193` 1,993d→94d）、圍城疲勞保命，並依 V6.2e 實測立即回退有害的 `autoSailOceanBridge` 與硬切葉兩行，保留乾淨 **V6.2f**（`dotnet test` 5/5 全過、0 警告）。
+- **更新時間**：2026-12-10 00:38 (UTC+8)
+- **目前階段**：**R2 施工第 4 輪（Step 2C：從 `V5.6` 重建 `V5.7_clean` 單變因對照 ＋ `V5.7b` 敵獨佔港航路實驗）完成！**
+  - **`V5.7_clean v0`**：從 `V5.6 (514d04a)` 乾淨疊加 4 項低風險修補（`ChaseFleet` 中繼保護、嘉定/亞力山卓順收夥伴、7,000 軍港就地裝 `#5`＋加法式杭州軍投、圍城疲勞/水糧撤退），達成 **`11/32`、`GO = 0`（海戰戰敗歸零！）**，且 **`s=32` 以 `5,101 天` 刷新全專案最快破關紀錄（較 `V5.6` 最快 `5,569 天` 快 468 天）！**
+  - **`V5.7_clean v6`（純單變因方案 B `#25` 5 船×25 貨艙）**：通關中位數大幅降至 **`6,764 天`（全專案首次跌破 7,000 天！較同引擎 `v0` 快 983 天、較 `V5.6` 快 579 天）**，6/8 局破關在 5,746～6,895 天！
+  - **`V5.7b`（Batch 2 敵獨佔港航路＋禁誤攻實驗）**：成功把 `v6` 回標題砍半（`10 → 5`），但因 `BasePlayer` 一刀切拒絕 `Combat.SiegeTown == NO_TOWN` 誤殺合法順手攻城、令 `v0` 退步（`11/32 → 6/32`），依單變因紀律已全數回退，`main` 維持乾淨 **`V5.7_clean`**（`dotnet test` 5/5 通過、0 警告）。
 - **使用 Core commit**：`74cc4ad811c44da8f1a50d8e64bea7d22b667535`（`origin/core-audit`，`D:\UW4_PPO_core` 唯讀 worktree；[CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)）
-- **目前 agy 額度**：`acc1`（總機於 acc3 429 後切入，週 75%、5 小時 100%）。
+- **目前 agy 額度**：`acc1`（正常充足）。
 - **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均驗證回復 `重新連線` ✅）。
 
 ---
 
-## 1. 本輪關鍵實驗數據（32 種子完整控變對照）
+## 1. 本輪完整單變因對照表（Core `74cc4ad8`）
 
-| 版本／變體 | 檔案 | 通關數 | `7/7` | `≥6/7` | `GO` | 回標題 | 超時 | 最快 | 成功中位 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **V5.6 v0（目前最優基準）** | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **12/32 (37.5%)** | 12 | **19/32** | 2 | 6 | 12 | **5,569d** | **7,343d** |
-| **V6.1c v6（方案 A）** | [baseline_teacher_v61c_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v61c_v6_woodin_32.json) | 5/32 (15.6%) | 5 | 8/32 | **0** | **3** | 24 | 7,637d | 8,718d |
-| **V6.1c v7（方案 B `#25`）** | [baseline_teacher_v61c_v7_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v61c_v7_woodin_32.json) | **8/32 (25.0%)** | **10/32** | **14/32** | 3 | **3** | 18 | **6,964d** | **7,637d** |
-| **V6.2e v7（含洋橋激進版，已回退兩行）** | [baseline_teacher_v62e_v7_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v62e_v7_woodin_32.json) | 3/32 (9.4%) | 4/32 | 14/32 | 1 | 9 | 19 | 7,459d | 8,554d |
+| 版本／變體 | 種子集 | 檔案 | 通關數 | `7/7` | `≥6/7` | `GO` | 回標題 | 超時 | 最快 | **通關中位** |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`V5.6 v0`（舊冠軍）** | `1..32` | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **12/32 (37.5%)** | 12 | **19** | 2 | 6 | 12 | 5,569d | 7,343d |
+| **`V5.7_clean v0`（保留）** | `1..32` | [baseline_teacher_v57_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v0_woodin_32.json) | 11/32 (34.4%) | 11 | 15 | **0** | 9 | 12 | **5,101d (-468d)** | 7,747d |
+| **`V5.7_clean v6`（方案 B，保留）** | `1..32` | [baseline_teacher_v57_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v6_woodin_32.json) | 8/32 (25.0%) | 8 | 14 | 1 | 10 | 13 | 5,746d | **6,764d (-983d)** |
+| `V5.7_clean v6`（未見種子） | `101..116` | [baseline_teacher_v57_v6_unseen_16.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v6_unseen_16.json) | 0/16 (0.0%) | 0 | 2 | 1 | 5 | 10 | — | — |
+| `V5.7b v0`（已回退） | `1..32` | [baseline_teacher_v57b_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57b_v0_woodin_32.json) | 6/32 (18.8%) | 6 | 9 | 2 | 7 | 17 | 6,264d | 8,120d |
+| `V5.7b v6`（已回退） | `1..32` | [baseline_teacher_v57b_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57b_v6_woodin_32.json) | 8/32 (25.0%) | 8 | 14 | 1 | **5 (-50%)** | 18 | 6,016d | 7,088d |
 
----
-
-## 2. V6.2f 已落地並保留的精準修復（均已過 5/5 單元測試）
-
-1. **真正 Day-0 5 船 × 25 貨艙雪球**（[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs#L1525-L1538)、[PortManager.Refit.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.Refit.cs#L291-L310)、[QuestPlayer.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.cs#L1562-L1578)）：
-   - 修正買船後未清 `_shipBuyMenuSeen`，讓巴斯拉 Day 0 同趟連買 2 艘 `#25` 直達 5 船；
-   - Day 0 湊滿 5 船前不先讓 `Quest` 燒掉 6.1 萬巴斯拉投資金；
-   - 早期和平期拆低階砲台（含修正伍丁 3 號船自帶 `eq=212` 裝甲誤判）→ **Day 30 全隊 25/25 貨艙＋3 物資倉、必要水手 362→258（-104 人）、Day 41–114 波斯灣 73 天淨賺 +22 萬金！**
-2. **站進 7,000 軍港就地裝滿連射砲 `#5`**（[PortManager.Refit.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.Refit.cs#L117-L130)、[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs#L2375-L2380)）：
-   - 根治 `s=13` 帶著 `#4` 砲進地中海對巴夏連逃 30 次（1,634 天）的慘劇，地中海 `#193` 實測壓到 **94 天**！
-3. **圍城疲勞／水糧保命撤退＋停掉窮兵非洲 `A10` 空轉**（[NavalBattleController.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/NavalBattleController.cs#L541-L547)、[WoodinGuideTeacher.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/WoodinGuideTeacher.cs#L153-L157)）。
-4. **嚴格單變因紀律 — 立即回退 V6.2e 兩項有害改動**：`autoSailOceanBridge`（繞過 1.5× 續航護欄讓回標題暴增 3→9）與 `QuestPlayer` 硬 `continue;` 均已回退。
+詳見 [03_實驗紀錄.md](file:///D:/UW4_PPO/docs/study/03_實驗紀錄.md) 第 7 節。
 
 ---
 
-## 3. 下一輪計畫（R2 Step 2C：單變因驗收 V6.2f ＋ 斬斷開局 160 天亂簽合約與 7/7 布利斯特斷橋！）
+## 2. 本輪兩大關鍵發現
 
-1. **先驗證乾淨 V6.2f（32 種子 `v7` vs `v0`）**：確認撤掉 `V6.2e` 兩項有害改動後，V6.2f 是否立刻把回標題壓回 ≤3 並超越 `V6.1c v7 (8/32)`，同時定位 `V5.6 v0 (12/32)` → `V6.0 v0 (9/32)` 的單一退步點。
-2. **交接點 1 真正達標（Day 0 → Day 220 現金 ≥ 45 萬 → 第 1 證 `#196` ≤ 650 天！）**：
-   - 針對本輪抓出的 **Day 121–312 浪費 160 天＋7.7 萬金在印度 6 小港亂簽 20% 合約與漫遊索法拉**：開局前 220 天鎖定波斯灣↔哥亞／錫蘭高毛利迴圈、過路港只簽 1%（不花 7.7 萬買 20% 小港），把 25 格貨艙的 `+3,000 金/天` 真正滾成 **45～50 萬現金**直衝東南亞，一口氣買穿大港勢力值（告別德爾納特 400 天 `DevSteps` 刷月結！）。
-3. **修補 `7/7` 終局「布利斯特 → 哈瓦那 (80 天)」航線斷橋**：當 `SafePath` 因單一敵獨佔港（南特）被迫繞大西洋時，允許跨過該單港直飛射程內下一個非敵獨佔港（里斯本／塞爾維亞），把所有 `7/7 day_limit`（如 `V6.1c v7 s=15, 16`、`V6.2e v7 s=13`）全部兌現為真實通關！
+1. **新紀錄 `s=32`（`5,101 天`）天數剖面**：
+   - `Cert 0→1（東南亞）= +1,193d`、`Cert 1→2（東亞）= +623d`、`Cert 2→3（非洲）= +849d`、`Cert 3→4（北海）= +292d`、`Cert 4→5（印度洋）= +675d`、`Cert 5→6（地中海）= +830d`、`Cert 6→7（新大陸雙雄）= +554d`、`7→終局 = +83d`。
+   - 後段已經跑得非常快，前 2 證（`d1195 / d1818`）與非洲（`+849d`）是往 ≤ 3,650 天邁進的最大壓縮空間。
+2. **精準拆解 `V5.7b` 成敗兩面**：
+   - `TradePlanner.HopToward` 未過濾敵獨佔港 → 把摩加迪休／索哥德拉排成中繼補給站，害 `v6` 多局（`s=5, 11, 20, 26, 28, 32, 107`）在 `1/7` 階段撞港連退 6 次餓死。
+   - `V5.7b` 確實把 `v6` 回標題砍半（`10 → 5`），但因 `BasePlayer` 對 `2028..2035` 無條件答「否」誤殺了連射砲主力艦隊順手開城，才讓 `v0` 超時上升（`12 → 17`）。
+
+---
+
+## 3. 下一輪計畫（R2 Step 2D）
+
+1. **拆出純淨版「敵獨佔港中繼繞過（`V5.7c`）」並跑 32 種子對照**：
+   - 只修 `TradePlanner.HopToward`（過濾 `!IsHostileMonopoly`）＋ `RouteDistance.SafePath`（不可停靠咽喉港過路不停）＋ `BasePlayer` **僅在「`Destination.Why` 為中繼／跑商／緊急改道」或「耐久 < 60%／水糧 < 6 天」時才拒攻港**（絕不誤殺連射砲主力艦隊的正常順手開城！）。目標：**`v0` 突破 `V5.6`（`≥ 13/32`）且 `v6` 同時把回標題壓回 `≤ 5`、通關數衝上 `≥ 12/32`、中位數維持 `< 6,800 天`！**
+2. **單變因驗證「開局過路港簽約節流」衝擊交接點 1（`Cert #196 ≤ 650d`）**：
+   - 修 `PortManager.cs` 被動靠港簽約（非主攻投資港只簽 1～2 袋開交易所，不再每次抽 20% 現金把波斯灣賺的 22 萬在印度 6 小港灑掉 7.7 萬），搭配方案 B 25 格貨艙直接把開局第 1 證從 `1,193 天` 壓進 `650 天` 內。
+3. **驗證 `unseen 101..116` 泛化**：確認 `V5.7c` 在未見種子集上與 `1..32` 表現一致，不對 32 種子過擬合。

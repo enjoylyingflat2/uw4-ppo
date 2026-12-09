@@ -1,0 +1,31 @@
+{
+  "tag": "v57_clean_v6_unseen16",
+  "variant": 6,
+  "seeds": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116],
+  "elapsed_sec": 1453.1,
+  "clear_count": 0,
+  "total": 16,
+  "certs_7_7": 0,
+  "certs_ge_6": 2,
+  "min_clear_days": null,
+  "med_clear_days": null,
+  "stops": {"title": 5, "daylim": 10, "GO": 1},
+  "rows": [
+    {"seed": 101, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 2462, "steps": 62868, "macro_steps": 227, "certs": "1/7", "gold": 43569, "stop": "回到標題畫面（第 2462 天）", "sec": 62.2},
+    {"seed": 102, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 301635, "macro_steps": 1314, "certs": "4/7", "gold": 314627, "stop": "", "sec": 300.0},
+    {"seed": 103, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 4527, "steps": 141787, "macro_steps": 419, "certs": "1/7", "gold": 211892, "stop": "回到標題畫面（第 4527 天）", "sec": 95.0},
+    {"seed": 104, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 300216, "macro_steps": 1161, "certs": "5/7", "gold": 229273, "stop": "", "sec": 210.3},
+    {"seed": 105, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 292241, "macro_steps": 906, "certs": "4/7", "gold": 95310, "stop": "", "sec": 205.7},
+    {"seed": 106, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 305865, "macro_steps": 1003, "certs": "4/7", "gold": 911127, "stop": "", "sec": 187.6},
+    {"seed": 107, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 3537, "steps": 90824, "macro_steps": 343, "certs": "1/7", "gold": 271563, "stop": "回到標題畫面（第 3537 天，海戰中）", "sec": 87.8},
+    {"seed": 108, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 310060, "macro_steps": 1035, "certs": "5/7", "gold": 1180942, "stop": "", "sec": 208.1},
+    {"seed": 109, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 2639, "steps": 61703, "macro_steps": 273, "certs": "2/7", "gold": 168728, "stop": "回到標題畫面（第 2639 天）", "sec": 61.3},
+    {"seed": 110, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 286078, "macro_steps": 979, "certs": "5/7", "gold": 63575, "stop": "", "sec": 190.8},
+    {"seed": 111, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 4412, "steps": 135537, "macro_steps": 409, "certs": "3/7", "gold": 783544, "stop": "GameOver（第 4412 天，海戰戰敗）", "sec": 107.9},
+    {"seed": 112, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 7475, "steps": 237174, "macro_steps": 889, "certs": "5/7", "gold": 2292975, "stop": "回到標題畫面（第 7475 天）", "sec": 164.7},
+    {"seed": 113, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 265432, "macro_steps": 995, "certs": "6/7", "gold": 212060, "stop": "", "sec": 181.0},
+    {"seed": 114, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 308463, "macro_steps": 1008, "certs": "6/7", "gold": 211459, "stop": "", "sec": 197.0},
+    {"seed": 115, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 503992, "macro_steps": 3807, "certs": "2/7", "gold": 3268183, "stop": "", "sec": 394.8},
+    {"seed": 116, "hero": 5, "variant": 6, "variant_name": "v57_scheme_b", "clear": false, "days": 10000, "steps": 365193, "macro_steps": 1114, "certs": "5/7", "gold": 8864453, "stop": "", "sec": 219.0}
+  ]
+}
