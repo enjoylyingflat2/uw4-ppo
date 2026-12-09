@@ -133,6 +133,8 @@ public sealed partial class PortManager : IYesNoPolicy
         _restDone = false;
         _departFailures = 0;
         _recruitPlanned = false;
+        _treatedAllThisVisit = false;
+        _treatingAll = false;
         _rescueDepartTried = false;
         _leanRetryWanted = _leanRetryDone = false;
         _shipBuyMenuSeen = false;
@@ -402,6 +404,9 @@ public sealed partial class PortManager : IYesNoPolicy
     /// <summary>V5.8 融合加速開關：保留 v0 強大船隊，但把免費滿貨艙（含 3 號船 eq=212）＋和平開局拆低階砲台省水手＋解除 WantInvest/Ready 左右手互卡移植過來！</summary>
     public bool FastOpeningV58 { get; set; }
 
+    /// <summary>V5.13 刀 2（快閃港內作業）：酒館募水手 ≥2 輪先「請喝酒」（0 天換 2.5 倍募兵速度）＋已富足且非純跑商時略過 TradeBuy 省下 1～2 天／港。</summary>
+    public bool FastPortOps { get; set; }
+
     private bool IsHangzhouMonopolyTarget(int town)
         => W.ProtagonistId == 5 && town == 54 && _bs.Gold >= 260000
         && !_planner.KnownTowns().Any(t => _planner.HasShipyard(t) && W.Towns[t].MilitaryDev >= 7000);
@@ -514,6 +519,13 @@ public sealed partial class PortManager : IYesNoPolicy
             if (t == PortTask.Palace) f = FacilityOpen(Town, 6) ? 6 : 7;
             if (f >= 0 && !FacilityOpen(Town, f)) continue;
             if (t is PortTask.TradeSell or PortTask.TradeBuy or PortTask.Invest && _planner.Share(Town) <= 0) continue;
+            if (t == PortTask.TradeBuy && FastPortOps)
+            {
+                EnsurePlan();
+                bool isPureTrade = _plan != null && _plan.Kind == GoalKind.TradeAndGrow;
+                bool richSkip = _bs.Gold >= 600000 || (_bs.Gold >= 350000 && ActiveProxyFleets() >= 1);
+                if (!isPureTrade && richSkip) continue;
+            }
             return t;
         }
         return null;
@@ -866,8 +878,19 @@ public sealed partial class PortManager : IYesNoPolicy
                 }
                 if (task == PortTask.Tavern && _recruitPlanned == false)
                 {
+                    if (FastPortOps && !_treatedAllThisVisit)
+                    {
+                        int treatCost = W.Towns[Town].EconomyDev / 25 + 100;
+                        if (_bs.Gold >= treatCost + 2500 && RecruitRoundsNeeded(treated: false) >= 2)
+                        {
+                            _treatedAllThisVisit = true;
+                            _treatingAll = true;
+                            if (_ui.ChooseByText(p, "請喝酒")) return true;
+                            _treatingAll = false;
+                        }
+                    }
                     _recruitPlanned = true;
-                    int rounds = RecruitRoundsNeeded();
+                    int rounds = RecruitRoundsNeeded(treated: _treatedAllThisVisit);
                     if (rounds > 0)
                     {
                         _recruitRounds = rounds;
@@ -1207,13 +1230,15 @@ public sealed partial class PortManager : IYesNoPolicy
     public int Investments { get; private set; }
     public long InvestedGold { get; private set; }
     private bool _recruitPlanned;
+    private bool _treatedAllThisVisit;
+    private bool _treatingAll;
     private bool _tradeDone;
 
     /// <summary>
     /// 要募幾輪：目標＝各船必要水手總和的 1.2 倍（不超過容量），每輪約募 cost/48 人（cost＝經濟發展/5＋500）。
     /// 錢只花到「保留跑商週轉金」為止。
     /// </summary>
-    private int RecruitRoundsNeeded()
+    private int RecruitRoundsNeeded(bool treated = false)
     {
         int sailors = _bs.PlayerShips.Sum(s => (int)s.SailorCount);
         int required = _bs.PlayerShips.Sum(s => R.Ships.RequiredCrew(s));
@@ -1223,7 +1248,7 @@ public sealed partial class PortManager : IYesNoPolicy
         int deficit = target - sailors;
         if (deficit <= 0 && !_bs.PlayerShips.Any(s => s.SailorCount == 0)) return 0;
         int cost = W.Towns[Town].EconomyDev / 5 + 500;
-        int perRound = Math.Max(1, cost / 48);
+        int perRound = Math.Max(1, cost / (treated ? 19 : 48));
         int rounds = (int)Math.Ceiling(Math.Max(1, deficit) / (double)perRound);
         long affordable = Math.Max(0, (_bs.Gold - 800) / cost);
         return (int)Math.Min(rounds, affordable);
@@ -2591,6 +2616,11 @@ public sealed partial class PortManager : IYesNoPolicy
             && (a.MsgId is >= 1121 and <= 1128 or >= 1188 and <= 1195)) return true;
         if (_letterSending) return true;
         if (_upgCaptainShip >= 0 && a.MsgId == 265) return true; // 換旗艦確認
+        if (_treatingAll && _current == PortTask.Tavern)
+        {
+            _treatingAll = false;
+            return true;
+        }
         if (a.Has("再募集嗎"))
         {
             _recruitRounds--;
@@ -2615,5 +2645,7 @@ public sealed partial class PortManager : IYesNoPolicy
         _current = null;
         _entered = false;
         _recruitPlanned = false;
+        _treatedAllThisVisit = false;
+        _treatingAll = false;
     }
 }

@@ -783,6 +783,9 @@ public sealed partial class QuestPlayer : ITacticalGoal
     /// <summary>RL 宏動作覆寫：強制把本次港內決策交給商船跑商（TradeAndGrowGoal）。</summary>
     public bool MacroYieldToTrade { get; set; }
 
+    /// <summary>V5.13 刀 3：已有地方艦隊或滿 5 船且現金足夠時，不再被後期 40 萬 EconomyTarget 拉回去純跑商。</summary>
+    public bool FastEconomyReady { get; set; }
+
     /// <summary>RL 宏動作覆寫：在 Evaluate 最前面插入顯式宏目標（例如改戰艦、單趟買滿、攻港、直奔結局港、加速器）。</summary>
     public Func<PlayerContext, GoalDecision?>? MacroOverrideGoal { get; set; }
 
@@ -1150,6 +1153,10 @@ public sealed partial class QuestPlayer : ITacticalGoal
         // 已經在途中的長程目標（上一次就選它）：只要錢還夠補給就繼續，不要在好望角前一站被「存錢」拉回地中海。
         if (t.Leaf.Key == _committedKey) return _bs.Gold >= 10000;
         if (_gateSince is long since && _bs.ElapsedDays - since > 500) return true;
+        // V5.13 刀 3：已有地方艦隊（≥8 萬）或已滿 5 船（≥15 萬）即放行主線，不再被 40 萬門檻拖回去跑商。
+        if (FastEconomyReady && ForcedFocusRegion != null && _bs.ShipCount >= 4
+            && ((Base.Port.ActiveProxyFleets() >= 1 && _bs.Gold >= 80000) || (_bs.ShipCount >= 5 && _bs.Gold >= 150000)))
+            return true;
         // 已滿編 5 艘船且已有地方艦隊穩定現金流時，不再被後期 40 萬門檻卡住長程任務。
         if (ForcedFocusRegion != null && _bs.ShipCount >= 5 && Base.Port.ActiveProxyFleets() >= 1 && _bs.Gold >= 150000)
             return true;

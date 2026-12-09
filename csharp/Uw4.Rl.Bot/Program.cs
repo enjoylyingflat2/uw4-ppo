@@ -49,7 +49,7 @@ switch (command)
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var env = new Uw4.Bot.Rl.RlMacroEnv(root, fastMode, maxDays, maxSteps, TimeSpan.FromMinutes(minutes));
             var teacher = new Uw4.Bot.Rl.WoodinGuideTeacher(variant);
-            var st = env.Reset(hero, seed, recordPath, preferSchemeB: teacher.UseSchemeB, contractThrottle: teacher.UseContractThrottle, fastOpeningV58: teacher.UseFastOpeningV58);
+            var st = env.Reset(hero, seed, recordPath, preferSchemeB: teacher.UseSchemeB, contractThrottle: teacher.UseContractThrottle, fastOpeningV58: teacher.UseFastOpeningV58, fastPortOps: teacher.FastPortOps, fastEconomyReady: teacher.FastEconomyReady);
             int macroSteps = 0;
             int[] actCounts = new int[Uw4.Bot.Rl.MacroSpace.ActionCount];
             long[] actDays = new long[Uw4.Bot.Rl.MacroSpace.ActionCount];
@@ -195,7 +195,7 @@ switch (command)
             {
                 Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
             };
-            var st = env.Reset(hero, seed, preferSchemeB: teacher.UseSchemeB, contractThrottle: teacher.UseContractThrottle, fastOpeningV58: teacher.UseFastOpeningV58);
+            var st = env.Reset(hero, seed, preferSchemeB: teacher.UseSchemeB, contractThrottle: teacher.UseContractThrottle, fastOpeningV58: teacher.UseFastOpeningV58, fastPortOps: teacher.FastPortOps, fastEconomyReady: teacher.FastEconomyReady);
             int macroSteps = 0;
             using (var writer = new StreamWriter(outPath, false, new UTF8Encoding(false)))
             {

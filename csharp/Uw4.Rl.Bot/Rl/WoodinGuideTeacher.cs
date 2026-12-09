@@ -22,7 +22,10 @@ public sealed class WoodinGuideTeacher
         bool EarlyLeaveIndia = false,
         int RegionStallDays = 450,
         bool FastEarlyIndia = false,
-        bool AggressiveSails = false);
+        bool AggressiveSails = false,
+        int FullInvestCooldownDays = 30,
+        bool FastPortOps = false,
+        bool FastEconomyReady = false);
 
     public static readonly VariantConfig[] Variants =
     [
@@ -62,6 +65,12 @@ public sealed class WoodinGuideTeacher
         new("v512_schemeb_clean",       [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true, EarlyLeaveIndia: true, FastEarlyIndia: true, AggressiveSails: true),
         // V17：V5.12 單變因 3（v510b_v0 冠軍底 ＋ 全帆提速 ＋ 650 天單區耐心減跨洲折返）
         new("v512_v0_fastsail_650",     [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, RegionStallDays: 650, AggressiveSails: true),
+        // V18：V5.13 刀 1（純單變因：老師 FullInvestFocusRegion 強制插隊冷卻 30d → 150d，大砍 86 趟／1,001 天插隊又保留關鍵買斷）
+        new("v513_v18_fullinv150",      [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, FullInvestCooldownDays: 150),
+        // V19：V5.13 刀 2（純單變因：FastPortOps — 酒館「請喝酒」2.5 倍募兵 0 天耗時 ＋ 富足非跑商略過 TradeBuy）
+        new("v513_v19_fastport",        [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, FastPortOps: true),
+        // V20：V5.13 三刀合體（刀 1 投資冷卻 150d ＋ 刀 2 快閃港內作業 ＋ 刀 3 鬆綁中後期 EconomyTarget 跑商）
+        new("v513_v20_combo",           [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, FullInvestCooldownDays: 150, FastPortOps: true, FastEconomyReady: true),
     ];
 
     private readonly VariantConfig _cfg;
@@ -81,6 +90,8 @@ public sealed class WoodinGuideTeacher
     public bool UseSchemeB => _cfg.UseSchemeB;
     public bool UseContractThrottle => _cfg.UseContractThrottle;
     public bool UseFastOpeningV58 => _cfg.UseFastOpeningV58;
+    public bool FastPortOps => _cfg.FastPortOps;
+    public bool FastEconomyReady => _cfg.FastEconomyReady;
 
     public int ChooseAction(MacroStepResult state)
     {
@@ -194,9 +205,9 @@ public sealed class WoodinGuideTeacher
             if (inTargetRegion && hardWarRegion && state.FocusRegion == nextRegion && myPower >= 2200f && mask[(int)MacroAction.AttackFocusForce])
                 return (int)MacroAction.AttackFocusForce;
 
-            // 人已在該區、勢力值未達 2000 且現金寬裕 → 每 30 天做一次單趟買滿投資加速（不在跨海半路插隊打斷中繼）
+            // 人已在該區、勢力值未達 2000 且現金寬裕 → 依冷卻決定是否發單趟買滿投資加速（不在跨海半路插隊打斷中繼）
             if (inTargetRegion && state.FocusRegion == nextRegion && myInf < 2000f && state.Gold >= 200000
-                && state.Days - _lastFullInvestDay >= 30 && mask[(int)MacroAction.FullInvestFocusRegion])
+                && state.Days - _lastFullInvestDay >= _cfg.FullInvestCooldownDays && mask[(int)MacroAction.FullInvestFocusRegion])
             {
                 _lastFullInvestDay = state.Days;
                 return (int)MacroAction.FullInvestFocusRegion;
