@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-09T05:54:59.955648+00:00",
+  "core_repo": "enjoylyingflat2/uw4-game",
+  "core_branch": "origin/core-audit",
+  "core_commit": "413aa36c89d179b91044cdcc3ce12cd9f8fd1352",
+  "core_short": "413aa36c",
+  "core_subject": "docs(core-audit): verify month-start orders, ram impacts, and NPC purchase ledgers",
+  "core_commit_date": "2026-12-09T13:50:51+08:00",
+  "kickoff_mode": "StartHero(newgame_N)",
+  "data_file_count": 131,
+  "data_sha256": "86f99ab5b3c3224a0aafeada90483038f6790cae467632ceb487cf9ac5fccda4",
+  "newgame_saves_count": 7,
+  "newgame_saves_sha256": "036eab69933bf283251eba04ecb134eab618ea8a5dfc25d19ed2b8adb886fd5e",
+  "newgame_saves": {
+    "saves/newgame_0.json": "25224bb3d3c0d2ba5c6de37f3310ec95a560c55167dde2213115cc4d473a087b",
+    "saves/newgame_1.json": "8772a4103bd87e0ff3224a89d2c71673180c1a11a37667880577749caa9dd308",
+    "saves/newgame_2.json": "570ffe57358882d5e25578f7d3e8ec50ed604c685858eac9ec314e9082bebd01",
+    "saves/newgame_3.json": "9ed813f143fb1ef6e8276501ef3c9e8d4d65e9695f1dd9b67f0df8a533eabcea",
+    "saves/newgame_4.json": "88f269f29140d58174d59c3314681eca5449bef8cb3539dde218f17291ce73df",
+    "saves/newgame_5.json": "e63620a73aa6bf08e54d074207c949e54c0a7a8beff232f163b90d5a33f04ac8",
+    "saves/newgame_6.json": "c5fc10052ef5c400f82b94b1b4488cc5c77d84f94f32c4a787f935dd612fa9fb"
+  }
+}

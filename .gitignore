@@ -1,0 +1,25 @@
+# .NET build outputs
+**/bin/
+**/obj/
+artifacts/
+*.user
+*.suo
+*.vs/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Local runs, tapes, logs, checkpoints
+runs/
+tapes/
+logs/
+checkpoints/
+*.tape.json
+*.tape.jsonl
+*.tar.xz
+*.zip
+tmp/

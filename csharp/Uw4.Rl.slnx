@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="../../UW4_PPO_core/generated/Uw4.Data/Uw4.Data.csproj" />
+  <Project Path="../../UW4_PPO_core/src/Uw4.Core/Uw4.Core.csproj" />
+  <Project Path="Uw4.Rl.Bot/Uw4.Rl.Bot.csproj" />
+  <Project Path="Uw4.Rl.Tests/Uw4.Rl.Tests.csproj" />
+</Solution>

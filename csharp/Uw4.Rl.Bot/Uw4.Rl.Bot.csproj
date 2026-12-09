@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Uw4.Bot</RootNamespace>
+    <AssemblyName>Uw4.Rl.Bot</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(Uw4CoreRoot)\src\Uw4.Core\Uw4.Core.csproj" />
+    <ProjectReference Include="$(Uw4CoreRoot)\generated\Uw4.Data\Uw4.Data.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Uw4.Rl.Tests" />
+  </ItemGroup>
+</Project>

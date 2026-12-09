@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "hero_id": 5,
+  "hero_name": "亞伯拉罕‧易文‧伍丁",
+  "force_id": 13,
+  "fleet_id": 5,
+  "capital_town_id": 38,
+  "core_verified_commit": "413aa36c89d179b91044cdcc3ce12cd9f8fd1352",
+  "starting_state": {
+    "gold_before_e37": 70000,
+    "gold_after_e37": 170000,
+    "initial_ships": 3,
+    "initial_cargo_slots": [5, 4, 1],
+    "ship3_free_cargo_refit_potential": "Ship 3 has 3 sailor rooms + 2 cannons; swapping sailor rooms to cargo is free (0g, 2d) to reach 13-15 total cargo slots early.",
+    "starting_companions": [32, 33, 34, 35],
+    "e37_locked_ruin_maps": [162, 165, 167, 168, 170, 173],
+    "e37_note": "Opening event E37 relocates these 6 story ruin maps to Bristol (#1, guild_open=false), so they must be earned via events; only #166 (Sofala guild, 2000g) is directly buyable."
+  },
+  "keep_in_fleet_companions": [
+    {
+      "person_id": 88,
+      "name": "米哈易爾",
+      "recruit": "Indian Ocean (SeaArea 13) any pier (E243, sets Flag 4)",
+      "required_for": ["Med E253/E254 (recruits Sher #37)", "SE Asia Saeki battle (#188)", "North Sea E123/E218 (red dye #181)"]
+    },
+    {
+      "person_id": 37,
+      "name": "謝爾",
+      "recruit": "Alexandria (#25) tavern E253 -> ruin E254 (requires #88)",
+      "required_for": ["Med #175 (given on recruit)", "Med Hayreddin/Pasha chain", "Indian Ocean E228 (unwithering lotus leaf #177)"]
+    },
+    {
+      "person_id": 21,
+      "name": "查理",
+      "recruit": "Gia Dinh (#81) exchange",
+      "required_for": ["East Asia E261 100% deterministic synthesis at any Inn (alternative: #7 Genas at Tavern E260 or #29 Julian at Inn E261)"]
+    }
+  ],
+  "mandatory_enemies": [
+    {
+      "force_id": 20,
+      "name": "佐伯家",
+      "capital_town_id": 98,
+      "requirement": "defeat_fleet1_at_sea",
+      "reward_item_id": 188,
+      "blocks_region": 5,
+      "note": "Triggered at Manila(#49)/Brunei(#48)/Manado(#93) pier with Mikhail(#88). Drops #188 金銅的布錢 required for East Asia Hangzhou ruin."
+    },
+    {
+      "force_id": 9,
+      "name": "巴夏軍",
+      "capital_town_id": 22,
+      "requirement": "defeat_with_hayreddin_or_destroy_or_subjugate",
+      "reward_item_id": 182,
+      "blocks_region": 1,
+      "note": "E12 (ally Hayreddin #10 + beat Pasha fleet 1) OR E112 (destroy/subjugate Pasha #9 + enter Istanbul #22)."
+    },
+    {
+      "force_id": 18,
+      "name": "瑪爾德納德軍",
+      "capital_town_id": 61,
+      "requirement": "destroy_only",
+      "reward_event": 88,
+      "blocks_region": 6,
+      "note": "E88 requires full force destruction (subjugation does NOT satisfy)."
+    },
+    {
+      "force_id": 19,
+      "name": "埃斯康特軍",
+      "capital_town_id": 65,
+      "requirement": "destroy_only",
+      "reward_event": 88,
+      "blocks_region": 6,
+      "note": "E88 requires full force destruction (subjugation does NOT satisfy). Biggest old-Bot bottleneck."
+    }
+  ],
+  "optional_accelerators": [
+    {
+      "id": "nagapur_contract",
+      "region": 3,
+      "force_id": 14,
+      "conditions": "gold >= 200000, 100% share at Socotra (#76) and Aden (#39), not at war with Nagapur (#14)",
+      "effect": "Visit non-Calicut Indian port -> Calicut (#42) pay 100k -> Nagapur bankrupts within 16-28 days, transferring shares/influence with zero combat."
+    },
+    {
+      "id": "preflight_buy_sofala_map",
+      "region": 2,
+      "town_id": 34,
+      "item_id": 166,
+      "price": 2000,
+      "effect": "Buy #166 去帝王清真寺的地圖 at Sofala (#34) guild when in Africa so Basra (#38) gate is ready upon return."
+    }
+  ],
+  "regions": [
+    {
+      "region_id": 0,
+      "name": "北海",
+      "proof_item_id": 192,
+      "proof_name": "哈爾舒塔的供品車",
+      "map_item_id": 155,
+      "sea_search_pos": [19656, 4360],
+      "synthesis": { "event": 255, "location": "region_0_any_pier", "facility": 3 },
+      "left_track": {
+        "material_item_id": 174,
+        "material_name": "老舊的羊皮紙",
+        "influence_min": 1000,
+        "ruin_map_item_id": 162,
+        "steps": [
+          "influence >= 1000 in region 0",
+          "Hamburg (#5) plaza -> guild (chess score delivery)",
+          "Amsterdam (#2) guild -> Stockholm (#7) guild -> London (#0) guild -> Hamburg (#5) guild (receives #162)",
+          "London (#0) gate (facility 11, Ruin 0) -> E115 gives #174"
+        ],
+        "final_event": 115
+      },
+      "right_track": {
+        "material_item_id": 181,
+        "material_name": "紅色的染料",
+        "influence_min": 2000,
+        "required_companions": [88],
+        "steps": [
+          "Mikhail (#88, Flag 4) + explore Stockholm (#7) church (facility 10, Ruin 3) + influence >= 2000",
+          "Any region 0 town (E123)",
+          "Stockholm (#7) church (E218)",
+          "Hamburg (#5) church (E219 gives #181)"
+        ],
+        "final_event": 219
+      }
+    },
+    {
+      "region_id": 1,
+      "name": "地中海",
+      "proof_item_id": 193,
+      "proof_name": "阿葛曼儂的面具",
+      "map_item_id": 156,
+      "sea_search_pos": [21112, 6216],
+      "synthesis": { "event": 256, "location": "region_1_any_pier", "facility": 3 },
+      "left_track": {
+        "material_item_id": 175,
+        "material_name": "畫有圖案的布",
+        "influence_min": 0,
+        "required_companions": [88],
+        "steps": [
+          "Mikhail (#88) in fleet",
+          "SeaArea 9 tavern (e.g. Alexandria #25, facility 4) -> E253",
+          "Alexandria (#25) ruin (facility 9) -> E254 recruits Sher (#37) and gives #175"
+        ],
+        "final_event": 254
+      },
+      "right_track": {
+        "material_item_id": 182,
+        "material_name": "黃銅製煤油燈",
+        "influence_min": 0,
+        "or_paths": [
+          {
+            "event": 12,
+            "steps": ["Sher (#37) + #189 + Alexandria ruin -> ally Hayreddin (#10) -> defeat Pasha (#9) fleet 1 at sea"]
+          },
+          {
+            "event": 112,
+            "steps": ["Destroy or subjugate Pasha (#9) -> enter Istanbul (#22) town"]
+          }
+        ]
+      }
+    },
+    {
+      "region_id": 2,
+      "name": "非洲",
+      "proof_item_id": 194,
+      "proof_name": "羊頭獅身像",
+      "map_item_id": 157,
+      "sea_search_pos": [18408, 8872],
+      "synthesis": { "event": 257, "location": "region_2_any_pier", "facility": 3 },
+      "left_track": {
+        "material_item_id": 176,
+        "material_name": "神秘的石板上半部",
+        "influence_min": 1000,
+        "ruin_map_item_id": 165,
+        "steps": [
+          "influence >= 1000 in region 2",
+          "Non-StGeorge Africa pier -> St George (#29) guild -> plaza",
+          "Seville (#13) exchange -> pier (6000g) -> exchange -> inn (5000g)",
+          "St George (#29) guild (receives #165) -> St George (#29) gate (facility 11, Ruin 10) -> E117 gives #176"
+        ],
+        "final_event": 117
+      },
+      "right_track": {
+        "material_item_id": 183,
+        "material_name": "神秘的石板下半部",
+        "influence_min": 2000,
+        "bottleneck_note": "Pure uncontested Africa investment caps ~1534 influence; must war+siege/takeover enemy shares (Espinosa #12 / Silveira #11) or boost dev to reach 2000.",
+        "steps": [
+          "Hold #176 + explore Sofala (#34) ruin (facility 9, Ruin 11) + influence >= 2000",
+          "Any region 2 town (E124)",
+          "Sofala (#34) ruin (E221 gives #183)"
+        ],
+        "final_event": 221
+      }
+    },
+    {
+      "region_id": 3,
+      "name": "印度洋",
+      "proof_item_id": 195,
+      "proof_name": "薩爾貢的頭像",
+      "map_item_id": 158,
+      "sea_search_pos": [29240, 8040],
+      "synthesis": { "event": 258, "location": "region_3_any_pier", "facility": 3 },
+      "left_track": {
+        "material_item_id": 184,
+        "material_name": "貴霜朝的大盤",
+        "influence_min": 1000,
+        "ruin_map_item_id": 167,
+        "steps": [
+          "influence >= 1000 in region 3",
+          "Calicut (#42) -> Madras (#78) -> Masulipatam (#79) -> Calcutta (#45) tavern (choice 1->Basra inn or choice 3->Madras inn, receives #167)",
+          "Calicut (#42) gate (facility 11, Ruin 13) -> E118 gives #184"
+        ],
+        "final_event": 118
+      },
+      "right_track": {
+        "material_item_id": 177,
+        "material_name": "不枯萎的蓮葉",
+        "influence_min": 0,
+        "required_companions": [37],
+        "ruin_map_item_id": 166,
+        "steps": [
+          "Buy #166 (2000g) at Sofala (#34) guild",
+          "Sher (#37) in main fleet + >= 100000 gold (or Calicut gate clue chain Flag 79)",
+          "Basra (#38) gate (facility 11) -> E228 (choice 0) gives #177"
+        ],
+        "final_event": 228
+      }
+    },
+    {
+      "region_id": 4,
+      "name": "東南亞",
+      "proof_item_id": 196,
+      "proof_name": "瓊恰克的王冠",
+      "map_item_id": 159,
+      "sea_search_pos": [33992, 10264],
+      "synthesis": { "event": 259, "location": "region_4_any_pier", "facility": 3 },
+      "left_track": {
+        "material_item_id": 185,
+        "material_name": "裝有乳液的壺",
+        "influence_min": 1000,
+        "ruin_map_item_id": 168,
+        "steps": [
+          "influence >= 1000 in region 4",
+          "Non-Malacca SE Asia pier -> Malacca (#47) tavern -> plaza riddle E164 (MUST pick choice index 2 = 青蛙 -> receives #168)",
+          "Malacca (#47) gate (facility 11) -> E169 gives #185"
+        ],
+        "final_event": 169
+      },
+      "right_track": {
+        "material_item_id": 178,
+        "material_name": "古代王國錢幣",
+        "influence_min": 2000,
+        "steps": [
+          "Explore Gia Dinh (#81) gate (facility 11, Ruin 24) + influence >= 2000",
+          "Any region 4 tavern (facility 4, E229)",
+          "Gia Dinh (#81) gate (E230 gives #178)"
+        ],
+        "final_event": 230
+      }
+    },
+    {
+      "region_id": 5,
+      "name": "東亞",
+      "proof_item_id": 197,
+      "proof_name": "殷代方形鼎",
+      "map_item_id": 160,
+      "sea_search_pos": [34312, 5800],
+      "synthesis": {
+        "or_events": [
+          { "event": 261, "location": "region_5_any_inn", "facility": 8, "companions_any": [21, 29], "deterministic": true },
+          { "event": 260, "location": "region_5_any_tavern", "facility": 4, "companions_any": [7], "deterministic": true },
+          { "event": 262, "location": "Seoul(#57)_pier", "facility": 3, "companions_any": [28], "deterministic": false }
+        ]
+      },
+      "left_track": {
+        "material_item_id": 179,
+        "material_name": "唐代的竹藝品",
+        "influence_min": 2000,
+        "required_items": [188, 189],
+        "steps": [
+          "Hold #188 (from Saeki #20 in SE Asia) + #189 + explore Hangzhou (#54) gate (Ruin 16) + influence >= 2000",
+          "Non-Quanzhou East Asia pier -> Quanzhou (#55) elder -> Hangzhou (#54) gate (E222 gives #179)"
+        ],
+        "final_event": 222
+      },
+      "right_track": {
+        "material_item_id": 186,
+        "material_name": "竹藝品的組合說明圖",
+        "influence_min": 0,
+        "ruin_map_item_id": 170,
+        "steps": [
+          "First entry to a Chinese port -> monks debate (receives #170)",
+          "Seoul (#57) gate (facility 11, E162 gives #186)"
+        ],
+        "final_event": 162
+      }
+    },
+    {
+      "region_id": 6,
+      "name": "新大陸",
+      "proof_item_id": 198,
+      "proof_name": "契慕的斧頭",
+      "map_item_id": 161,
+      "sea_search_pos": [9192, 7192],
+      "synthesis": { "event": 263, "location": "region_6_any_pier", "facility": 3 },
+      "left_track": {
+        "material_item_id": 187,
+        "material_name": "太陽圖紋的刀鞘",
+        "influence_min": 1000,
+        "ruin_map_item_id": 173,
+        "steps": [
+          "influence >= 1000 in region 6",
+          "Veracruz (#65) tavern -> Portobelo (#67) tavern -> San Juan (#63) tavern -> Veracruz (#65) tavern -> Portobelo (#67) tavern (receives #173)",
+          "Veracruz (#65) gate (facility 11, Ruin 20) -> E121 gives #187"
+        ],
+        "final_event": 121
+      },
+      "right_track": {
+        "material_item_id": 180,
+        "material_name": "典禮用的小刀",
+        "influence_min": 0,
+        "required_destroyed_forces": [18, 19],
+        "steps": [
+          "Destroy BOTH Maldonado (#18, Havana #61) AND Escante (#19, Veracruz #65) completely (no subjugation substitute)",
+          "Portobelo (#67) town (E88 sets Flag 50) -> Portobelo (#67) inn (E159) -> any town (E89) -> Portobelo (#67) gate (E161 gives #180)"
+        ],
+        "final_event": 161
+      }
+    }
+  ],
+  "ending": {
+    "required_proofs": [192, 193, 194, 195, 196, 197, 198],
+    "step1_event": 113,
+    "step1_location": "any_town_except_basra_38",
+    "step2_event": 114,
+    "step2_location": "basra_38"
+  }
+}

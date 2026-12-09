@@ -1,0 +1,150 @@
+using Uw4.Bot.Harness;
+using Uw4.Bot.Player;
+using Uw4.Core.Rules;
+using Uw4.Core.Text;
+using Uw4.Data;
+
+namespace Uw4.Bot.Nav;
+
+/// <summary>
+/// Phase 4.0 突破點 4：長航段順路停靠補給村（七主角共用；資料全部來自 Core 的 SupplyVillageRules）。
+/// Core：答「是」停靠時 SupplyVillageRules.BeginStop 把 PlayerFleetVoyageStartTick 歸零（連續航行天數歸零 → FleetDailyRules 每天「累了」的機率重算），
+/// 「補給」把每船水糧直接設滿（物資倉庫 × 50）、id%3==0 的村能免費修船、偶數村能住宿（疲勞 0、壞血病／鼠患解除）。
+/// 拉斐爾 3.9 種子 1 死在 (21642,12909)——盧安達→開普敦逆風南下 57 天疲勞 100，卡里比布村（#9，21600,12544）就在正中間。
+/// </summary>
+public sealed partial class SeaNavigator
+{
+    private SeaDestination? _villageResume;
+    private int _villageTarget = -1;
+    private uint _villageSince;
+    private bool _villageDocked;
+    private readonly Dictionary<int, long> _villageVisited = new();
+    private long _villageCheckDay = -1;
+    private int _villageExtends;
+    private double _villageEstDays;
+
+    /// <summary>補給村詢問停靠時：正在順路去補給村就停。</summary>
+    public bool VillageDetourActive => _villageTarget >= 0;
+
+    /// <summary>BasePlayer 的補給村選單呼叫：記下已停靠（出港後恢復原目的地）。</summary>
+    public void OnVillageMenu()
+    {
+        if (_villageTarget >= 0 && !_villageDocked)
+        {
+            _villageDocked = true;
+            _bs.P40.Add("village.stop");
+        }
+        else if (_villageTarget < 0) _bs.P40.Add("village.stop.other");
+    }
+
+    /// <summary>連續航行天數（Core：從 PlayerFleetVoyageStartTick 起算，每天 48 tick）。</summary>
+    private int VoyageDays() => (int)((W.WorldTick - W.PlayerFleetVoyageStartTick) / (uint)BotSession.TicksPerDay);
+
+    /// <summary>海上每一步：要不要順路去補給村／停靠完要不要回原目的地。</summary>
+    private void VillageDetour(int x, int y)
+    {
+        if (Phase40Flags.NoVillage || Destination == null) return;
+        if (_villageTarget >= 0)
+        {
+            bool ours = Destination.Why.StartsWith("補給村順路", StringComparison.Ordinal);
+            if (!ours)
+            {
+                // 別人（緊急改道、主線）改了目的地：放棄順路，不恢復。
+                _villageTarget = -1;
+                _villageResume = null;
+                _villageDocked = false;
+                return;
+            }
+            double since = (W.WorldTick - _villageSince) / (double)BotSession.TicksPerDay;
+            bool near = PassMap.PixelDistance(x, y, Destination.X, Destination.Y) < 24;
+            // Phase 4.1：逾時改成「估計航程 ×1.8＋2」（至少 12 天）；逾時時若村子比原目的地近、水糧撐得到村子就繼續去村子（最多延 2 次）——
+            // 4.0 麗璐第 2265 天逆風南下往卡里比布，12 天沒到就放棄、掉頭回開普敦（還要 17 天、只剩 8 天水糧）→ 第 2315 天斷糧。
+            double limit = Phase41Flags.NoStarveFix ? 12 : Math.Max(12, _villageEstDays * 1.8 + 2);
+            if (!_villageDocked && since > limit && !near && !Phase41Flags.NoStarveFix && _villageExtends < 2 && _villageResume?.TownId is int rt)
+            {
+                double spd = Math.Max(20, Math.Max(PixelsPerDay, LongPixelsPerDay * 0.8));
+                double toVillage = PassMap.PixelDistance(x, y, Destination.X, Destination.Y) * 1.3 / spd + 1;
+                if (toVillage < EstimateDays(x, y, rt) && SailableDays() >= toVillage * 1.15)
+                {
+                    _villageExtends++;
+                    _villageSince = W.WorldTick;
+                    _villageEstDays = toVillage;
+                    _bs.P41.Add("village.extend");
+                    if (_log.Count < 20000) _log.Add($"[補給村] 第 {_bs.ElapsedDays} 天 去村 #{_villageTarget} 逾時但村子較近（約 {toVillage:F0} 天、可航行 {SailableDays()} 天）→ 繼續去村子（第 {_villageExtends} 次延長）");
+                    return;
+                }
+            }
+            if (_villageDocked || since > limit || (near && since > 1.5 && VoyageDays() > 1))
+            {
+                SeaDestination? back = _villageResume;
+                int id = _villageTarget;
+                _villageVisited[id] = _bs.ElapsedDays;
+                _villageTarget = -1;
+                _villageResume = null;
+                bool docked = _villageDocked;
+                _villageDocked = false;
+                if (_log.Count < 20000) _log.Add($"[補給村] 第 {_bs.ElapsedDays} 天 {(docked ? "停靠完" : "沒停成（放棄）")} 村 #{id} → 回原目的地 {(back?.TownId is int bt ? _bs.TownName(bt) : "?")}（疲勞 {_bs.PlayerFleet.Fatigue}、可航行 {SailableDays()} 天）");
+                if (back != null) SetDestination(back);
+            }
+            return;
+        }
+        bool villageQuest = !Phase42Flags.NoEscape42 && Destination.TownId == null && Destination.Why.Contains("補給村");
+        if ((Destination.TownId is not int && !villageQuest) || Destination.Why.StartsWith("緊急", StringComparison.Ordinal) || _bs.ElapsedDays == _villageCheckDay) return;
+        _villageCheckDay = _bs.ElapsedDays;
+        int fat = _bs.PlayerFleet.Fatigue;
+        int status = W.PlayerFleetStatus;
+        int voyage = VoyageDays();
+        int tx0 = Destination.TownId is int destId ? W.TownStatics[destId].SeaEntryX : Destination.X;
+        int ty0 = Destination.TownId is int destId2 ? W.TownStatics[destId2].SeaEntryY : Destination.Y;
+        double direct = PassMap.PixelDistance(x, y, tx0, ty0);
+        double speed = Math.Max(20, Math.Max(PixelsPerDay, LongPixelsPerDay * 0.9));
+        double remain = Destination.TownId is int destId3 ? EstimateDays(x, y, destId3) : direct * 1.35 / speed;
+        bool ailing = status is 0 or 1 or 23;
+        bool want = fat >= 40 || ailing || (voyage >= 12 && remain >= 5) || (fat >= 25 && remain >= 10)
+            || (!Uw4.Bot.Player.Phase43Flags.NoCommit43 && remain >= 5 && SailableDays() < remain * 1.25)
+            || (villageQuest && (SailableDays() < remain * 1.2 || remain >= 15));
+        if (!want) return;
+        string destLabel = Destination.TownId is int dl ? _bs.TownName(dl) : Destination.Why;
+        int best = -1;
+        (int X, int Y) bestSpot = default;
+        double bestCost = double.MaxValue;
+        foreach (SupplyVillage v in _q.For(W).Villages.Villages)
+        {
+            if (_villageVisited.TryGetValue(v.Id, out long vd) && _bs.ElapsedDays - vd < 20) continue;
+            int cx = v.X + 16, cy = v.Y + 16;
+            if (villageQuest && PassMap.PixelDistance(cx, cy, tx0, ty0) < 80) continue;
+            (int X, int Y) spot;
+            if (Map.LevelAtPixel(cx, cy) > 0) spot = (cx, cy);
+            else if (Map.NearestSea(cx, cy, 2) is (int tx, int ty))
+            {
+                spot = (tx * PassMap.Tile + PassMap.Tile / 2, ty * PassMap.Tile + PassMap.Tile / 2);
+                if (PassMap.PixelDistance(spot.X, spot.Y, cx, cy) > 28) continue;
+            }
+            else continue;
+            double dv = PassMap.PixelDistance(x, y, spot.X, spot.Y);
+            if (dv < 40 || dv > direct * 0.9) continue;
+            double dd = PassMap.PixelDistance(spot.X, spot.Y, tx0, ty0);
+            if (dv + dd > direct * 1.2 + 300) continue;
+            if (dv * 1.4 / speed + 1 > SailableDays() - 1) continue;
+            double cost = dv + dd;
+            if (cost < bestCost)
+            {
+                bestCost = cost;
+                best = v.Id;
+                bestSpot = spot;
+            }
+        }
+        if (best < 0) return;
+        _villageResume = Destination;
+        _villageTarget = best;
+        _villageSince = W.WorldTick;
+        _villageExtends = 0;
+        _villageEstDays = PassMap.PixelDistance(x, y, bestSpot.X, bestSpot.Y) * 1.4 / speed + 1;
+        _villageDocked = false;
+        _bs.P40.Add("village.divert");
+        string name = _q.For(W).Villages.VillageName(best);
+        if (_log.Count < 20000) _log.Add($"[補給村] 第 {_bs.ElapsedDays} 天 ({x},{y}) 往 {destLabel} 還要約 {remain:F0} 天、連續航行 {voyage} 天、疲勞 {fat}、狀態 {status} → 順路停靠補給村 {name}#{best}（繞 {bestCost - direct:F0} 像素）");
+        _bs.P40.Note($"第 {_bs.ElapsedDays} 天 順路停靠補給村 {name}#{best}（往 {destLabel}、疲勞 {fat}、連續航行 {voyage} 天）");
+        SetDestination(new SeaDestination(null, bestSpot.X, bestSpot.Y, $"補給村順路：{name}"));
+    }
+}

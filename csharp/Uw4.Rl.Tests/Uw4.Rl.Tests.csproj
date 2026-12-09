@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Uw4.Rl.Tests</RootNamespace>
+    <AssemblyName>Uw4.Rl.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit.v3" Version="3.1.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Uw4.Rl.Bot\Uw4.Rl.Bot.csproj" />
+    <ProjectReference Include="$(Uw4CoreRoot)\src\Uw4.Core\Uw4.Core.csproj" />
+    <ProjectReference Include="$(Uw4CoreRoot)\generated\Uw4.Data\Uw4.Data.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>
