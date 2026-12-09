@@ -36,9 +36,12 @@ public sealed class RlMacroEnv
     private DateTime _deadline;
     private long _lastWarUpgradeDay = -999;
     private long _lastAccelDay = -999;
+    private long _sofalaTriedDay = -999;
 
     // 伍丁必留主隊夥伴（Core 查證：#88 米哈易爾、#37 謝爾、#21 查理）
     private static readonly int[] WoodinKeepInFleet = [88, 37, 21];
+    // 伍丁順路預購公會遺跡地圖（#166 索法拉巴斯拉地圖、#164 雅加達麻六甲寺院地圖、#161 斯德哥爾摩漢堡教堂地圖）
+    private static readonly int[] WoodinPrebuyMaps = [166, 164, 161];
 
     public RlMacroEnv(string root, bool fastMode = true, long maxDays = 10000, int maxSteps = 600000, TimeSpan? wallBudget = null)
     {
@@ -71,6 +74,8 @@ public sealed class RlMacroEnv
         {
             foreach (int pid in WoodinKeepInFleet)
                 _qp.Base.Port.ExtraProtectedCompanions.Add(pid);
+            foreach (int itemId in WoodinPrebuyMaps)
+                _qp.PrebuyGuildItems.Add(itemId);
             // 伍丁先收印度洋米哈易爾 #88，再沿東進環球圈攻略
             _qp.ForcedFocusRegion = 3;
         }
@@ -87,6 +92,7 @@ public sealed class RlMacroEnv
         _lastMustDone = 0;
         _lastWarUpgradeDay = -999;
         _lastAccelDay = -999;
+        _sofalaTriedDay = -999;
         _currentTown = _bs.CurrentTown;
         if (_currentTown == Uw4Constants.NO_TOWN) _currentTown = hero == 5 ? 38 : 0;
 
@@ -191,12 +197,14 @@ public sealed class RlMacroEnv
             case MacroAction.AttackFocusForce:
                 {
                     int reg = CurrentOrFocusRegion();
+                    bool switched = qp.ForcedFocusRegion != reg;
                     qp.ForcedFocusRegion = reg;
-                    qp.ClearRegionCooldowns(reg);
+                    if (switched) qp.ClearRegionCooldowns(reg);
                     port.DesiredDeckMode = PortManager.DeckMode.Battle;
                     port.AggressiveFullInvest = true;
                     port.WarRefitGoldOverride = 280000;
                     port.WarRefitKeepOverride = 100000;
+                    qp.MacroOverrideGoal = ctx => PickAttackBuyoutGoal(ctx, reg);
                     break;
                 }
             case MacroAction.RushEndingPort:
@@ -224,6 +232,15 @@ public sealed class RlMacroEnv
         int here = ctx.CurrentTown;
         int bestTown = -1;
         double bestScore = double.MinValue;
+        bool hasRapidPort = false;
+        for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < w.Towns.Length; t++)
+        {
+            if (ctx.Planner.HasShipyard(t) && (w.Towns[t].TownFlags & 4) == 0 && w.Towns[t].MilitaryDev >= 7000)
+            {
+                hasRapidPort = true;
+                break;
+            }
+        }
         for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < w.Towns.Length; t++)
         {
             if (!ctx.Planner.HasShipyard(t)) continue;
@@ -231,8 +248,10 @@ public sealed class RlMacroEnv
             int mil = w.Towns[t].MilitaryDev;
             if (mil < 2500) continue;
             double days = t == here ? 0 : ctx.Planner.Days(here, t);
-            if (days > 45) continue;
-            double score = mil - days * 120.0;
+            double maxDays = mil >= 7000 ? 60 : 40;
+            if (days > maxDays) continue;
+            double bonus = mil >= 7000 ? 5000.0 : (!hasRapidPort && mil >= 4500 && bs.Gold >= 550000 ? 2000.0 : 0.0);
+            double score = mil + bonus - days * 110.0;
             if (score > bestScore)
             {
                 bestScore = score;
@@ -241,6 +260,51 @@ public sealed class RlMacroEnv
         }
         if (bestTown < 0 || bestTown == here) return null;
         return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, bestTown, bs.TownName(bestTown)), 900, $"前往高武裝軍港 {bs.TownName(bestTown)}（武裝 {w.Towns[bestTown].MilitaryDev}）改造戰艦");
+    }
+
+    private GoalDecision? PickAttackBuyoutGoal(PlayerContext ctx, int region)
+    {
+        BotSession bs = _bs!;
+        World w = bs.World;
+        if (bs.Gold < 150000) return null;
+        int here = ctx.CurrentTown;
+        int me = w.PlayerForceId;
+        int bestTown = -1;
+        double bestScore = double.MinValue;
+        for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < w.Towns.Length; t++)
+        {
+            if (!TownQueries.IsActive(w, t) || TownQueries.RegionOf(w, t) != region) continue;
+            bool angry = (w.Towns[t].TownFlags & 4) != 0;
+            if (angry && bs.Gold < 250000) continue;
+            if (ctx.Planner.Share(t) <= 0) continue;
+            // 專門針對「已開城或已有份額、且同港仍有交戰中敵方勢力可擠」的港，一口氣單趟解怒＋買滿 100% 踢除敵勢力！
+            bool hasWarEnemy = false;
+            foreach (TownForceShare fs in w.Towns[t].ForceShares)
+            {
+                if (fs.ForceId != Uw4Constants.NO_FORCE && fs.ForceId != me && fs.SharePercent > 0 && IsAtWarWith(fs.ForceId))
+                {
+                    hasWarEnemy = true;
+                    break;
+                }
+            }
+            if (!hasWarEnemy) continue;
+            int obt = _qp!.Base.Port.ObtainableSharePoints(t);
+            if (obt <= 0) continue;
+            int step = Math.Max(1, ctx.Planner.InvestStep(t));
+            if (bs.Gold < _qp.Base.Port.SafetyReserve + step * 5L) continue;
+            double days = t == here ? 0 : ctx.Planner.Days(here, t);
+            if (days > 25) continue;
+            double score = obt * 60.0 - days * 50.0 - (angry ? 100.0 : 0.0);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestTown = t;
+            }
+        }
+        if (bestTown < 0) return null;
+        _qp!.Base.Port.FullInvestTownId = bestTown;
+        if (bestTown == here) return null;
+        return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, bestTown, bs.TownName(bestTown)), 910, $"攻城後立即買斷 {bs.TownName(bestTown)} 100% 擠出敵對勢力");
     }
 
     private GoalDecision? PickFullInvestTownGoal(PlayerContext ctx, int region)
@@ -259,7 +323,8 @@ public sealed class RlMacroEnv
             int step = Math.Max(1, ctx.Planner.InvestStep(t));
             if (bs.Gold < _qp.Base.Port.SafetyReserve + step * 5L) continue;
             double days = t == here ? 0 : ctx.Planner.Days(here, t);
-            double score = obt * 50.0 - step * 0.05 - days * 35.0;
+            if (days > 18) continue;
+            double score = obt * 50.0 - step * 0.05 - days * 45.0;
             if (score > bestScore)
             {
                 bestScore = score;
@@ -301,10 +366,11 @@ public sealed class RlMacroEnv
         World w = bs.World;
         int here = ctx.CurrentTown;
 
-        // 加速器 1：納哥普爾破產合約（索科特拉 #76 + 亞丁 #39 買滿 100% → 卡利亥特 #42 付 10 萬）
+        // 加速器 1：納哥普爾破產合約（限人在印度洋時執行，絕不跨洲拉回！索科特拉 #76 + 亞丁 #39 買滿 100% → 卡利亥特 #42 付 10 萬）
+        bool inIndianOcean = here >= 0 && here < Uw4Constants.TOWN_COUNT && TownQueries.RegionOf(w, here) == 3;
         bool nagapurAlive = 14 < w.Forces.Length && w.Forces[14].CapitalTownId != Uw4Constants.NO_TOWN;
         bool atWarNagapur = IsAtWarWith(14);
-        if (nagapurAlive && !atWarNagapur && bs.Gold >= 200000)
+        if (inIndianOcean && nagapurAlive && !atWarNagapur && bs.Gold >= 200000)
         {
             int s76 = ctx.Planner.Share(76);
             int s39 = ctx.Planner.Share(39);
@@ -322,9 +388,12 @@ public sealed class RlMacroEnv
                 return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 42, bs.TownName(42)), 920, "納哥普爾合約加速：前往卡利亥特簽約觸發破產");
         }
 
-        // 加速器 2：索法拉 #34 預購 #166 去帝王清真寺的地圖（2,000 金）
-        if (!_qp!.Radar.Live.ItemHeld(166) && bs.Gold >= 5000 && here != 34 && ctx.Planner.Days(here, 34) <= 35)
+        // 加速器 2：索法拉 #34 預購 #166 去帝王清真寺的地圖（2,000 金；靠港時由 PrebuyGuildItems 自動買下）
+        if (!_qp!.Radar.Live.ItemHeld(166) && bs.Gold >= 20000 && here != 34 && bs.ElapsedDays - _sofalaTriedDay >= 180 && ctx.Planner.Days(here, 34) <= 20)
+        {
+            _sofalaTriedDay = bs.ElapsedDays;
             return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 34, bs.TownName(34)), 860, "前往索法拉預購 #166 帝王清真寺地圖");
+        }
 
         return null;
     }
@@ -464,20 +533,27 @@ public sealed class RlMacroEnv
         int warships = bs.PlayerShips.Count(s => s.RoomTypes.Count(rt => rt == 8) >= 3);
         int rapid = qp.Base.Navigator.War.RapidGunShips();
         mask[(int)MacroAction.UpgradeWarFleet] = bs.Gold >= 350000
-            && (warships < 5 || rapid < 3)
+            && (warships < 4 || rapid < 3)
             && bs.ElapsedDays - _lastWarUpgradeDay >= 90;
 
         int foc = CurrentOrFocusRegion();
-        mask[(int)MacroAction.FullInvestFocusRegion] = bs.Gold >= 120000 && RegionHasObtainableShare(foc);
+        mask[(int)MacroAction.FullInvestFocusRegion] = bs.Gold >= 150000 && RegionHasObtainableShare(foc);
 
         double power = qp.Base.Navigator.MyPower();
         mask[(int)MacroAction.AttackFocusForce] = power >= 2000 && RegionHasAliveRival(foc);
 
         int here = CurrentTownSafe();
-        bool nagapurNeed = ForceAlive(14) && !IsAtWarWith(14) && bs.Gold >= 200000
-            && (qp.Base.Planner.Share(76) < 100 || qp.Base.Planner.Share(39) < 100);
-        bool sofalaNeed = !qp.Radar.Live.ItemHeld(166) && bs.Gold >= 5000 && here != 34 && EstimateRegionDistanceDays(here, 2) <= 35;
-        mask[(int)MacroAction.RegionAccelerator] = _hero == 5 && bs.ElapsedDays - _lastAccelDay >= 45 && (nagapurNeed || sofalaNeed);
+        bool inIndianOcean = here >= 0 && here < Uw4Constants.TOWN_COUNT && TownQueries.RegionOf(bs.World, here) == 3;
+        int s76 = qp.Base.Planner.Share(76);
+        int s39 = qp.Base.Planner.Share(39);
+        bool nagapurActionable = inIndianOcean && ForceAlive(14) && !IsAtWarWith(14) && bs.Gold >= 200000
+            && ((s76 < 100 && qp.Base.Port.ObtainableSharePoints(76) > 0 && here != 76)
+                || (s39 < 100 && qp.Base.Port.ObtainableSharePoints(39) > 0 && here != 39)
+                || (s76 >= 100 && s39 >= 100 && here != 42));
+        bool sofalaNeed = !qp.Radar.Live.ItemHeld(166) && bs.Gold >= 20000 && here != 34
+            && bs.ElapsedDays - _sofalaTriedDay >= 180
+            && qp.Base.Planner.Days(here, 34) <= 20;
+        mask[(int)MacroAction.RegionAccelerator] = _hero == 5 && bs.ElapsedDays - _lastAccelDay >= 45 && (nagapurActionable || sofalaNeed);
 
         return mask;
     }

@@ -43,16 +43,60 @@ switch (command)
             int maxSteps = int.Parse(Arg("--max-steps", "600000"));
             double minutes = double.Parse(Arg("--minutes", "15"));
             string recordPath = Arg("--record", "");
+            bool diag = HasFlag("--diag");
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var env = new Uw4.Bot.Rl.RlMacroEnv(root, fastMode, maxDays, maxSteps, TimeSpan.FromMinutes(minutes));
             var teacher = new Uw4.Bot.Rl.WoodinGuideTeacher(variant);
             var st = env.Reset(hero, seed, recordPath);
             int macroSteps = 0;
+            int[] actCounts = new int[Uw4.Bot.Rl.MacroSpace.ActionCount];
             while (!env.IsDone)
             {
                 int act = teacher.ChooseAction(st);
+                if (act >= 0 && act < actCounts.Length) actCounts[act]++;
                 st = env.StepMacro(act);
                 macroSteps++;
+            }
+            if (diag && env.Session != null && env.Quest != null)
+            {
+                var bs = env.Session;
+                var qp = env.Quest;
+                var w = bs.World;
+                Console.Error.WriteLine($"=== DIAG seed={seed} variant={variant} ({teacher.VariantName}) days={st.Days} certs={st.Certs}/7 clear={st.EndingReached} stop={st.StopReason} ===");
+                Console.Error.WriteLine("ProofDays: " + string.Join(", ", qp.ProofDays.Select(kv => $"#{kv.Key}@d{kv.Value}")));
+                Console.Error.WriteLine("ActionCounts: " + string.Join(", ", actCounts.Select((c, i) => $"{i}:{c}").Where(s => !s.EndsWith(":0"))));
+                Console.Error.WriteLine($"Fleet: ships={bs.ShipCount} power={qp.Base.Navigator.MyPower():F0} rapid={qp.Base.Navigator.War.RapidGunShips()} warships3g={bs.PlayerShips.Count(s => s.RoomTypes.Count(r => r == 8) >= 3)} proxies={qp.Base.Port.ActiveProxyFleets()} gold={bs.Gold:N0}");
+                Console.Error.WriteLine("Ships: " + string.Join(" | ", bs.PlayerShips.Select(s => $"t{s.ShipTypeId} can={s.CannonId} g={s.RoomTypes.Count(r => r == 8)} c={s.RoomTypes.Count(r => r == 10)} dur={s.Durability}/{s.MaxDurability} crew={s.SailorCount}")));
+                Console.Error.WriteLine($"Combat: siege={qp.CombatStats.SiegeStarts}/{qp.CombatStats.SiegeWins}W/{qp.CombatStats.SiegeFails}F hunt={qp.CombatStats.HuntStarts}/{qp.CombatStats.HuntWins}W/{qp.CombatStats.HuntFails}F");
+                foreach (int fid in new[] { 9, 14, 18, 19 })
+                {
+                    if (fid >= w.Forces.Length) continue;
+                    var fc = w.Forces[fid];
+                    int cap = fc.CapitalTownId;
+                    bool alive = cap != Uw4.Data.Uw4Constants.NO_TOWN;
+                    int lo = Math.Min(w.PlayerForceId, fid), hi = Math.Max(w.PlayerForceId, fid);
+                    int diplo = lo >= 0 && hi < w.Forces[lo].DiplomaticStates.Length ? w.Forces[lo].DiplomaticStates[hi] : -1;
+                    var fTowns = Enumerable.Range(0, Math.Min(Uw4.Data.Uw4Constants.TOWN_COUNT, w.Towns.Length))
+                        .Where(t => w.Towns[t].ForceShares.Any(fs => fs.ForceId == fid && fs.SharePercent > 0))
+                        .Select(t => $"{bs.TownName(t)}#{t}({w.Towns[t].ForceShares.Where(fs => fs.ForceId == fid).Sum(fs => fs.SharePercent)}%/me={qp.Base.Planner.Share(t)}%/mil={w.Towns[t].MilitaryDev}/ang={((w.Towns[t].TownFlags & 4) != 0 ? 1 : 0)})")
+                        .ToList();
+                    int activeFleets = 0;
+                    double maxP = 0;
+                    for (int i = 0; i < w.Fleets.Length; i++)
+                    {
+                        var fl = w.Fleets[i];
+                        if ((fl.NavigationFlags & 1) != 0 || fl.ShipInstanceIds[0] == Uw4.Data.Uw4Constants.NO_SHIP) continue;
+                        int cmd = fl.CommanderPersonId;
+                        int ff = cmd < w.Persons.Length ? w.Persons[cmd].ForceId : Uw4.Data.Uw4Constants.NO_FORCE;
+                        if (ff != fid) continue;
+                        activeFleets++;
+                        maxP = Math.Max(maxP, qp.Base.Navigator.FleetPower(fl));
+                    }
+                    Console.Error.WriteLine($"Force #{fid} {bs.Data.Texts.ForceName(fid)}: alive={alive} cap={cap} diplo={diplo} fleets={activeFleets} maxP={maxP:F0} towns=[{string.Join(", ", fTowns)}]");
+                }
+                Console.Error.WriteLine("LastFrontier:\n" + qp.LastFrontier);
+                Console.Error.WriteLine("LastDiagnostics:\n" + string.Join("\n", qp.Diagnostics.TakeLast(15)));
+                Console.Error.WriteLine("LastCombatNotes:\n" + string.Join("\n", qp.Log.Where(l => l.Contains("[作戰]")).TakeLast(15)));
             }
             var summary = new
             {
@@ -73,6 +117,65 @@ switch (command)
             {
                 Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
             }));
+            return 0;
+        }
+    case "macro-bc":
+        {
+            // 收集攻略劇本老師的 (obs, action_mask, action, reward) 軌跡供 Masked BC 暖啟動（嚴守紅線：只存玩家可觀測特徵）
+            int hero = int.Parse(Arg("--hero", "5"));
+            int seed = int.Parse(Arg("--seed", "1"));
+            int variant = int.Parse(Arg("--variant", "0"));
+            long maxDays = long.Parse(Arg("--max-days", "10000"));
+            int maxSteps = int.Parse(Arg("--max-steps", "600000"));
+            double minutes = double.Parse(Arg("--minutes", "15"));
+            string outPath = Arg("--out", "");
+            if (string.IsNullOrWhiteSpace(outPath)) { Console.Error.WriteLine("macro-bc requires --out <jsonl>"); return 2; }
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var env = new Uw4.Bot.Rl.RlMacroEnv(root, fastMode, maxDays, maxSteps, TimeSpan.FromMinutes(minutes));
+            var teacher = new Uw4.Bot.Rl.WoodinGuideTeacher(variant);
+            var jsonOpts = new System.Text.Json.JsonSerializerOptions
+            {
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            };
+            var st = env.Reset(hero, seed);
+            int macroSteps = 0;
+            using (var writer = new StreamWriter(outPath, false, new UTF8Encoding(false)))
+            {
+                while (!env.IsDone)
+                {
+                    int act = teacher.ChooseAction(st);
+                    var next = env.StepMacro(act);
+                    var rec = new
+                    {
+                        obs = st.Obs,
+                        mask = st.ActionMask,
+                        action = act,
+                        reward = next.Reward,
+                        done = env.IsDone,
+                    };
+                    writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(rec, jsonOpts));
+                    st = next;
+                    macroSteps++;
+                }
+            }
+            var summary = new
+            {
+                seed,
+                hero,
+                variant,
+                variant_name = teacher.VariantName,
+                clear = st.EndingReached,
+                days = st.Days,
+                steps = st.Steps,
+                macro_steps = macroSteps,
+                certs = $"{st.Certs}/7",
+                gold = st.Gold,
+                stop = st.StopReason,
+                out_path = outPath,
+                sec = Math.Round(sw.Elapsed.TotalSeconds, 1),
+            };
+            Console.WriteLine("MACRO_BC_JSON:" + System.Text.Json.JsonSerializer.Serialize(summary, jsonOpts));
             return 0;
         }
     case "macro-bridge":

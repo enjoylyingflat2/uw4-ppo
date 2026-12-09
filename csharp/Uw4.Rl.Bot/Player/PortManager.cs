@@ -196,7 +196,9 @@ public sealed partial class PortManager : IYesNoPolicy
         if (!_angryInvest && (!rush || _rescueContract) && _planner.Contractable(town) && (WantContract(town) || _rescueContract)) _tasks.Enqueue(PortTask.Palace);
         // Phase 4.1b/4.2：全圖還沒有武裝 ≥ 7000 的軍港（解鎖連射砲 #5），存款達標且本港是高武裝造船港（非怒氣、非他方獨佔）→
         // 順手在王宮做一次 20 袋軍事投資，月底結算把武裝度推過 7000 解鎖全球最強的連射砲 #5（Phase 4.2 放寬至 100 萬／雙地方艦隊 80 萬與武裝 4500+，讓塞爾維亞 6536 立刻破 7000）。
-        long milGate = Phase42Flags.NoRapid42 ? 1500000 : (ActiveProxyFleets() >= 2 ? 800000 : 1000000);
+        long milGate = (ForcedRefitIntent == RefitIntent.War || AggressiveFullInvest)
+            ? 500000
+            : (Phase42Flags.NoRapid42 ? 1500000 : (ActiveProxyFleets() >= 2 ? 800000 : 1000000));
         int milFloor = Phase42Flags.NoRapid42 ? 5000 : 4500;
         _milUnlockInvest = !rush && !Phase41Flags.NoRapidKite && !_angryInvest && _bs.Gold >= milGate
             && (W.Towns[town].TownFlags & 4) == 0 && (FacilityOpen(town, 6) || FacilityOpen(town, 7)) && FacilityOpen(town, FacilityShipyard)
@@ -626,7 +628,6 @@ public sealed partial class PortManager : IYesNoPolicy
         if (task == PortTask.Palace)
         {
             _palaceMenuSeen = false;
-            if (_angryInvest && !Phase42Flags.NoEscape42) _angryTries++;
         }
         if (task == PortTask.TradeBuy) EnsurePlan();
         return _ui.Do(new EnterFacility(FacilityOf(task)), task.ToString());
@@ -691,7 +692,7 @@ public sealed partial class PortManager : IYesNoPolicy
                     _amountWhy = qs.Kind == QuestStepKind.Contract ? "主線合約" : "主線軍事投資";
                     if (_ui.ChooseByText(p, qs.Kind == QuestStepKind.Contract ? "合約" : "軍事投資")) return true;
                 }
-                if (_menuPicks == 0 && task == PortTask.Palace && _angryInvest && _angryTries < 5 && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
+                if (_menuPicks < 6 && task == PortTask.Palace && _angryInvest && _angryTries < 12 && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
                 {
                     _menuPicks++;
                     _angryTries++;
@@ -1458,9 +1459,9 @@ public sealed partial class PortManager : IYesNoPolicy
     /// </summary>
     private static readonly int[] RoomPriority = { 5, 3, 6, 20, 0, 4, 1, 8, 19, 7, 14, 15, 13, 18, 17, 16, 2 };
     private static readonly int[] RoomPriority40 = { 5, 3, 6, 20, 0, 4, 15, 13, 19, 1, 8, 16, 7, 14, 18, 17, 2 };
-    private static readonly int[] RoomPrioritySail = { 5, 3, 4, 0, 1, 15, 13, 19, 6, 20, 16, 8, 7, 14, 18, 17, 2 };
-    private static readonly int[] RoomPriorityTrade = { 5, 20, 3, 6, 4, 0, 15, 13, 19, 1, 16, 8, 7, 14, 18, 17, 2 };
-    private static readonly int[] RoomPriorityBattle = { 5, 7, 8, 4, 19, 14, 0, 1, 3, 6, 20, 15, 13, 16, 18, 17, 2 };
+    private static readonly int[] RoomPrioritySail = { 5, 3, 4, 15, 13, 0, 1, 16, 19, 6, 20, 8, 7, 14, 18, 17, 2 };
+    private static readonly int[] RoomPriorityTrade = { 5, 3, 20, 6, 4, 15, 13, 0, 19, 1, 16, 8, 7, 14, 18, 17, 2 };
+    private static readonly int[] RoomPriorityBattle = { 5, 3, 8, 7, 4, 15, 13, 19, 14, 16, 0, 1, 6, 20, 18, 17, 2 };
 
     private int RoomRank(int roomType) => RoomRank(roomType, DesiredDeckMode);
 

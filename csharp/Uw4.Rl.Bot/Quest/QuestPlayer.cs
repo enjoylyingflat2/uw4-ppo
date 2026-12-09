@@ -758,6 +758,9 @@ public sealed partial class QuestPlayer : ITacticalGoal
     /// <summary>RL 宏動作覆寫：集齊 7/7 霸證直奔結局港時，壓掉非結局的換砲遠征與召回插隊。</summary>
     public bool SuppressNonEndingWork { get; set; }
 
+    /// <summary>靠港時若本港公會有賣且尚未持有、資金充裕就順手預購的寶物／遺跡地圖清單（避免後期跨海折返）。</summary>
+    public HashSet<int> PrebuyGuildItems { get; } = new();
+
     /// <summary>目前主攻大海域編號（唯讀觀測用，-1 表示未定）。</summary>
     public int CurrentFocusRegion => _focus;
 
@@ -1429,6 +1432,19 @@ public sealed partial class QuestPlayer : ITacticalGoal
                 int rec = evs.FirstOrDefault(e => Radar.RecruitEventNumbers.TryGetValue(e, out int rpid) && rpid < W.Persons.Length && W.Persons[rpid].ForceId != W.PlayerForceId && !EventBlocked(e), -1);
                 if (rec >= 0) steps.Add(new QuestPortStep(QuestStepKind.Enter, f, $"順手招募同伴 {Radar.Graph.Ev(rec)}"));
             }
+        }
+        // 1b. 順路預購公會遺跡地圖／關鍵道具（0 繞路、避免後期跨海折返）
+        if (PrebuyGuildItems.Count > 0 && (bits & (1u << 5)) != 0 && Spendable >= 15000)
+        {
+            try
+            {
+                foreach (int itemId in R.Guild.StockOf(town))
+                {
+                    if (PrebuyGuildItems.Contains(itemId) && !Radar.Live.ItemHeld(itemId))
+                        steps.Add(new QuestPortStep(QuestStepKind.GuildBuy, 5, $"順路預購公會地圖 #{itemId}", itemId));
+                }
+            }
+            catch { }
         }
         // 2. 雷達葉子落在本港的（＋資金充裕時主動發展自己的保護港）
         foreach (QuestLeaf leaf in r.Leaves.Concat(ProtectedPortLeaves()).Concat(GearLeaves()))

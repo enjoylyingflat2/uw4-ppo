@@ -38,6 +38,7 @@ public sealed class WoodinGuideTeacher
     private int _activeRegion = -1;
     private long _regionStartDay;
     private int _regionStartCerts;
+    private long _lastFullInvestDay = -999;
     private readonly Dictionary<int, long> _regionCooldownUntil = new();
 
     public WoodinGuideTeacher(int variantIndex = 0)
@@ -71,26 +72,33 @@ public sealed class WoodinGuideTeacher
         if (state.Days < _cfg.EarlyTradeMaxDay && state.Gold < _cfg.EarlyTradeGoldTarget && state.Certs == 0)
             return (int)MacroAction.TradeMerchant;
 
-        // 4. 區域加速器（納哥普爾破產合約／索法拉 #166 地圖，內部已帶 45 天冷卻）
+        // 4. 區域加速器（納哥普爾破產合約／順路索法拉 #166 地圖，環境已嚴格檢查可執行性與冷卻）
         if (_cfg.UseNagapurAccel && mask[(int)MacroAction.RegionAccelerator])
             return (int)MacroAction.RegionAccelerator;
 
-        // 5. 戰艦升級：已有 5 艘船且存款達標、3 砲台主力戰艦不足 4 艘 → 優先改滿戰艦（內部已帶 90 天冷卻）
+        // 5. 戰艦升級：已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 優先前往高武裝軍港改滿（環境已帶 90 天冷卻）
         float shipRatio = obs[50];
+        float rapidRatio = obs[55];
         float warshipRatio = obs[56];
-        if (mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && state.Gold >= _cfg.WarRefitGoldTarget && warshipRatio < 0.79f)
+        bool needWarship = warshipRatio < 0.79f && state.Gold >= _cfg.WarRefitGoldTarget;
+        bool needRapid = rapidRatio < 0.59f && state.Gold >= Math.Max(_cfg.WarRefitGoldTarget, 550000);
+        if (mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
             return (int)MacroAction.UpgradeWarFleet;
 
-        // 6. 停滯偵測：同一主攻大海域超過 420 天未增霸證 → 暫時冷卻 180 天並輪換下一區
+        int remainingRegions = 0;
+        for (int r = 0; r < 7; r++)
+            if (mask[r]) remainingRegions++;
+
+        // 6. 停滯偵測：還有多個未完海域時，同一主攻大海域超過 550 天未增霸證 → 暫時冷卻 150 天並輪換下一區
         if (_activeRegion >= 0)
         {
             if (state.Certs > _regionStartCerts || !mask[_activeRegion])
             {
                 _activeRegion = -1;
             }
-            else if (state.Days - _regionStartDay >= 420)
+            else if (remainingRegions > 1 && state.Days - _regionStartDay >= 550)
             {
-                _regionCooldownUntil[_activeRegion] = state.Days + 180;
+                _regionCooldownUntil[_activeRegion] = state.Days + 150;
                 _activeRegion = -1;
             }
         }
@@ -115,16 +123,23 @@ public sealed class WoodinGuideTeacher
         {
             TrackRegion(nextRegion, state);
 
-            // 硬仗區（地中海 1 巴夏、新大陸 6 埃斯康特／瑪爾德納德）：戰力足時穿插主動攻港滅勢力
+            bool inTargetRegion = obs[35 + nextRegion] > 0.5f;
+            // 硬仗區（地中海 1 巴夏、新大陸 6 埃斯康特／瑪爾德納德）：必須連射砲 #5 ≥ 3 艘且戰力足才主動壓上 AttackFocusForce，避免未成形硬撞巴夏送頭
             float myPower = obs[52] * 5000f;
-            bool hardWarRegion = (nextRegion == 1 && obs[58] > 0.5f) || (nextRegion == 6 && (obs[59] > 0.5f || obs[60] > 0.5f));
-            if (hardWarRegion && state.FocusRegion == nextRegion && myPower >= 2400f && mask[(int)MacroAction.AttackFocusForce] && _stepCount % 5 == 0)
+            float myInf = obs[14 + nextRegion] * 3000f;
+            bool rapidReady = rapidRatio >= 0.59f;
+            bool hardWarRegion = (nextRegion == 1 && obs[58] > 0.5f && rapidReady)
+                || (nextRegion == 6 && (obs[59] > 0.5f || obs[60] > 0.5f) && rapidReady);
+            if (inTargetRegion && hardWarRegion && state.FocusRegion == nextRegion && myPower >= 2400f && mask[(int)MacroAction.AttackFocusForce])
                 return (int)MacroAction.AttackFocusForce;
 
-            // 勢力值未達 2000 且手頭寬裕時偶爾穿插一次單趟買滿投資加速
-            float myInf = obs[14 + nextRegion] * 3000f;
-            if (state.FocusRegion == nextRegion && myInf < 2000f && state.Gold >= 350000 && mask[(int)MacroAction.FullInvestFocusRegion] && _stepCount % 6 == 0)
+            // 人已在該區、勢力值未達 2000 且現金寬裕 → 每 45 天做一次單趟買滿投資加速（不在跨海半路插隊打斷中繼）
+            if (inTargetRegion && state.FocusRegion == nextRegion && myInf < 2000f && state.Gold >= 250000
+                && state.Days - _lastFullInvestDay >= 45 && mask[(int)MacroAction.FullInvestFocusRegion])
+            {
+                _lastFullInvestDay = state.Days;
                 return (int)MacroAction.FullInvestFocusRegion;
+            }
 
             return nextRegion;
         }

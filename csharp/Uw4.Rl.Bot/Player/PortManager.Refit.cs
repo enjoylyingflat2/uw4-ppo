@@ -220,15 +220,21 @@ public sealed partial class PortManager
                 byte[] target = Assign(cur, slots, sizeClass, c, g, sup, k);
                 var tmp = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = (ushort)hull, SailConfig = sail, RoomTypes = target };
                 double range = LeanRange(sup, r.Ships.RequiredCrew(tmp));
-                // Phase 4.1b/4.2：3／4 砲台大船精簡續航約 20.9～21.4 天，原本只對 g==4 放寬到 20 天導致 g==3 被 22 天卡死、全員停在 2 砲台；
-                // 對 g ≥ 3 一併放寬到 20 天，並讓連射砲 #5 主力艦優先選 3～4 砲台＋高物資倉庫（續航 ≥ 24 天、0 兵員室）。
+                // Phase 4.1b/4.2：3 砲台連射砲 #5 主力艦優先確保大洋續航（≥ 26 天才能直渡大西洋／加勒比海攻港不折返），
+                // 4 砲台僅在續航仍 ≥ 25 天時優先，避免把物資倉庫擠到只剩 17～20 天續航導致跨洋無限緊急折返。
                 double reqRange = !Phase41Flags.NoFleet && warCfg && (g == 4 || (!Phase42Flags.NoRapid42 && g >= 3)) ? Math.Min(20, curRange) : minRange;
                 if (range < reqRange - 0.01) continue;
                 double rate = WarRate(ship, target, bestCannon > ship.CannonId ? bestCannon : ship.CannonId, hull);
-                if (!Phase41Flags.NoRapidKite && warCfg && (bestCannon == 5 || ship.CannonId == 5) && range >= 24)
+                if (!Phase41Flags.NoRapidKite && warCfg && (bestCannon == 5 || ship.CannonId == 5))
                 {
-                    if (k == 0 && g == 4) rate += 300;
-                    else if (!Phase42Flags.NoRapid42 && g >= 3) rate += 220;
+                    if (g == 3 && range >= 26) rate += 420;
+                    else if (g == 4 && range >= 25) rate += 450;
+                    else if (g >= 3 && range >= 24) rate += 220;
+                    else if (g == 4 && range < 23) rate -= 300;
+                }
+                else if (warCfg && g == 4 && range < 23)
+                {
+                    rate -= 250;
                 }
                 options.Add((target, g, c, sup, rate, range));
             }

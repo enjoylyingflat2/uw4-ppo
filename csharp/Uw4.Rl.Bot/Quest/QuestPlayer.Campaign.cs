@@ -155,7 +155,7 @@ public sealed partial class QuestPlayer
     /// 扣掉安全週轉金後付得起約 5 次 20 袋的軍事投資（每次 20% 機率解怒）。</summary>
     private bool AngryDockOk(int t)
     {
-        if (t >= W.Towns.Length || t != _activeTown) return false;
+        if (t >= W.Towns.Length || (t != _activeTown && Base.Port.FullInvestTownId != t)) return false;
         Town town = W.Towns[t];
         if ((town.FacilityBitmask & ((1u << 6) | (1u << 7))) == 0) return false;
         // Phase 3.9：Core ba6747a 起他方 100% 獨佔也能軍事投資解怒（佔有率不變），碼頭也照常可出港——不再排除獨佔港。
