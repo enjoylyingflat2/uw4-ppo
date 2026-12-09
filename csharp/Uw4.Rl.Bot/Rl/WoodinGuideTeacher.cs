@@ -31,6 +31,8 @@ public sealed class WoodinGuideTeacher
         new("loop_noaccel",        [4, 5, 2, 1, 6, 0, 3], 150000, 220, 520000, false),
         // V5：西進非洲優先（先非洲→地中海→新大陸→北海→東南亞→東亞→印度洋）
         new("west_loop",           [2, 1, 6, 0, 4, 5, 3], 150000, 220, 500000, true),
+        // V6：R2 速通節奏（收米哈易爾＋5 船＋9 萬金即提早離開印度洋省 ~150 天、關納哥普爾破產省 10 萬＋100 天、提早杭州連射砲備戰、320 天停滯快轉）
+        new("v6_speedrun",         [4, 5, 2, 1, 6, 0, 3], 100000, 150, 420000, false),
     ];
 
     private readonly VariantConfig _cfg;
@@ -60,8 +62,12 @@ public sealed class WoodinGuideTeacher
 
         bool hasMikhail = obs[61] > 0.5f;
 
-        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機，固定至第 360 天再轉進東南亞
-        if (state.Days < 360 && mask[(int)MacroAction.FocusRegion3])
+        bool isV6 = _cfg.Name == "v6_speedrun";
+        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機；V6 一旦收完米哈易爾＋5 船＋9 萬金（或達 260 天）立即出航東南亞省 ~150 天！
+        bool earlyIndianStay = isV6
+            ? state.Days < 260 && !(hasMikhail && obs[50] >= 0.99f && state.Gold >= 90000 && state.Days >= 140)
+            : state.Days < 360;
+        if (earlyIndianStay && mask[(int)MacroAction.FocusRegion3])
         {
             if (state.Gold < 40000 && state.Days < 120) return (int)MacroAction.TradeMerchant;
             TrackRegion(3, state);
@@ -94,7 +100,8 @@ public sealed class WoodinGuideTeacher
         float warshipRatio = obs[56];
         bool needWarship = warshipRatio < 0.79f && state.Gold >= _cfg.WarRefitGoldTarget;
         bool needRapid = rapidRatio < 0.59f && state.Gold >= Math.Max(_cfg.WarRefitGoldTarget, 550000);
-        if (state.Days >= 600 && mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
+        long warStartDay = isV6 ? 450 : 600;
+        if (state.Days >= warStartDay && mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
             return (int)MacroAction.UpgradeWarFleet;
 
         int remainingRegions = 0;
@@ -108,7 +115,7 @@ public sealed class WoodinGuideTeacher
             {
                 _activeRegion = -1;
             }
-            else if (remainingRegions > 1 && state.Days - _regionStartDay >= 450)
+            else if (remainingRegions > 1 && state.Days - _regionStartDay >= (isV6 ? 320 : 450))
             {
                 _regionCooldownUntil[_activeRegion] = state.Days + 100;
                 _activeRegion = -1;

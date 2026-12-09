@@ -241,6 +241,9 @@ public sealed partial class SeaNavigator
     /// <summary>規劃用航速（短期與長期各半，至少 20 像素／天）：港內規劃不要被最後一段進港的低速帶偏。</summary>
     public double PlanPixelsPerDay => Math.Max(20, 0.5 * PixelsPerDay + 0.5 * LongPixelsPerDay);
 
+    /// <summary>R2 Core FleetDailyRules 疲勞緩衝：水糧歸零後每日疲勞 +4～5、疲勞 100 才掉水手；低疲勞時保守承認最多 5 天零傷亡緩衝。</summary>
+    public int SafeFatigueBuffer() => Math.Clamp((70 - _bs.PlayerFleet.Fatigue) / 6, 0, 5);
+
     /// <summary>長期平均航速（像素／天；慢速平滑，不受出港、繞岬角的瞬間低速影響）。</summary>
     public double LongPixelsPerDay => _longPxPerTick * BotSession.TicksPerDay;
 
@@ -305,8 +308,6 @@ public sealed partial class SeaNavigator
             bool autoFat = !Uw4.Bot.Player.Phase43Flags.NoCommit43 && (fleet.Fatigue >= 72
                 || (fleet.Fatigue >= 55 && Destination?.TownId is int adt0 && fleet.Fatigue + EstimateDays(x, y, adt0) * 1.8 >= 95));
             if (SailableDays() <= 3 || MinHullRatio() < 0.3 || autoFat) return new StopAutoSail();
-            // Phase 3.9：自動移動逆風走不動（蒂雅馬德拉→綠角走了 60 天斷糧；原本只在可航行 ≤ 3 天才取消，改手動已經來不及）——
-            // 可航行天數只剩「到目的港估計＋3 天」以內就取消，交給手動導航（緊急改道、搶風、水糧求生線）。
             if (!Uw4.Bot.Player.Phase39Flags.NoAutoAbort && sail.IsAutoSailing && Destination?.TownId is int adt && SailableDays() <= Math.Min(12, EstimateDays(x, y, adt) + 3))
             {
                 AutoSailAborts++;
@@ -934,8 +935,7 @@ public sealed partial class SeaNavigator
         if (Destination?.TownId is int pinned && _destReplans >= 6 && PassMap.PixelDistance(x, y, W.TownStatics[pinned].SeaEntryX, W.TownStatics[pinned].SeaEntryY) < 200
             && NearestKnownTown(x, y, pinned) is int alt2 && alt2 >= 0)
             need = Math.Max(need, EstimateDays(x, y, alt2) + 2);
-        // 判斷「不夠到目的地」要連續成立一段時間（≥ 1 天）才改道：出河口、繞岬角時瞬間航速很低，估出來的天數會暴增
-        //（Phase 3.5 實跑：盧安達→開普敦出港第 3 天估成 54 天，反覆折返 62 次）。
+        // 判斷「不夠到目的地」要連續成立一段時間（≥ 1.5 天）才改道：海上保命線維持嚴格（不稀釋水糧下限，避免攻城／卡礁後疲勞飆 100 回標題）。
         bool shortNow = days < need + 1;
         if (!shortNow) _shortSinceTick = 0;
         else if (_shortSinceTick == 0) _shortSinceTick = W.WorldTick;

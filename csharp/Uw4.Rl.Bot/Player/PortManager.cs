@@ -10,7 +10,7 @@ using Uw4.Data;
 namespace Uw4.Bot.Player;
 
 /// <summary>進港後要做的事（依序）。</summary>
-public enum PortTask { Palace, TradeSell, Quest, Invest, Shipyard, Inn, CrewAlloc, Tavern, Deck, Letter, TradeBuy, Pier }
+public enum PortTask { Palace, TradeSell, Quest, CoreGuildBuy, Invest, Shipyard, Inn, CrewAlloc, Tavern, Deck, Letter, TradeBuy, Pier }
 
 /// <summary>主線港內步驟的種類（Phase 3 的 QuestPlayer 產生）。</summary>
 public enum QuestStepKind { Enter, GuildBuy, InvestEco, InvestMil, Contract, Drink, BuyCargo, Letter, Rumor }
@@ -148,6 +148,11 @@ public sealed partial class PortManager : IYesNoPolicy
         _questStepRetried = false;
         _palaceMenuSeen = false;
         _palaceBlockedHere = false;
+        _shareMilInvest = false;
+        _shareMilPicks = 0;
+        _milUnlockPicks = 0;
+        _coreGuildItem = -1;
+        _coreGuildBought = false;
         var held = _planner.HeldCargo();
         _legsHeld = held.Count > 0 ? _legsHeld + 1 : 0;
 
@@ -194,18 +199,24 @@ public sealed partial class PortManager : IYesNoPolicy
         }
         bool rush = EndgameRush?.Invoke() == true;
         if (!_angryInvest && (!rush || _rescueContract) && _planner.Contractable(town) && (WantContract(town) || _rescueContract)) _tasks.Enqueue(PortTask.Palace);
-        // Phase 4.1b/4.2：全圖還沒有武裝 ≥ 7000 的軍港（解鎖連射砲 #5），存款達標且本港是高武裝造船港（非怒氣、非他方獨佔）→
-        // 順手在王宮做一次 20 袋軍事投資，月底結算把武裝度推過 7000 解鎖全球最強的連射砲 #5（Phase 4.2 放寬至 100 萬／雙地方艦隊 80 萬與武裝 4500+，讓塞爾維亞 6536 立刻破 7000）。
-        long milGate = (ForcedRefitIntent == RefitIntent.War || AggressiveFullInvest)
-            ? 500000
+        // R2 升級：絕不幫敵方主控港（如塞爾維亞）拉武裝度！改投自有高佔有率造船廠（如杭州 #54 mil=3,800 → 7,000 僅 ~18.8 萬金＋160 東亞勢力！），
+        // 且嚴守納哥普爾滅前絕不對亞丁 #39／索哥德拉 #76 做軍事投資；存款門檻 45 萬起避免過早抽乾跑商與地方艦隊本錢。
+        int ownShare = _planner.Share(town);
+        bool isOwnMonopoly = ownShare >= 100;
+        bool nagapurAlive = W.ProtagonistId == 5 && W.Forces.Length > 14 && W.Forces[14].CapitalTownId != Uw4Constants.NO_TOWN;
+        bool blockAdenMil = nagapurAlive && (town == 39 || town == 76);
+        bool isHangzhouRapid = W.ProtagonistId == 5 && town == 54 && ownShare >= 100;
+        long milGate = isHangzhouRapid ? 320000
+            : isOwnMonopoly ? 450000
+            : (ForcedRefitIntent == RefitIntent.War || AggressiveFullInvest) ? 500000
             : (Phase42Flags.NoRapid42 ? 1500000 : (ActiveProxyFleets() >= 2 ? 800000 : 1000000));
-        int milFloor = Phase42Flags.NoRapid42 ? 5000 : 4500;
-        _milUnlockInvest = !rush && !Phase41Flags.NoRapidKite && !_angryInvest && _bs.Gold >= milGate
+        int milFloor = isOwnMonopoly ? 3500 : 5000;
+        long neededMilPool = NeededMilPoolFor7000(town);
+        _milUnlockInvest = !rush && !Phase41Flags.NoRapidKite && !_angryInvest && !blockAdenMil && _bs.Gold >= milGate
             && (W.Towns[town].TownFlags & 4) == 0 && (FacilityOpen(town, 6) || FacilityOpen(town, 7)) && FacilityOpen(town, FacilityShipyard)
-            && W.Towns[town].MilitaryDev >= milFloor && W.Towns[town].MilitaryDev < 7000 && W.Towns[town].MilitaryInvestAccum < 120000
+            && ownShare >= 50 && W.Towns[town].MilitaryDev >= milFloor && W.Towns[town].MilitaryDev < 7000 && neededMilPool > 0
             && !_planner.KnownTowns().Any(t => _planner.HasShipyard(t) && W.Towns[t].MilitaryDev >= 7000)
-            && (W.Towns[town].ForceShares[0].ForceId == W.PlayerForceId || W.Towns[town].ForceShares[0].SharePercent < 100)
-            && AboveReserve >= R.Palace.MilitaryStep(town) * 20L;
+            && AboveReserve >= R.Palace.MilitaryStep(town) * 10L;
         if (_milUnlockInvest && !_tasks.Contains(PortTask.Palace)) _tasks.Enqueue(PortTask.Palace);
         if (held.Count > 0) _tasks.Enqueue(PortTask.TradeSell);
         _questQueue.Clear();
@@ -213,6 +224,11 @@ public sealed partial class PortManager : IYesNoPolicy
         _questFills = 0;
         _questFillEvents = -1;
         if (FillQuest()) for (int i = 0; i < _questQueue.Count; i++) _tasks.Enqueue(PortTask.Quest);
+        if (!rush && _bs.ShipCount >= 5)
+        {
+            _coreGuildItem = NextCoreGuildItem(town);
+            if (_coreGuildItem >= 0) _tasks.Enqueue(PortTask.CoreGuildBuy);
+        }
         if (!rush && WantInvest(town)) _tasks.Enqueue(PortTask.Invest);
         if (!rush)
         {
@@ -379,7 +395,76 @@ public sealed partial class PortManager : IYesNoPolicy
         return false;
     }
 
-    private bool IsFullInvestTown(int town) => AggressiveFullInvest || FullInvestTownId == town || HasAtWarEnemyBuyout(town);
+    private bool IsFullInvestTown(int town) => AggressiveFullInvest || FullInvestTownId == town || HasAtWarEnemyBuyout(town) || IsHangzhouMonopolyTarget(town);
+
+    /// <summary>伍丁東亞自有獨佔船廠（#54 杭州 mil=3,800、95% 空額）：在尚未解鎖 7,000 軍港且存款 ≥ 32 萬時一次買斷 100% 獨佔，
+    /// 接著以半價（step=10，僅 18.8 萬）直衝武裝 7,000 提早 2,000 天解鎖連射砲 #5 並補 +160 東亞勢力！不抽乾印度洋／東南亞資金。</summary>
+    private bool IsHangzhouMonopolyTarget(int town)
+        => W.ProtagonistId == 5 && town == 54 && !Phase41Flags.NoRapidKite && _bs.Gold >= 320000
+            && _planner.Share(54) > 0 && _planner.Share(54) < 100 && _planner.FreeSharePoints(54) > 0
+            && W.Towns[54].MilitaryDev < 7000
+            && !_planner.KnownTowns().Any(t => _planner.HasShipyard(t) && W.Towns[t].MilitaryDev >= 7000);
+
+    // 核心貿易樞紐港維持商業投資（拉高商業發展度以擴充特產配額與解鎖麝香／蜂蜜等高價品）。
+    private static readonly HashSet<int> CommercialTradeHubs = new() { 38, 40, 41, 43, 44 };
+
+    // R2 零繞路公會必買寶物（僅在已靠該港且存款充裕時順手買，買完由 PortManager.Deck 同港立刻裝備！）。
+    private static readonly (int ItemId, long MinGold)[] CoreSpeedItems =
+    [
+        (94, 120000),  // 精製火藥的秘傳書（砲術 +47，杭州公會）
+        (112, 100000), // 紀伊國屋的算盤（會計 +39，大阪公會，解鎖雙倍超買）
+        (89, 90000),   // 戰鼓（劍術 +15，大阪公會）
+        (92, 100000),  // 亞歷山大遠征記（劍術 +32，亞力山卓公會）
+        (124, 60000),  // 羅盤（測量 +24，塞爾維亞公會）
+        (81, 150000),  // 黃金圓規（測量 +57，漢堡公會）
+    ];
+
+    private int NextCoreGuildItem(int town)
+    {
+        if (!FacilityOpen(town, 5) || (W.Towns[town].TownFlags & 4) != 0) return -1;
+        foreach (var (id, minGold) in CoreSpeedItems)
+        {
+            if (id >= W.Items.Length || _coreGuildTried.Contains(id)) continue;
+            Item it = W.Items[id];
+            if (it.HomeTownId == town && (it.Flags & 8) != 0 && (it.Flags & 4) == 0 && _bs.Gold >= minGold)
+                return id;
+        }
+        return -1;
+    }
+
+    /// <summary>依 Core TownEconomyRules.ConvertPool 精算本港武裝度推到 7,000 還需多少軍事投資池（獨佔 step=10，非獨佔 step=20）。</summary>
+    private long NeededMilPoolFor7000(int town)
+    {
+        if (town < 0 || town >= W.Towns.Length) return 0;
+        Town t = W.Towns[town];
+        if (t.MilitaryDev >= 7000) return 0;
+        int step = _planner.Share(town) >= 100 ? 10 : 20;
+        long total = 0;
+        int v = t.MilitaryDev;
+        while (v < 7000)
+        {
+            int band = v / 1000 + 1;
+            int next = Math.Min(7000, band * 1000);
+            total += (long)(next - v) * band * step;
+            v = next;
+        }
+        return Math.Max(0, total - t.MilitaryInvestAccum);
+    }
+
+    /// <summary>
+    /// R2 省錢投資規則（Core InvestmentRules vs PalaceRules）：商投與軍投給的佔有率與勢力值完全相同，
+    /// 除貿易樞紐港與「納哥普爾尚未滅亡前的亞丁 #39／索哥德拉 #76」外，只要軍投單價較便宜就改走王宮／總督府軍事投資（省 12%～33%）。
+    /// 亞丁／索哥德拉在納哥普爾滅亡搶回後，自然切為軍投省 ~25%+！
+    /// </summary>
+    internal bool PreferMilitaryShareInvest(int town)
+    {
+        if (town < 0 || town >= Uw4Constants.TOWN_COUNT || town >= W.Towns.Length) return false;
+        if (_palaceBlockedHere || !(FacilityOpen(town, 6) || FacilityOpen(town, 7))) return false;
+        if (W.ProtagonistId == 5 && (town == 39 || town == 76) && W.Forces.Length > 14 && W.Forces[14].CapitalTownId != Uw4Constants.NO_TOWN)
+            return false;
+        if (CommercialTradeHubs.Contains(town)) return false;
+        return R.Palace.MilitaryStep(town) < _planner.InvestStep(town);
+    }
 
     /// <summary>商業投資：顯式全買模式可達 100%（含交戰敵方份額）；被動模式維持 < 80% 僅買空額、不抽乾現金也不亂惹地方勢力。</summary>
     private bool WantInvest(int town)
@@ -491,7 +576,7 @@ public sealed partial class PortManager : IYesNoPolicy
 
     private int FacilityOf(PortTask t) => t switch
     {
-        PortTask.Letter => 5,
+        PortTask.Letter or PortTask.CoreGuildBuy => 5,
         PortTask.Palace => FacilityOpen(Town, 6) ? 6 : 7,
         PortTask.TradeSell or PortTask.TradeBuy or PortTask.Invest => FacilityExchange,
         PortTask.Shipyard => FacilityShipyard,
@@ -725,15 +810,26 @@ public sealed partial class PortManager : IYesNoPolicy
                     AngryInvests++;
                     if (_amount >= step && _ui.ChooseByText(p, "軍事投資")) return true;
                 }
-                if (_menuPicks == 0 && task == PortTask.Palace && _milUnlockInvest && UiDriver.FindOption(p, "軍事投資") != null)
+                if (_milUnlockPicks < 6 && task == PortTask.Palace && _milUnlockInvest && UiDriver.FindOption(p, "軍事投資") != null)
                 {
-                    _menuPicks++;
-                    _milUnlockInvest = false;
+                    long needPool = NeededMilPoolFor7000(Town);
                     long step = Math.Max(1, R.Palace.MilitaryStep(Town));
-                    _amount = (int)Math.Min(int.MaxValue, Math.Min(step * 20, AboveReserve / step * step));
-                    _amountWhy = "解鎖連射砲軍事投資";
-                    _bs.P41.Add("mil.unlock");
-                    if (_amount >= step && _ui.ChooseByText(p, "軍事投資")) return true;
+                    if (needPool <= 0 || AboveReserve < step)
+                    {
+                        _milUnlockInvest = false;
+                    }
+                    else
+                    {
+                        _menuPicks++;
+                        _milUnlockPicks++;
+                        long needAligned = ((needPool + step - 1) / step) * step;
+                        long spend = Math.Min(Math.Min(step * 20, needAligned), AboveReserve / step * step);
+                        _amount = (int)Math.Min(int.MaxValue, spend);
+                        _amountWhy = "解鎖連射砲軍事投資";
+                        _bs.P41.Add("mil.unlock");
+                        if (_amount >= step && _ui.ChooseByText(p, "軍事投資")) return true;
+                        _milUnlockInvest = false;
+                    }
                 }
                 if ((_menuPicks == 0 || (_angryInvest && (W.Towns[Town].TownFlags & 4) == 0)) && task == PortTask.Palace && _planner.Contractable(Town)
                     && UiDriver.FindOption(p, "合約") != null)
@@ -750,6 +846,27 @@ public sealed partial class PortManager : IYesNoPolicy
                         _rescueContract = false;
                     }
                     if (_ui.ChooseByText(p, "合約")) return true;
+                }
+                if (task == PortTask.Palace && _shareMilInvest && _planner.Share(Town) > 0 && UiDriver.FindOption(p, "軍事投資") != null)
+                {
+                    bool fullMode = IsFullInvestTown(Town);
+                    int maxRounds = fullMode ? 5 : 1;
+                    if (_shareMilPicks < maxRounds)
+                    {
+                        int obt = fullMode ? ObtainableSharePoints(Town) : _planner.FreeSharePoints(Town);
+                        int step = Math.Max(1, R.Palace.MilitaryStep(Town));
+                        long budget = Math.Max(0, (long)_bs.Gold - InvestFloor);
+                        long investCap = fullMode ? Math.Min(budget, step * 20L) : Math.Min(budget / 3, step * 20L);
+                        long spend = Math.Min(investCap, step * (long)obt);
+                        if (obt > 0 && spend >= step)
+                        {
+                            _menuPicks++;
+                            _shareMilPicks++;
+                            _amount = (int)(spend / step * step);
+                            _amountWhy = "省錢軍事買股";
+                            if (_ui.ChooseByText(p, "軍事投資")) return true;
+                        }
+                    }
                 }
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
@@ -1050,6 +1167,11 @@ public sealed partial class PortManager : IYesNoPolicy
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "購買寶物")) return true;
                 }
+                if (_menuPicks == 0 && task == PortTask.CoreGuildBuy && _coreGuildItem >= 0 && !_coreGuildBought)
+                {
+                    _menuPicks++;
+                    if (_ui.ChooseByText(p, "購買寶物")) return true;
+                }
                 if (_menuPicks == 0 && LetterWanted(task) is (int lk, int lt))
                 {
                     _menuPicks++;
@@ -1158,6 +1280,12 @@ public sealed partial class PortManager : IYesNoPolicy
     private bool _questStepRetried;
     private bool _palaceMenuSeen;
     private bool _palaceBlockedHere;
+    private bool _shareMilInvest;
+    private int _shareMilPicks;
+    private int _milUnlockPicks;
+    private int _coreGuildItem = -1;
+    private bool _coreGuildBought;
+    private readonly HashSet<int> _coreGuildTried = new();
     private long _lastDepartDay = -1;
     private int _lastDepartTown = -1;
     private int _menuPicks;
@@ -1208,6 +1336,25 @@ public sealed partial class PortManager : IYesNoPolicy
         return cargo * 10 + supply * 3 + guns - rowing * 8 + c.Price / 10000.0;
     }
 
+    /// <summary>R2 開局擴編（未滿 5 船、金 &lt; 35 萬）：看重「可擴充貨艙數（上限 5）」與「保留跑商本錢買齊 5 船」，優先選 #25 這類 ~2.6 萬可擴 5 艙中型船。</summary>
+    private double EarlySnowballShipValue(ShipChoice c, long budget, int needShips)
+    {
+        Uw4.Core.Text.ShipBuildSpec? spec = _bs.Data.Texts.Facilities.BuildSpecs.FirstOrDefault(sp => sp.Id == c.ShipTypeId);
+        if (spec == null) return ShipValue(c);
+        int potCargo = Math.Min(5, spec.DefaultCabins.Count(r => r is 7 or 10 or 21 or 22));
+        int supply = spec.DefaultCabins.Count(r => r == 9);
+        int rowing = spec.DefaultCabins.Count(r => r == 11);
+        double score = potCargo * 16 + supply * 4 - rowing * 12;
+        if (rowing == 0 && potCargo >= 4 && supply >= 2)
+        {
+            if (needShips >= 2 && c.Price * (long)needShips <= budget - 25000)
+                score += 80.0 - c.Price / 5000.0;
+            else if (needShips == 1 && c.Price <= budget - 30000)
+                score += 40.0 - c.Price / 10000.0;
+        }
+        return score;
+    }
+
     // ───────────────────────── 其他等待點（選船、字盤…） ─────────────────────────
 
     public bool HandleOther(PendingInput p)
@@ -1215,7 +1362,9 @@ public sealed partial class PortManager : IYesNoPolicy
         switch (p.Kind)
         {
             case PendingKind.Item when p.Screen == ScreenId.ItemInfoView:
-                return _ui.Do(_questStep is { Kind: QuestStepKind.GuildBuy } gb && p.InfoItemId == gb.ItemId ? new ConfirmItemInfo() : new CancelItemSelect());
+                return _ui.Do(((_questStep is { Kind: QuestStepKind.GuildBuy } gb && p.InfoItemId == gb.ItemId)
+                    || (_current == PortTask.CoreGuildBuy && _coreGuildItem >= 0 && p.InfoItemId == _coreGuildItem))
+                    ? new ConfirmItemInfo() : new CancelItemSelect());
             case PendingKind.Item:
                 if (_questStep is { Kind: QuestStepKind.GuildBuy, ItemId: int want } && p.ItemIds?.Contains(want) == true && !_guildBought)
                 {
@@ -1223,10 +1372,34 @@ public sealed partial class PortManager : IYesNoPolicy
                     if (_log.Count < 20000) _log.Add($"[主線] {_bs.TownName(Town)} 公會購買寶物 {want}（持有 {_bs.Gold} 金）");
                     return _ui.Do(new SelectItemSlot(want), "公會買寶物");
                 }
+                if (_current == PortTask.CoreGuildBuy && _coreGuildItem >= 0 && !_coreGuildBought)
+                {
+                    int wantCore = _coreGuildItem;
+                    _coreGuildTried.Add(wantCore);
+                    _coreGuildBought = true;
+                    if (p.ItemIds?.Contains(wantCore) == true)
+                    {
+                        if (_log.Count < 20000) _log.Add($"[核心寶物] 第 {_bs.ElapsedDays} 天 {_bs.TownName(Town)} 公會順手購買寶物 #{wantCore}（持有 {_bs.Gold:N0} 金）");
+                        return _ui.Do(new SelectItemSlot(wantCore), "公會買核心寶物");
+                    }
+                    _coreGuildItem = -1;
+                }
                 return _ui.Do(new CancelItemSelect());
             case PendingKind.Ship when p.ShipKind == ShipSelectKind.Sell && p.ShipChoices is { Count: > 0 } upList && _upgSellShipId >= 0:
             {
                 int pick = Enumerable.Range(0, upList.Count).FirstOrDefault(i => upList[i].ShipId == _upgSellShipId && upList[i].Enabled, -1);
+                // R2 防呆：港內 Quest／Invest 可能已花掉現金；賣船前再次確認「賣後預算仍買得起目標大船」，否則取消賣船杜絕賣中買小無限循環！
+                if (pick >= 0 && _upgBuyMinPrice > 0)
+                {
+                    long postSellBudget = Math.Min((long)_bs.Gold + upList[pick].Price - UpgradeReserve, _upgradeSpare);
+                    if (postSellBudget < _upgBuyMinPrice)
+                    {
+                        pick = -1;
+                        _upgBuy = false;
+                        _upgBuyType = -1;
+                        _upgBuyMinPrice = 0;
+                    }
+                }
                 if (pick >= 0)
                 {
                     ShipUpgrades++;
@@ -1322,11 +1495,7 @@ public sealed partial class PortManager : IYesNoPolicy
                 {
                     if (!choices[i].Enabled || choices[i].Price > budget) continue;
                     if (upgrade && Rowing(choices[i].ShipTypeId) > 1) continue;
-                    // 艦隊升級（宣戰與後期海戰）：挑最大（基準價最高）的船；平時照貨艙／續航評分。
-                    // Phase 3.7：升級也看物資倉庫（續航）——拉斐爾後期 5 艘大船只有 1500 物資容量、400 名水手，只能航行 18 天，
-                    // 在西非希拉雷奧湟↔聖喬治之間來回折返 500 多天。每間物資倉庫抵 1.5 萬基準價。
                     double score = upgrade ? TypePrice(choices[i].ShipTypeId) / 1000.0 + SupplyRooms(choices[i].ShipTypeId) * 15 + ShipValue(choices[i]) * 0.01 : ShipValue(choices[i]);
-                    // Phase 4.1：規劃時挑定的頂級戰艦型優先（耐久最高）。
                     if (upgrade && _upgBuyType >= 0 && choices[i].ShipTypeId == _upgBuyType) score += 1e6;
                     if (score > bestScore)
                     {
@@ -1744,12 +1913,29 @@ public sealed partial class PortManager : IYesNoPolicy
         // 出港選單之後 Core 才問「補充嗎？」（碼頭補滿水糧）：用「補滿後」的可航行天數＝物資容量／2×10÷水手（PierRules.SailableDays 的同一條式子）。
         int sailors = Math.Max(1, _bs.PlayerShips.Sum(sh => (int)sh.SailorCount));
         int sailable = Math.Max(_nav.SailableDays(), R.Pier.SupplyCapacity() / 2 * 10 / sailors);
-        // 用長期平均航速（至少 40 像素／天）估：港內剛靠港時短期航速很低，用它估會把 3 天的航程估成 20 多天而誤攔。
-        // Phase 4.1h：滿追加帆頂級戰艦實測長期航速 180～210 像素／天（×0.7＝126～147），原本上限寫死 90 像素／天把綠角→伯南布哥（3,139 px、實航 16 天）
-        // 誤估成 35.9 天（×0.65＝23.3 天 ＞ 22 天），永遠攔死在西非（915 次攔下）。上限調為 150，慢船（≤128 px/天）完全不受影響。
         double pxPerDay = Math.Clamp(_nav.LongPixelsPerDay * 0.7, 40, Phase41Flags.NoRapidKite ? 90 : 150);
+        // R2 修復跨洲歐氏距離陷阱：攻港／海搜等海面座標（TownId == null）若緊鄰某座有效港（如攻港目標城），先對應到該錨點港走真實海路 SailRoutes，
+        // 絕不以跨陸橋直線距離誤把艦隊送進波斯灣死胡同（索哥德拉→亞丁→荷姆玆→巴斯拉）。
+        int anchorTown = d.TownId ?? -1;
+        if (anchorTown < 0 && !d.Why.Contains("補給村"))
+        {
+            double bestAnchorPx = double.MaxValue;
+            for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < W.Towns.Length; t++)
+            {
+                if (!TownQueries.IsActive(W, t)) continue;
+                double apx = PassMap.PixelDistance(d.X, d.Y, W.TownStatics[t].SeaEntryX, W.TownStatics[t].SeaEntryY);
+                if (apx < bestAnchorPx) { bestAnchorPx = apx; anchorTown = t; }
+            }
+            if (bestAnchorPx > 1200) anchorTown = -1;
+        }
         double need;
         if (d.TownId is int dt) need = Uw4.Bot.Nav.RouteDistance.Pixels(W, _bs.Data.Texts.SailRoutes, here, dt) / pxPerDay + 1;
+        else if (anchorTown >= 0 && anchorTown != here)
+        {
+            double routePx = Uw4.Bot.Nav.RouteDistance.Pixels(W, _bs.Data.Texts.SailRoutes, here, anchorTown);
+            double tailPx = PassMap.PixelDistance(W.TownStatics[anchorTown].SeaEntryX, W.TownStatics[anchorTown].SeaEntryY, d.X, d.Y) * 1.35;
+            need = (routePx + tailPx) / pxPerDay + 1;
+        }
         else
         {
             TownStatic st = W.TownStatics[here];
@@ -1849,12 +2035,12 @@ public sealed partial class PortManager : IYesNoPolicy
             }
         }
         StarveHolds++;
-        // 沿續航安全航線找現有水糧到得了的最遠港
+        // 沿續航安全航線找現有水糧到得了的最遠港（海面攻港／海搜亦借用最近錨點港走真實海路！）
         int hop = -1;
-        IReadOnlyList<Uw4.Core.Sailing.SailRoute>? path = d.TownId is int target
+        IReadOnlyList<Uw4.Core.Sailing.SailRoute>? path = anchorTown >= 0 && anchorTown != here
             ? (Phase41Flags.NoRapidKite
-                ? _bs.Data.Texts.SailRoutes.Path(here, target)
-                : Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, sailable * pxPerDay * 0.95, t => !_nav.IsHostileMonopoly(t)))
+                ? _bs.Data.Texts.SailRoutes.Path(here, anchorTown)
+                : Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, anchorTown, sailable * pxPerDay * 0.95, t => !_nav.IsHostileMonopoly(t)))
             : null;
         if (path is { Count: > 0 })
         {
@@ -1886,8 +2072,8 @@ public sealed partial class PortManager : IYesNoPolicy
             {
                 if (t == here || _planner.Avoided(t) || _nav.IsHostileMonopoly(t)) continue;
                 double dd = Uw4.Bot.Nav.RouteDistance.Pixels(W, _bs.Data.Texts.SailRoutes, here, t) / pxPerDay + 1;
-                // 中繼港要「更接近目的地」（海面目標用直線距離比）：第一版海面目標任何較近的港都算，馬斯喀特→荷姆玆往回走。
-                bool closer = d.TownId is int tt ? _planner.Days(t, tt) < _planner.Days(here, tt)
+                // 中繼港要「更接近目的地」（海面目標優先用錨點港真實海路天數比，徹底消除蘇伊士陸橋跨洲誤導）。
+                bool closer = anchorTown >= 0 ? _planner.Days(t, anchorTown) < _planner.Days(here, anchorTown)
                     : PassMap.PixelDistance(W.TownStatics[t].SeaEntryX, W.TownStatics[t].SeaEntryY, d.X, d.Y) + 100 < PassMap.PixelDistance(W.TownStatics[here].SeaEntryX, W.TownStatics[here].SeaEntryY, d.X, d.Y);
                 if (dd * 1.5 + 1 <= sailable && dd < best && closer)
                 {
@@ -1969,6 +2155,7 @@ public sealed partial class PortManager : IYesNoPolicy
     private bool _upgSellTried;
     private bool _upgBuy;
     private int _upgBuyType = -1;
+    private long _upgBuyMinPrice;
     private int _upgCaptainShip = -1;
     private bool _upgCaptainTried, _upgCaptainMenu, _upgCaptainPicked;
     private int _upgRemodelShip = -1;
@@ -2068,6 +2255,7 @@ public sealed partial class PortManager : IYesNoPolicy
         _upgSellShipId = -1;
         _upgBuy = false;
         _upgBuyType = -1;
+        _upgBuyMinPrice = 0;
         _upgSellTried = _upgCaptainTried = _upgCaptainMenu = _upgCaptainPicked = false;
         _upgRemodelShip = -1;
         _upgCannon = -1;
@@ -2113,6 +2301,7 @@ public sealed partial class PortManager : IYesNoPolicy
                     {
                         _upgSellShipId = victim;
                         _upgBuy = true;
+                        _upgBuyMinPrice = top41.Price;
                         _bs.P41.Add("fleet.topswap");
                         if (_log.Count < 20000) _log.Add($"[頂級戰艦] 第 {_bs.ElapsedDays} 天 {_bs.TownName(town)}：{_bs.Data.Texts.ShipDisplayName(W, victim)}（耐久 {TypeDurability(W.Ships[victim].ShipTypeId)}）→ {top41.Name}（耐久 {topDur}、{top41.Price:N0} 金）");
                     }
@@ -2146,6 +2335,7 @@ public sealed partial class PortManager : IYesNoPolicy
                         {
                             _upgSellShipId = victim;
                             _upgBuy = true;
+                            _upgBuyMinPrice = best.Price;
                         }
                     }
                 }

@@ -97,6 +97,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
         Base.Port.ProtectedCompanions = ProtectedCompanions;
         Base.Port.MinFleetCargoSlots = () => Radar.MaxNeededCargoSlots();
         Base.Port.ProxyWantRegions = () => SafeScan() is RadarResult pr ? pr.Leaves.Where(l => l.Kind == LeafKind.GainShare && l.Region is int).Select(l => l.Region!.Value).ToHashSet() : new HashSet<int>();
+        Base.Planner.FocusRegion = () => ForcedFocusRegion;
         StartAliveForces = AliveForces();
         StartProtectedBits = ProtectedBits();
         _aliveLast = new HashSet<int>(StartAliveForces);
@@ -1617,9 +1618,15 @@ public sealed partial class QuestPlayer : ITacticalGoal
             return;
         }
         // 投資只擠得動「交戰中」的勢力與沒人佔的空額；擠不動就不要灌（錢只會進投資池）。
+        // R2 省錢順序安全版：僅於純買股步驟（已走過 TradeSell/Quest 排序）且軍發比商發低 ≥ 500（省 15%～33%）、非貿易樞紐、非納哥普爾滅前之亞丁／索哥德拉時走軍投！
         int free = Planner.FreeSharePoints(town);
-        if ((t.FacilityBitmask & 2u) != 0 && Planner.Share(town) < 100 && free > 0)
-            steps.Add(new QuestPortStep(QuestStepKind.InvestEco, 1, "商業投資擠佔有率：" + why, Amount: (int)Math.Min(budget, Math.Min(free, 20) * (long)Planner.InvestStep(town))));
+        if (Planner.Share(town) < 100 && free > 0)
+        {
+            if (palace >= 0 && Base.Port.PreferMilitaryShareInvest(town) && t.MilitaryDev + 500 <= t.EconomyDev)
+                steps.Add(new QuestPortStep(QuestStepKind.InvestMil, palace, "省錢軍事投資擠佔有率：" + why, Amount: (int)Math.Min(budget, Math.Min(free, 20) * (long)R.Palace.MilitaryStep(town))));
+            else if ((t.FacilityBitmask & 2u) != 0)
+                steps.Add(new QuestPortStep(QuestStepKind.InvestEco, 1, "商業投資擠佔有率：" + why, Amount: (int)Math.Min(budget, Math.Min(free, 20) * (long)Planner.InvestStep(town))));
+        }
     }
 
     // ───────────────────────── 海上 ─────────────────────────

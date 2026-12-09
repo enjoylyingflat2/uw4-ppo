@@ -107,7 +107,7 @@ public sealed partial class PortManager
                     allowDowngradeWarship: intent == RefitIntent.MerchantCargo))
                 return;
         }
-        // 僅追加帆（門檻由 15 萬降至 3 萬，每面帆僅約 1,000 金）。
+        // 僅追加帆（門檻由 15 萬降至 3 萬，每面帆僅約 1,000 金；保留阿拉伯縱帆主帆，避免手動逆風與海戰撤退縱帆力暴跌 67%！）。
         if (intent == RefitIntent.SailsOnly || (intent == RefitIntent.Auto && !Phase40Flags.NoWarRefit && !Phase40Flags.NoSail && !(war && _bs.Gold >= WarRefitGold) && _bs.Gold >= SailRefitMinGold && _bs.ElapsedDays - _lastSailPlanDay >= 60))
         {
             PlanSailRefit(town);
@@ -298,14 +298,16 @@ public sealed partial class PortManager
                 byte[] target = (byte[])cur.Clone();
                 int k = curK;
 
-                // 若原本精簡續航低於 22 天（例如 2 物資倉小船 t25/t26），優先把空餘兵員室／萬用艙改成物資倉庫（9）救回續航，再擴充貨艙（10）！
+                // 若原本精簡續航低於 22 天，或中大型船物資倉少於 3 間（艦隊共用儲水糧池，#25 僅 2 間物資倉會拖垮整個主力艦隊續航！），
+                // 優先把空餘兵員室／萬用艙改成物資倉庫（9）補齊 3 間救回全隊續航，再擴充貨艙（10）！
+                int minMerchantSup = r.Ships.SizeClass(ship) >= 1 ? 3 : 2;
                 for (int i = 0; i < target.Length; i++)
                 {
                     if (figure && i == 4) continue;
                     if (target[i] is not (7 or 21 or 22)) continue;
                     var tmpCheck = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = ship.EquipmentFlags, SailConfig = ship.SailConfig, RoomTypes = target };
                     double curSupRange = LeanRange(CountOf(target, 9), r.Ships.RequiredCrew(tmpCheck));
-                    if (curSupRange < 22.0)
+                    if (CountOf(target, 9) < minMerchantSup || curSupRange < 22.0)
                     {
                         target[i] = 9;
                     }
@@ -396,17 +398,29 @@ public sealed partial class PortManager
 
     private long _lastSailPlanDay = -9999;
 
+    /// <summary>Core AbilityRules 測量室（艙室 3）有效測量 ≥ 120：已解鎖自動航行，翻成全橫帆 [15,15,15] 可讓自動航行非頂風基速 21→27（+28.6%）。</summary>
+    private bool HasAutoSailSurveyor()
+    {
+        try
+        {
+            int surv = CabinPerson(SurveyRoom);
+            return surv >= 0 && R.Ability.GetPersonStat(surv, 3, SurveyRoom, 0) >= 120;
+        }
+        catch { return false; }
+    }
+
     /// <summary>
     /// 追加帆：每根有帆的桅加頂帆（bit 4，橫帆力 +3、必要水手 +2）與三角帆（bit 8，縱帆力 +4、必要水手 +1）——ShipRules.SailPower／RequiredCrew。
-    /// 改造費每項 1,000（ShipyardRules.RemodelRawCost）。
+    /// 若已解鎖自動航行（preferSquare=true），同時把縱帆主帆翻為橫帆（bit 2），讓自動航行基速 21→27（+28.6%）。
     /// </summary>
-    private static byte[] SailUpgrade(Ship ship, out int added)
+    private static byte[] SailUpgrade(Ship ship, out int added, bool preferSquare = false)
     {
         byte[] s = (byte[])ship.SailConfig.Clone();
         added = 0;
         for (int m = 0; m < s.Length && m < 3; m++)
         {
             if ((s[m] & 1) == 0) continue;
+            if (preferSquare && (s[m] & 2) == 0) { s[m] |= 2; added++; }
             if ((s[m] & 4) == 0) { s[m] |= 4; added++; }
             if ((s[m] & 8) == 0) { s[m] |= 8; added++; }
         }
@@ -593,6 +607,11 @@ public sealed partial class PortManager
         {
             for (int mi = 0; mi < 3 && mi < ps.Length && mi < rs.Sail.Length; mi++)
             {
+                if (((ps[mi] ^ rs.Sail[mi]) & 2) != 0 && _refitSailClicks[6 + mi] < 2)
+                {
+                    _refitSailClicks[6 + mi]++;
+                    return _ui.Do(new RemodelAction(RemodelSession.SailTypeControlBase + mi), "切換橫帆");
+                }
                 if (((ps[mi] ^ rs.Sail[mi]) & 4) != 0 && _refitSailClicks[mi] < 2)
                 {
                     _refitSailClicks[mi]++;
