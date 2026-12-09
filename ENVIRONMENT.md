@@ -1,5 +1,16 @@
 # 環境、帳號與工具（2026-12-09 整理）
 
+## 0. 誰當大腦、額度怎麼用（主人 12/09 定）
+
+- **Neon（agy，`gemini-4-neon-high`）當大腦，有全部權限**，自己規劃、自己做。
+- **設計已經定案**（`docs/design/定案報告.md`），**不用再開三方討論**，直接照定案往下做。
+- 要不要叫幫手、叫誰，由 Neon 自己決定：
+  - **Opus（走 API）**：分擔實作。用 `tools/opus.ps1`，**先把 API 額度用完**。
+  - **GPT 6.2 Sol（codex）**：只做最後的 code review、方案找錯，不寫程式。
+  - 能自己做的，盡量自己做。
+- **不要用到 Claude 主帳號（Max）的額度**：主人平常都用它，現在只剩約 10%。Claude 桌面對話只當總機。
+- 要登入 Colab、Google 或任何帳號，**先告訴主人**，由主人登入或處理。
+
 ## 1. 本機
 
 - i3-12100（4 核 8 執行緒）、16 GB RAM、**沒有獨立顯卡**、Windows 10，沒有 WSL。
@@ -8,11 +19,11 @@
 
 ## 2. Antigravity（agy）：三支帳號輪替
 
-- 指令：`agy`（1.5.26）。帳號用 `aisw` 管理：`D:\aisw\aisw.exe`。
-- **切帳號**：`D:\aisw\換帳號.bat`（內部呼叫 `D:\aisw\switch.ps1 accN`）。
+- 指令：`agy`（1.5.26）。帳號用 `aisw`（`D:\aisw\aisw.exe`）管理，**agy 三支（acc1～3）和 Codex 兩支（chen、enjoy）都由它切換**；`aisw list` 可以看全部。
+- **切帳號**：`D:\aisw\aisw.exe use antigravity acc3 --quiet --non-interactive`，或雙擊 `D:\aisw\換帳號.bat`。
   - 切換是**全機共用**的：同一時間只有一支是「目前帳號」。
-  - 已經在跑的 agy 會沿用啟動時的帳號。`switch.ps1` 會重開 T3 Code、Paseo 底下的 agy，讓它們改用新帳號；**有 agy 正在工作時不要亂切。**
-  - 只切、不重開：`D:\aisw\aisw.exe use antigravity acc3 --quiet --non-interactive`
+  - 已經在跑的 agy 會沿用啟動時的帳號，**有 agy 正在工作時不要切**。
+  - `switch.ps1` 裡重開 T3 Code、Paseo 的那段已經沒用了，主人已經刪掉這兩個程式。
 - **查額度**（每支都要先切過去再查）：
   ```powershell
   $o = agy -p '/usage' --output-format json | Out-String | ConvertFrom-Json
@@ -34,7 +45,16 @@
   - 一律用 `gemini-4-neon-high`，不要 xhigh。
   - 接續上一輪：`agy -r <conversation id>`（id 在輸出的 json 裡）。
   - 任務最後一行約定 `STATUS: DONE|CONTINUE|NEED_OWNER`。
-- **agy 操作瀏覽器**：agy 掛了 `chrome-devtools-mcp`，連 `http://127.0.0.1:9222`。要先用除錯模式開一個**專用的 Chrome 設定檔**（新版 Chrome 不允許用預設設定檔開除錯埠），主人在裡面登入三個 Google 帳號後，一支 agy 就能輪流操作三個 Colab 分頁（`authuser=0/1/2`）。**還沒實測。**
+- **agy 操作瀏覽器（12/09 實測成功）**：
+  - agy 掛了 `chrome-devtools-mcp`，連 `http://127.0.0.1:9222`。不用開 Antigravity 的視窗程式，命令列的 agy 就能操控。
+  - 先用除錯模式開**專用的 Chrome 設定檔**（`D:\ChromeAgy`，跟主人平常的 Chrome 分開）：
+    ```powershell
+    Start-Process "C:\Program Files\Google\Chrome\Application\chrome.exe" -ArgumentList '--remote-debugging-port=9222','--user-data-dir=D:\ChromeAgy','--no-first-run','about:blank'
+    ```
+  - 實測：agy 開 Colab 分頁、讀頁面，花 21 秒、約 1.9 萬 token。用的工具是 `new_page`、`take_snapshot`。
+  - **主人要先在這個 Chrome 裡登入三個 Google 帳號**，之後一支 agy 就能輪流操作三個 Colab 分頁（`authuser=0/1/2`）。
+  - 如果 Google 拒絕在除錯模式下登入：先不加 `--remote-debugging-port`、用同一個 `--user-data-dir` 開 Chrome 登入，關掉後再用除錯模式開。登入狀態會留著。
+  - agy 也可以用 Colab 的檔案面板上傳打包好的分段檔。
 - 用 agy 的好處：吃 Gemini 額度，不吃 Claude 額度。重的研究、整理、審查盡量交給它。
 
 ## 3. Codex（GPT）：兩支帳號
@@ -52,10 +72,11 @@
 ## 4. Claude（Opus）幫手與 API 備援
 
 - 幫手：`claude -p "<任務>" --model claude-opus-5-5 --effort high --dangerously-skip-permissions`。
-- 包裝腳本：`D:\UW4_GAME\artifacts\neon\opus.ps1 "<任務>"`。
-  - 預設先走 Max 訂閱，額度用完改走 Anthropic API。
-  - 如果 `D:\UW4_GAME\artifacts\neon\prefer_api` 這個檔存在，就反過來，先走 API。
-- **API 金鑰在使用者層環境變數 `NEON_OPUS_API_KEY`，不要印出來。** 帳戶約 US$100。
+- **包裝腳本：`powershell -NoProfile -File D:\UW4_PPO\tools\opus.ps1 "<任務>"`**（從 `D:\UW4_GAME\artifacts\neon\` 複製過來的同一支）。
+  - 旁邊有 `tools\prefer_api` 這個檔，所以**先走 API**，API 回「credit balance is too low」才改走 Max。
+  - 主人要求先把 API 額度用完，**不要刪 `prefer_api`**。
+  - `-Check` 可以看兩邊的登入狀態，`-ApiOnly` 只走 API。
+- **API 金鑰在使用者層環境變數 `NEON_OPUS_API_KEY`，不要印出來。** 12/09 主人看到約剩 **US$26**。
 - 坑：桌面 App 會把 `CLAUDE*`、`ANTHROPIC*` 變數傳給所有子程序，API 請求會被記到 Max 組織、回「Credit balance is too low」。走 API 要先清光這些變數，再用獨立的 `CLAUDE_CONFIG_DIR`。`opus.ps1` 已經處理好。
 - 費用參考：Neon 一輪大型審查曾花約 60 美元 API，大量呼叫前先估。
 
