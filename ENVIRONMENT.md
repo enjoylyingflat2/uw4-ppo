@@ -10,6 +10,7 @@
   - 能自己做的，盡量自己做。
 - **不要用到 Claude 主帳號（Max）的額度**：主人平常都用它，現在只剩約 10%。Claude 桌面對話只當總機。
 - 要登入 Colab、Google 或任何帳號，**先告訴主人**，由主人登入或處理。
+- **Claude 總機的工作**（主人 12/09 定）：盯 Neon 有沒有卡住、有沒有繼續做；把訓練結果整理給主人看，判斷有沒有練歪、要不要補資料或追問 Neon。不替 Neon 做重活。
 
 ## 1. 本機
 
@@ -81,8 +82,9 @@
 
 - 主人已在 Chrome 登入三個 Google 帳號。網址用 `authuser=N` 切換：
   - `authuser=1`「躺平」：**正牌 Colab Pro**，可選「CPU＋大量 RAM」（實測 8 vCPU、50 GB）。**跑局主力。**
-  - `authuser=0`「平2」：Pixel 附贈的 Pro，只有 2 vCPU、12 GB，GPU 選單多半是灰的。輕量用。
+  - `authuser=0`「平2」：Pixel 附贈的 Pro。之前看到只有 2 vCPU、12 GB；Pixel 版只是搶不到好 GPU。
   - 第三支：主人說也是正牌 Pro，authuser 編號**還沒確認**。
+- **主人 12/09 補充**：我們不用 GPU，所以三支都**直接選最多 CPU、最多 RAM**；額度用不完，**三支可以同時跑**。每支開自己的視窗或分頁，在右上角（或用 `authuser=N`）切到該帳號。每支實際拿到幾核、多少 RAM，以實測為準。
 - 模擬器只吃 CPU，GPU 幫不上跑局。PPO 的神經網路很小，CPU 也能訓練。
 - **Colab CLI**（`google-colab-cli`）不支援 Windows，所以用瀏覽器操作。
 - **上傳打包**：
@@ -94,6 +96,7 @@
 
 ## 6. 主程式（Core）怎麼取得
 
+- **一律用 `core-audit` 的最新版**（主人 12/09 定）：Dot A 一直在修，最新版修好的東西多，主程式就以它為準。不要長期釘在舊 commit；每次開工、打 Colab 包、跑正式比較前先 `fetch`，換到最新版再重跑相關驗收。報告和動作帶要記下用的是哪個 commit。
 - 倉庫 `enjoylyingflat2/uw4-game`，Dot A 在 `core-audit` 分支修，**還沒定版**。七角驗收 4/7（伍丁、拉斐爾、蒂雅、赫德拉姆已通關；麗璐、華梅、杏太郎還在跑）。
 - 本機 `D:\UW4_GAME`：master 是乾淨的舊版。要拿最新 Core：
   ```powershell
