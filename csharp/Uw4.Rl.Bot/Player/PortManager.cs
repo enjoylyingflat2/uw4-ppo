@@ -199,22 +199,26 @@ public sealed partial class PortManager : IYesNoPolicy
         }
         bool rush = EndgameRush?.Invoke() == true;
         if (!_angryInvest && (!rush || _rescueContract) && _planner.Contractable(town) && (WantContract(town) || _rescueContract)) _tasks.Enqueue(PortTask.Palace);
-        // R2 升級：絕不幫敵方主控港（如塞爾維亞）拉武裝度！改投自有高佔有率造船廠（如杭州 #54 mil=3,800 → 7,000 僅 ~18.8 萬金＋160 東亞勢力！），
-        // 且嚴守納哥普爾滅前絕不對亞丁 #39／索哥德拉 #76 做軍事投資；存款門檻 45 萬起避免過早抽乾跑商與地方艦隊本錢。
+        // R2 升級（三層防呆）：
+        // ① 首選伍丁自有獨佔船廠 #54 杭州（26 萬即啟動，18.8 萬直衝 7,000 解鎖連射砲＋160 東亞勢力）；
+        // ② 次選任一自有 100% 獨佔造船廠（mil≥3500、40 萬起動）；
+        // ③ 保底（杜絕 v6 s=2 坐擁 2,477 萬金卻 rapid=0 悲劇！）：若存款 ≥ 80 萬且全圖仍無 7,000 軍港，放寬至任一非敵獨佔 mil≥4500 造船廠！
+        // 全程嚴守納哥普爾滅前絕不對亞丁 #39／索哥德拉 #76 做軍事投資。
         int ownShare = _planner.Share(town);
         bool isOwnMonopoly = ownShare >= 100;
         bool nagapurAlive = W.ProtagonistId == 5 && W.Forces.Length > 14 && W.Forces[14].CapitalTownId != Uw4Constants.NO_TOWN;
         bool blockAdenMil = nagapurAlive && (town == 39 || town == 76);
-        bool isHangzhouRapid = W.ProtagonistId == 5 && town == 54 && ownShare >= 100;
-        long milGate = isHangzhouRapid ? 320000
-            : isOwnMonopoly ? 450000
-            : (ForcedRefitIntent == RefitIntent.War || AggressiveFullInvest) ? 500000
-            : (Phase42Flags.NoRapid42 ? 1500000 : (ActiveProxyFleets() >= 2 ? 800000 : 1000000));
-        int milFloor = isOwnMonopoly ? 3500 : 5000;
+        bool isHangzhouRapid = W.ProtagonistId == 5 && town == 54 && isOwnMonopoly;
+        bool notEnemyMonopoly = W.Towns[town].ForceShares[0].ForceId == W.PlayerForceId || W.Towns[town].ForceShares[0].SharePercent < 100;
         long neededMilPool = NeededMilPoolFor7000(town);
-        _milUnlockInvest = !rush && !Phase41Flags.NoRapidKite && !_angryInvest && !blockAdenMil && _bs.Gold >= milGate
+        bool milEligible = isHangzhouRapid
+            ? _bs.Gold >= 260000 && W.Towns[town].MilitaryDev >= 3500
+            : isOwnMonopoly
+                ? _bs.Gold >= 400000 && W.Towns[town].MilitaryDev >= 3500
+                : (_bs.Gold >= 800000 && notEnemyMonopoly && W.Towns[town].MilitaryDev >= 4500);
+        _milUnlockInvest = !rush && !Phase41Flags.NoRapidKite && !_angryInvest && !blockAdenMil && milEligible
             && (W.Towns[town].TownFlags & 4) == 0 && (FacilityOpen(town, 6) || FacilityOpen(town, 7)) && FacilityOpen(town, FacilityShipyard)
-            && ownShare >= 50 && W.Towns[town].MilitaryDev >= milFloor && W.Towns[town].MilitaryDev < 7000 && neededMilPool > 0
+            && W.Towns[town].MilitaryDev < 7000 && neededMilPool > 0
             && !_planner.KnownTowns().Any(t => _planner.HasShipyard(t) && W.Towns[t].MilitaryDev >= 7000)
             && AboveReserve >= R.Palace.MilitaryStep(town) * 10L;
         if (_milUnlockInvest && !_tasks.Contains(PortTask.Palace)) _tasks.Enqueue(PortTask.Palace);
@@ -397,13 +401,16 @@ public sealed partial class PortManager : IYesNoPolicy
 
     private bool IsFullInvestTown(int town) => AggressiveFullInvest || FullInvestTownId == town || HasAtWarEnemyBuyout(town) || IsHangzhouMonopolyTarget(town);
 
-    /// <summary>伍丁東亞自有獨佔船廠（#54 杭州 mil=3,800、95% 空額）：在尚未解鎖 7,000 軍港且存款 ≥ 32 萬時一次買斷 100% 獨佔，
+    /// <summary>伍丁東亞自有獨佔船廠（#54 杭州 mil=3,800、95% 空額）：在尚未解鎖 7,000 軍港且存款 ≥ 26 萬時一次買斷 100% 獨佔，
     /// 接著以半價（step=10，僅 18.8 萬）直衝武裝 7,000 提早 2,000 天解鎖連射砲 #5 並補 +160 東亞勢力！不抽乾印度洋／東南亞資金。</summary>
     private bool IsHangzhouMonopolyTarget(int town)
-        => W.ProtagonistId == 5 && town == 54 && !Phase41Flags.NoRapidKite && _bs.Gold >= 320000
+        => W.ProtagonistId == 5 && town == 54 && !Phase41Flags.NoRapidKite && _bs.Gold >= 260000
             && _planner.Share(54) > 0 && _planner.Share(54) < 100 && _planner.FreeSharePoints(54) > 0
             && W.Towns[54].MilitaryDev < 7000
             && !_planner.KnownTowns().Any(t => _planner.HasShipyard(t) && W.Towns[t].MilitaryDev >= 7000);
+
+    /// <summary>R2 開局方案 B 開關（由上層策略或 UW4BOT_SCHEME_B=1 啟用）：前期買 2 艘 #25 快速滿 5 船滾雪球，24 萬後零冷卻無縫升級大船。</summary>
+    public bool PreferSchemeBOpening { get; set; } = Environment.GetEnvironmentVariable("UW4BOT_SCHEME_B") == "1";
 
     // 核心貿易樞紐港維持商業投資（拉高商業發展度以擴充特產配額與解鎖麝香／蜂蜜等高價品）。
     private static readonly HashSet<int> CommercialTradeHubs = new() { 38, 40, 41, 43, 44 };
@@ -1495,8 +1502,20 @@ public sealed partial class PortManager : IYesNoPolicy
                 {
                     if (!choices[i].Enabled || choices[i].Price > budget) continue;
                     if (upgrade && Rowing(choices[i].ShipTypeId) > 1) continue;
-                    double score = upgrade ? TypePrice(choices[i].ShipTypeId) / 1000.0 + SupplyRooms(choices[i].ShipTypeId) * 15 + ShipValue(choices[i]) * 0.01 : ShipValue(choices[i]);
-                    if (upgrade && _upgBuyType >= 0 && choices[i].ShipTypeId == _upgBuyType) score += 1e6;
+                    double score;
+                    if (upgrade)
+                    {
+                        score = TypePrice(choices[i].ShipTypeId) / 1000.0 + SupplyRooms(choices[i].ShipTypeId) * 15 + ShipValue(choices[i]) * 0.01;
+                        if (_upgBuyType >= 0 && choices[i].ShipTypeId == _upgBuyType) score += 1e6;
+                    }
+                    else if (PreferSchemeBOpening && _bs.ShipCount < 5 && _bs.Gold < 350000 && _bs.ElapsedDays < 150)
+                    {
+                        score = EarlySnowballShipValue(choices[i], budget, 5 - _bs.ShipCount);
+                    }
+                    else
+                    {
+                        score = ShipValue(choices[i]);
+                    }
                     if (score > bestScore)
                     {
                         bestScore = score;
@@ -2035,13 +2054,20 @@ public sealed partial class PortManager : IYesNoPolicy
             }
         }
         StarveHolds++;
-        // 沿續航安全航線找現有水糧到得了的最遠港（海面攻港／海搜亦借用最近錨點港走真實海路！）
+        // 沿續航安全航線找現有水糧到得了的最遠港（只排除敵獨佔與怒氣港，絕不排除開普敦／麻六甲等暫時黑名單樞紐；若全被怒氣封死再退回一般安全航線）。
         int hop = -1;
-        IReadOnlyList<Uw4.Core.Sailing.SailRoute>? path = anchorTown >= 0 && anchorTown != here
-            ? (Phase41Flags.NoRapidKite
-                ? _bs.Data.Texts.SailRoutes.Path(here, anchorTown)
-                : Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, anchorTown, sailable * pxPerDay * 0.95, t => !_nav.IsHostileMonopoly(t)))
-            : null;
+        IReadOnlyList<Uw4.Core.Sailing.SailRoute>? path = null;
+        if (anchorTown >= 0 && anchorTown != here)
+        {
+            if (Phase41Flags.NoRapidKite)
+                path = _bs.Data.Texts.SailRoutes.Path(here, anchorTown);
+            else
+            {
+                path = Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, anchorTown, sailable * pxPerDay * 0.95, t => !_nav.IsHostileMonopoly(t) && !_nav.AngryBlocked(t));
+                if (path is not { Count: > 0 })
+                    path = Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, anchorTown, sailable * pxPerDay * 0.95, t => !_nav.IsHostileMonopoly(t));
+            }
+        }
         if (path is { Count: > 0 })
         {
             int cur = here;
@@ -2132,7 +2158,7 @@ public sealed partial class PortManager : IYesNoPolicy
             {
                 if (t == here || _planner.Avoided(t)) continue;
                 double dd = Uw4.Bot.Nav.RouteDistance.Pixels(W, _bs.Data.Texts.SailRoutes, here, t) / pxPerDay + 1;
-                double toward = d.TownId is int tt2 ? _planner.Days(t, tt2) : PassMap.PixelDistance(W.TownStatics[t].SeaEntryX, W.TownStatics[t].SeaEntryY, d.X, d.Y) / pxPerDay;
+                double toward = anchorTown >= 0 ? _planner.Days(t, anchorTown) : PassMap.PixelDistance(W.TownStatics[t].SeaEntryX, W.TownStatics[t].SeaEntryY, d.X, d.Y) / pxPerDay;
                 if (dd * 1.3 + 1 <= sailable && toward < bestAny)
                 {
                     bestAny = toward;
@@ -2268,9 +2294,12 @@ public sealed partial class PortManager : IYesNoPolicy
         // 「想宣戰但戰力不夠」只在 30 萬以上才提早換船：拉斐爾第 693 天為此用 17 萬換了大型方帆船，逆風南下開普敦再也過不去（0 次靠港）。
         bool danger = atWar || Endangered?.Invoke() == true || (WantPower?.Invoke() == true && _bs.Gold >= 300000) || CampaignPrep?.Invoke() == true;
         _upgradeReserve = atWar ? 60000 : danger ? 80000 : 100000;
-        // Phase 4.1：存款 ≥ 100 萬時解除 45 天冷卻（頂級戰艦一次換滿 5 艘）。
+        // Phase 4.1：存款 ≥ 100 萬時解除 45 天冷卻；方案 B（開局買 #25）在存款 ≥ 24 萬後若艦隊仍有中型船（SizeClass <= 1），
+        // 也解除 45 天冷卻立即無縫換成大型船（#26/#29），確保進東南亞打仗前已全換大船吃滿 PlanWarRefit！
         bool rich41 = !Phase41Flags.NoFleet && _bs.Gold >= 1000000;
-        if (!FacilityOpen(town, FacilityShipyard) || _bs.Gold < (atWar ? 80000 : danger ? 150000 : 400000) || (_bs.ElapsedDays - _lastUpgradeDay < 45 && !rich41)) return;
+        bool schemeBSwap = PreferSchemeBOpening && _bs.Gold >= 240000 && _bs.PlayerShips.Skip(1).Any(sh => R.Ships.SizeClass(sh) <= 1);
+        long upgFloor = atWar ? 80000 : danger ? 150000 : (schemeBSwap ? 240000 : 400000);
+        if (!FacilityOpen(town, FacilityShipyard) || _bs.Gold < upgFloor || (_bs.ElapsedDays - _lastUpgradeDay < 45 && !rich41 && !schemeBSwap)) return;
         try
         {
             RuleBook r = R;

@@ -31,8 +31,10 @@ public sealed class WoodinGuideTeacher
         new("loop_noaccel",        [4, 5, 2, 1, 6, 0, 3], 150000, 220, 520000, false),
         // V5：西進非洲優先（先非洲→地中海→新大陸→北海→東南亞→東亞→印度洋）
         new("west_loop",           [2, 1, 6, 0, 4, 5, 3], 150000, 220, 500000, true),
-        // V6：R2 速通節奏（收米哈易爾＋5 船＋9 萬金即提早離開印度洋省 ~150 天、關納哥普爾破產省 10 萬＋100 天、提早杭州連射砲備戰、320 天停滯快轉）
-        new("v6_speedrun",         [4, 5, 2, 1, 6, 0, 3], 100000, 150, 420000, false),
+        // V6：R2 速通節奏（收米哈易爾＋5 船＋22 萬金即提早離印度洋帶著買股本錢衝東南亞、關納哥普爾破產省 10 萬＋100 天、提早杭州連射砲備戰、320 天快轉）
+        new("v6_speedrun",         [4, 5, 2, 1, 6, 0, 3], 120000, 180, 420000, false),
+        // V7：R2 方案 B 開局（#25 快速 5 船滾雪球＋24 萬無縫換大船＋同 V6 速通節奏，公平頭對頭對照！）
+        new("v7_scheme_b",         [4, 5, 2, 1, 6, 0, 3], 120000, 180, 420000, false),
     ];
 
     private readonly VariantConfig _cfg;
@@ -49,6 +51,7 @@ public sealed class WoodinGuideTeacher
     }
 
     public string VariantName => _cfg.Name;
+    public bool UseSchemeB => _cfg.Name == "v7_scheme_b";
 
     public int ChooseAction(MacroStepResult state)
     {
@@ -62,10 +65,10 @@ public sealed class WoodinGuideTeacher
 
         bool hasMikhail = obs[61] > 0.5f;
 
-        bool isV6 = _cfg.Name == "v6_speedrun";
-        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機；V6 一旦收完米哈易爾＋5 船＋9 萬金（或達 260 天）立即出航東南亞省 ~150 天！
+        bool isV6 = _cfg.Name is "v6_speedrun" or "v7_scheme_b";
+        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機；V6/V7 必須湊齊米哈易爾＋5 船＋22 萬現金（才夠一口氣買穿東南亞 2,000 勢力！）或滿 320 天再出航東南亞！
         bool earlyIndianStay = isV6
-            ? state.Days < 260 && !(hasMikhail && obs[50] >= 0.99f && state.Gold >= 90000 && state.Days >= 140)
+            ? state.Days < 320 && !(hasMikhail && obs[50] >= 0.99f && state.Gold >= 220000 && state.Days >= 160)
             : state.Days < 360;
         if (earlyIndianStay && mask[(int)MacroAction.FocusRegion3])
         {

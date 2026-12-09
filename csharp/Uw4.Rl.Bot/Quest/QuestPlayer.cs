@@ -208,9 +208,11 @@ public sealed partial class QuestPlayer : ITacticalGoal
         long days = Math.Min(240, 30L * n);
         // Phase 4.1：座標已明朗的霸者之證海上探索失敗多半是暫時的（斷糧回港、停船點沒貼近），冷卻最多 20 天——4.0 拉斐爾 #151 冷卻累加到 240 天、前後空轉 2,500 天。
         if (!Phase41Flags.NoRadarFix && ProofSearchRegion(leaf) >= 0) days = Math.Min(days, 20);
-        // 追擊海上艦隊（如巴夏 E12、佐伯 E6）：對方只是暫時停港（找不到）時短冷卻 15 天；若是出海斷糧／追丟仍維持遞增避免早死連撞。
+        // 追擊海上艦隊（如巴夏 E12、佐伯 E6）：對方停港或遠洋補給改道都不該沉睡 240 天（s=1/s=2 曾因 E6 冷卻 240 天空轉 4,000 天！）。
         if (leaf.Kind == LeafKind.ChaseFleet && why.Contains("找不到"))
             days = Math.Min(days, 15);
+        else if (leaf.Kind == LeafKind.ChaseFleet && (why.Contains("補給") || why.Contains("疲勞") || why.Contains("40 天")))
+            days = Math.Min(days, 25);
         // 消滅敵勢力與衝勢力值：絕不可沉睡 150～240 天（s=10 新大陸曾因此空轉 3,013 天），封頂 25／30 天。
         else if (leaf.Kind == LeafKind.DestroyForce)
             days = Math.Min(days, 25);
@@ -1257,7 +1259,8 @@ public sealed partial class QuestPlayer : ITacticalGoal
         double safeLegPx = (range / 0.7) * Math.Max(60, Nav.PlanPixelsPerDay) * 0.72;
         var path = Phase41Flags.NoRapidKite
             ? _bs.Data.Texts.SailRoutes.Path(here, target)
-            : Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx, t => !Nav.IsHostileMonopoly(t));
+            : (Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx, t => !Nav.IsHostileMonopoly(t) && !Nav.AngryBlocked(t))
+                ?? Uw4.Bot.Nav.RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx, t => !Nav.IsHostileMonopoly(t)));
         if (path is not { Count: > 0 }) return target;
         int cur = here, hop = -1, first = -1;
         double acc = 0;
@@ -1477,6 +1480,11 @@ public sealed partial class QuestPlayer : ITacticalGoal
             }
             catch { }
         }
+        // R2 順路收主線必留夥伴（絕不漏進設施！）：吉阿丁 #81 交易所收查理 #21（徹底消滅 450 天里斯本 E145 繞路！）；亞力山卓 #25 酒館收謝爾 #37。
+        if (_hero == 5 && town == 81 && (bits & (1u << 1)) != 0 && W.GetPerson(21).ForceId != W.PlayerForceId)
+            steps.Add(new QuestPortStep(QuestStepKind.Enter, 1, "吉阿丁交易所順收查理 #21（省去里斯本 E145 繞路）"));
+        if (_hero == 5 && town == 25 && (bits & (1u << 4)) != 0 && W.GetPerson(37).ForceId != W.PlayerForceId)
+            steps.Add(new QuestPortStep(QuestStepKind.Enter, 4, "亞力山卓酒館順收謝爾 #37（開地中海與印度洋線）"));
         // 2. 雷達葉子落在本港的（＋資金充裕時主動發展自己的保護港）
         foreach (QuestLeaf leaf in r.Leaves.Concat(ProtectedPortLeaves()).Concat(GearLeaves()))
         {
@@ -1737,6 +1745,19 @@ public sealed partial class QuestPlayer : ITacticalGoal
                     {
                         _replanCountdown = 20;
                         Fleet? f = fIdx >= 0 ? W.Fleets[fIdx] : null;
+                        // R2 修復 4,000 天跨洲追艦死鎖：若目前正透過港口／自動航行跨海前往目標艦隊所在海域（Nav.Destination.TownId != null），
+                        // 絕不可在剛出港 20 步就用 130 天外的敵艦原始海面座標蓋掉中繼港！只有等敵艦進到近距攔截範圍內（≤ 12 天且 ≤ 剩餘水糧 45%）才切海上直追。
+                        if (Nav.Destination?.TownId != null)
+                        {
+                            if (f != null)
+                            {
+                                (int cfx0, int cfy0) = Nav.FleetPos();
+                                double dDays = DaysTo(cfx0, cfy0, f.PosX, f.PosY);
+                                if (dDays <= Math.Min(12, Math.Max(4, Nav.SailableDays() * 0.45)))
+                                    Nav.SetDestination(new SeaDestination(null, f.PosX, f.PosY, "主線追艦隊"));
+                            }
+                            break;
+                        }
                         if (f == null || _bs.ElapsedDays - _activeSince > 40)
                         {
                             Fail(leaf, f == null ? "找不到海上的目標艦隊" : "40 天追不到／沒觸發");

@@ -234,10 +234,9 @@ public sealed partial class QuestPlayer
                 continue;
             }
             Town town0 = W.Towns[t];
-            // 港口砲台威力 2×(武裝÷3000×3＋1)：未配重砲／戰力不足的商船隊只打弱港（<2200），杜絕拿 1,000 戰力硬撞京城 3,742 砲台疲勞 100 回標題；
-            // 已配 3 艘中重砲且戰力 ≥1,800 可打 5,500；3 艘 3 砲台連射砲 #5 主力艦隊可遠距無傷轟開 10,000 高防城！
-            bool hasHeavyGuns = Nav.War.RapidGunShips() >= 1 || _bs.PlayerShips.Count(s => s.CannonId >= 3 && s.RoomTypes.Count(r => r == 8) >= 2) >= 3;
-            int milLimit = rapidFleet ? 10000 : (hasHeavyGuns && my >= 1800 ? 5500 : 2200);
+            // 港口砲台威力 2×(武裝÷3000×3＋1)：極弱商船隊（戰力 <1,200）只打弱港（<2,400）防硬撞京城疲勞 100 陣亡；
+            // 中期武裝艦隊（≥1,200）可打 5,500；3 艘 3 砲台連射砲 #5 主力艦隊可遠距轟開 10,000 高防城！
+            int milLimit = rapidFleet ? 10000 : (my >= 1200 ? 5500 : 2400);
             if (town0.MilitaryDev >= milLimit)
             {
                 note = $"{_bs.TownName(t)} 城防武裝 {town0.MilitaryDev}（砲台太強，上限 {milLimit}）";

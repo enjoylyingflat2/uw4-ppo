@@ -546,7 +546,8 @@ public sealed class TradePlanner
         double safeLegPx = (range / 0.7) * Math.Max(60, _nav.PlanPixelsPerDay) * 0.72;
         IReadOnlyList<Uw4.Core.Sailing.SailRoute>? path = Phase41Flags.NoRapidKite
             ? _bs.Data.Texts.SailRoutes.Path(here, target)
-            : RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx);
+            : (RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx, t => !_nav.IsHostileMonopoly(t) && !_nav.AngryBlocked(t))
+                ?? RouteDistance.SafePath(W, _bs.Data.Texts.SailRoutes, here, target, safeLegPx, t => !_nav.IsHostileMonopoly(t)));
         if (path is not { Count: > 1 }) return dest;
         int cur = here, hop = -1, first = -1;
         double acc = 0;

@@ -49,7 +49,7 @@ switch (command)
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var env = new Uw4.Bot.Rl.RlMacroEnv(root, fastMode, maxDays, maxSteps, TimeSpan.FromMinutes(minutes));
             var teacher = new Uw4.Bot.Rl.WoodinGuideTeacher(variant);
-            var st = env.Reset(hero, seed, recordPath);
+            var st = env.Reset(hero, seed, recordPath, preferSchemeB: teacher.UseSchemeB);
             int macroSteps = 0;
             int[] actCounts = new int[Uw4.Bot.Rl.MacroSpace.ActionCount];
             long[] actDays = new long[Uw4.Bot.Rl.MacroSpace.ActionCount];

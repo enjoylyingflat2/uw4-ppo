@@ -65,7 +65,7 @@ public sealed class RlMacroEnv
     public bool IsDone => _done;
 
     /// <summary>開新局並推進至開局事件後第一個宏決策點（可選 recordTapePath 錄製 ActionTape 供 tape-replay／Godot 錄影）。</summary>
-    public MacroStepResult Reset(int hero, int seed, string? recordTapePath = null)
+    public MacroStepResult Reset(int hero, int seed, string? recordTapePath = null, bool preferSchemeB = false)
     {
         _hero = hero;
         uint rngSeed = (uint)seed * 1000u + (uint)hero;
@@ -76,6 +76,7 @@ public sealed class RlMacroEnv
             _bs.Tape = ActionTape.Open(recordTapePath, _bs, hero, rngSeed);
         }
         _qp = new QuestPlayer(_knowledge, _bs, hero, seed);
+        if (preferSchemeB) _qp.Base.Port.PreferSchemeBOpening = true;
         if (hero == 5)
         {
             foreach (int pid in WoodinKeepInFleet)
