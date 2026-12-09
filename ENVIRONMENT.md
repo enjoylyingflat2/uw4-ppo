@@ -65,6 +65,7 @@
 ## 3. Codex（GPT）：兩支帳號
 
 - 只做分析、審查、定方向，**不寫程式**。
+- **（主人 12/09 晚）當顧問可以多用**：計畫、策略、報告交給主人之前，Neon 可以先跟 GPT 討論或請它抓問題。不寫程式就不太耗額度。
 - 指令：`codex exec --skip-git-repo-check -s read-only "<任務>"`。預設模型 `gpt-6.2-sol`、effort high（`~/.codex/config.toml`）。
 - 帳號輪替：
   - `python D:\aisw\codex_rotate.py`：看各帳號額度，不花額度。
