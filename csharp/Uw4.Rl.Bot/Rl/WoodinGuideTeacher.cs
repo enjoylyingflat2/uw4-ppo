@@ -19,18 +19,18 @@ public sealed class WoodinGuideTeacher
 
     public static readonly VariantConfig[] Variants =
     [
-        // V0：標準環球線（東亞線先拿易證＋養艦隊，西進收謝爾破巴夏與新大陸，最後回印度洋收尾進巴斯拉）
-        new("world_loop",   [4, 5, 2, 1, 0, 6, 3], 120000, 180, 480000, true),
-        // V1：速攻環球線（不刻意前期純跑商，直接推印度洋→東南亞→東亞）
-        new("fast_loop",    [4, 5, 2, 1, 0, 6, 3],  80000,  90, 400000, true),
-        // V2：無納哥普爾合約變體
-        new("loop_noaccel", [4, 5, 2, 1, 0, 6, 3], 150000, 220, 520000, false),
-        // V3：先北海再地中海（避開早期巴夏，先湊更高戰力）
-        new("north_before_med", [4, 5, 2, 0, 1, 6, 3], 120000, 180, 480000, true),
-        // V4：印度洋優先（先在印度洋拿前半段再東進）
-        new("io_first",     [3, 4, 5, 2, 1, 0, 6], 120000, 180, 480000, true),
-        // V5：西進非洲優先（先非洲→地中海→北海→東南亞→東亞→新大陸→印度洋）
-        new("west_loop",    [2, 1, 0, 4, 5, 6, 3], 150000, 220, 450000, true),
+        // V0：提早滅新大陸環球線（地中海裝滿連射砲 #5＋收謝爾後立刻打新大陸，趁埃斯康特城防未滿先滅雙雄，再拿北海回印度洋收尾）
+        new("world_loop_nw_early", [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true),
+        // V1：原環球線（先北海再新大陸）
+        new("world_loop_ns_first", [4, 5, 2, 1, 0, 6, 3], 120000, 180, 500000, true),
+        // V2：速攻環球線（前期少純跑商、直推東南亞→東亞）
+        new("fast_loop",           [4, 5, 2, 1, 6, 0, 3],  80000,  90, 480000, true),
+        // V3：先北海再地中海（先湊滿戰力與資金再碰巴夏）
+        new("north_before_med",    [4, 5, 2, 0, 1, 6, 3], 120000, 180, 520000, true),
+        // V4：無納哥普爾合約變體
+        new("loop_noaccel",        [4, 5, 2, 1, 6, 0, 3], 150000, 220, 520000, false),
+        // V5：西進非洲優先（先非洲→地中海→新大陸→北海→東南亞→東亞→印度洋）
+        new("west_loop",           [2, 1, 6, 0, 4, 5, 3], 150000, 220, 500000, true),
     ];
 
     private readonly VariantConfig _cfg;
@@ -76,13 +76,13 @@ public sealed class WoodinGuideTeacher
         if (_cfg.UseNagapurAccel && mask[(int)MacroAction.RegionAccelerator])
             return (int)MacroAction.RegionAccelerator;
 
-        // 5. 戰艦升級：已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 優先前往高武裝軍港改滿（環境已帶 90 天冷卻）
+        // 5. 戰艦升級：第 1100 天後（避開東南亞早期 t26 追佐伯期）已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 前往高武裝軍港改滿
         float shipRatio = obs[50];
         float rapidRatio = obs[55];
         float warshipRatio = obs[56];
         bool needWarship = warshipRatio < 0.79f && state.Gold >= _cfg.WarRefitGoldTarget;
         bool needRapid = rapidRatio < 0.59f && state.Gold >= Math.Max(_cfg.WarRefitGoldTarget, 550000);
-        if (mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
+        if (state.Days >= 1100 && mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
             return (int)MacroAction.UpgradeWarFleet;
 
         int remainingRegions = 0;

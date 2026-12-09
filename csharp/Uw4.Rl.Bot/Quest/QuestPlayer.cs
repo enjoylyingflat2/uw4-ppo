@@ -2412,7 +2412,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
         var towns = ForceTowns(force).ToList();
         why = "";
         if (towns.Count == 0) { why = "它已沒有任何佔有率"; return false; }
-        if (towns.Count > 10) { why = $"它有 {towns.Count} 個港的佔有率（太大）"; return false; }
+        if (towns.Count > 18) { why = $"它有 {towns.Count} 個港的佔有率（太大）"; return false; }
         long cost = 0;
         foreach (int t in towns)
         {

@@ -1,0 +1,77 @@
+{
+  "experiment": "stage_c_rl_bc_v1_strict_oos_32",
+  "hero": 5,
+  "core_commit": "74cc4ad8",
+  "protocol": "2-fold strict out-of-sample cross-validation: Acc1 Masked BC (40ep on filtered Teacher V2 V0/V1/V2 seeds 1..16) evaluated on unseen seeds 17..32; Acc2 Masked BC (40ep on filtered Teacher V2 V0/V1 seeds 17..32) evaluated on unseen seeds 1..16.",
+  "training_metrics": {
+    "acc1_fold_1_16": {
+      "bc_epochs": 40,
+      "bc_first_loss": 0.6561,
+      "bc_last_loss": 0.1648,
+      "bc_acc": 0.943,
+      "eval_seeds": "17-32"
+    },
+    "acc2_fold_17_32": {
+      "bc_samples": 11786,
+      "bc_epochs": 40,
+      "bc_first_loss": 0.9648,
+      "bc_last_loss": 0.1672,
+      "bc_acc": 0.938,
+      "eval_seeds": "1-16"
+    }
+  },
+  "summary": {
+    "total_seeds": 32,
+    "clears": 9,
+    "clear_rate_pct": 28.1,
+    "clear_seeds": [1, 3, 6, 10, 13, 15, 18, 20, 31],
+    "clear_days_min": 6816,
+    "clear_days_median": 7044,
+    "clear_days_max": 9312,
+    "certs_7_of_7": 9,
+    "certs_ge_6": 15,
+    "certs_ge_5": 23,
+    "avg_certs": 5.13,
+    "stop_kind_counts": {
+      "clear": 9,
+      "day_limit": 17,
+      "back_to_title": 4,
+      "game_over": 1,
+      "stalled": 1
+    }
+  },
+  "results": [
+    {"seed": 1, "train_fold": "acc2_seeds_17_32", "clear": true, "days": 8424, "steps": 275250, "certs": "7/7", "macro_steps": 780, "gold": 1667769, "stop": "達成官方結局（E114，第 8424 天）", "stop_kind": "clear", "sec": 77.3},
+    {"seed": 2, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 8253, "steps": 281078, "certs": "4/7", "macro_steps": 709, "gold": 2432542, "stop": "回到標題畫面（第 8253 天）", "stop_kind": "back_to_title", "sec": 95.2},
+    {"seed": 3, "train_fold": "acc2_seeds_17_32", "clear": true, "days": 6878, "steps": 243460, "certs": "7/7", "macro_steps": 615, "gold": 1860046, "stop": "達成官方結局（E114，第 6878 天）", "stop_kind": "clear", "sec": 73.4},
+    {"seed": 4, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 290395, "certs": "6/7", "macro_steps": 1028, "gold": 273471, "stop": "", "stop_kind": "day_limit", "sec": 96.4},
+    {"seed": 5, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 362004, "certs": "4/7", "macro_steps": 936, "gold": 184103, "stop": "", "stop_kind": "day_limit", "sec": 110.5},
+    {"seed": 6, "train_fold": "acc2_seeds_17_32", "clear": true, "days": 7044, "steps": 211709, "certs": "7/7", "macro_steps": 678, "gold": 1155659, "stop": "達成官方結局（E114，第 7044 天）", "stop_kind": "clear", "sec": 76.7},
+    {"seed": 7, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 236294, "certs": "5/7", "macro_steps": 1003, "gold": 53259, "stop": "", "stop_kind": "day_limit", "sec": 80.0},
+    {"seed": 8, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 300792, "certs": "5/7", "macro_steps": 1054, "gold": 42497, "stop": "", "stop_kind": "day_limit", "sec": 121.7},
+    {"seed": 9, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 289325, "certs": "5/7", "macro_steps": 1057, "gold": 46715, "stop": "", "stop_kind": "day_limit", "sec": 111.3},
+    {"seed": 10, "train_fold": "acc2_seeds_17_32", "clear": true, "days": 6816, "steps": 176764, "certs": "7/7", "macro_steps": 665, "gold": 4414663, "stop": "達成官方結局（E114，第 6816 天）", "stop_kind": "clear", "sec": 70.9},
+    {"seed": 11, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 332758, "certs": "6/7", "macro_steps": 983, "gold": 9873901, "stop": "", "stop_kind": "day_limit", "sec": 99.1},
+    {"seed": 12, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 321975, "certs": "6/7", "macro_steps": 1268, "gold": 6147289, "stop": "", "stop_kind": "day_limit", "sec": 94.0},
+    {"seed": 13, "train_fold": "acc2_seeds_17_32", "clear": true, "days": 9232, "steps": 301542, "certs": "7/7", "macro_steps": 825, "gold": 4022008, "stop": "達成官方結局（E114，第 9232 天）", "stop_kind": "clear", "sec": 99.4},
+    {"seed": 14, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 301589, "certs": "1/7", "macro_steps": 1000, "gold": 429530, "stop": "", "stop_kind": "day_limit", "sec": 82.6},
+    {"seed": 15, "train_fold": "acc2_seeds_17_32", "clear": true, "days": 9312, "steps": 304505, "certs": "7/7", "macro_steps": 946, "gold": 898984, "stop": "達成官方結局（E114，第 9312 天）", "stop_kind": "clear", "sec": 82.0},
+    {"seed": 16, "train_fold": "acc2_seeds_17_32", "clear": false, "days": 10000, "steps": 334646, "certs": "6/7", "macro_steps": 877, "gold": 359264, "stop": "", "stop_kind": "day_limit", "sec": 72.8},
+    {"seed": 17, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 9130, "steps": 338666, "certs": "5/7", "macro_steps": 885, "gold": 22499, "stop": "回到標題畫面（第 9130 天）", "stop_kind": "back_to_title", "sec": 84.3},
+    {"seed": 18, "train_fold": "acc1_seeds_1_16", "clear": true, "days": 8203, "steps": 225023, "certs": "7/7", "macro_steps": 902, "gold": 11866085, "stop": "達成官方結局（E114，第 8203 天）", "stop_kind": "clear", "sec": 86.4},
+    {"seed": 19, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 303196, "certs": "5/7", "macro_steps": 911, "gold": 295162, "stop": "", "stop_kind": "day_limit", "sec": 123.7},
+    {"seed": 20, "train_fold": "acc1_seeds_1_16", "clear": true, "days": 7023, "steps": 199189, "certs": "7/7", "macro_steps": 694, "gold": 485556, "stop": "達成官方結局（E114，第 7023 天）", "stop_kind": "clear", "sec": 68.8},
+    {"seed": 21, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 9727, "steps": 298003, "certs": "4/7", "macro_steps": 994, "gold": 387015, "stop": "GameOver（第 9727 天，海戰戰敗）", "stop_kind": "game_over", "sec": 91.4},
+    {"seed": 22, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 285717, "certs": "4/7", "macro_steps": 1007, "gold": 289884, "stop": "", "stop_kind": "day_limit", "sec": 95.4},
+    {"seed": 23, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 345093, "certs": "4/7", "macro_steps": 890, "gold": 231531, "stop": "", "stop_kind": "day_limit", "sec": 114.5},
+    {"seed": 24, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 299653, "certs": "6/7", "macro_steps": 1132, "gold": 51159, "stop": "", "stop_kind": "day_limit", "sec": 93.6},
+    {"seed": 25, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 293487, "certs": "5/7", "macro_steps": 987, "gold": 360902, "stop": "", "stop_kind": "day_limit", "sec": 85.5},
+    {"seed": 26, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 1787, "steps": 49252, "certs": "1/7", "macro_steps": 153, "gold": 471897, "stop": "回到標題畫面（第 1787 天）", "stop_kind": "back_to_title", "sec": 30.4},
+    {"seed": 27, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 302152, "certs": "6/7", "macro_steps": 1028, "gold": 2657738, "stop": "", "stop_kind": "day_limit", "sec": 87.6},
+    {"seed": 28, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 4157, "steps": 119679, "certs": "2/7", "macro_steps": 386, "gold": 90373, "stop": "回到標題畫面（第 4157 天）", "stop_kind": "back_to_title", "sec": 70.0},
+    {"seed": 29, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 340040, "certs": "5/7", "macro_steps": 1190, "gold": 14078543, "stop": "", "stop_kind": "day_limit", "sec": 99.0},
+    {"seed": 30, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 10000, "steps": 287837, "certs": "5/7", "macro_steps": 1041, "gold": 446036, "stop": "", "stop_kind": "day_limit", "sec": 73.8},
+    {"seed": 31, "train_fold": "acc1_seeds_1_16", "clear": true, "days": 6995, "steps": 244903, "certs": "7/7", "macro_steps": 612, "gold": 13966529, "stop": "達成官方結局（E114，第 6995 天）", "stop_kind": "clear", "sec": 61.3},
+    {"seed": 32, "train_fold": "acc1_seeds_1_16", "clear": false, "days": 4046, "steps": 124134, "certs": "1/7", "macro_steps": 341, "gold": 110759, "stop": "時間停止（Menu/PalaceMenu）", "stop_kind": "stalled", "sec": 54.6}
+  ]
+}

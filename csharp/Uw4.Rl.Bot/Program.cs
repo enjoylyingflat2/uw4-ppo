@@ -152,6 +152,7 @@ switch (command)
                         mask = st.ActionMask,
                         action = act,
                         reward = next.Reward,
+                        certs = next.Certs,
                         done = env.IsDone,
                     };
                     writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(rec, jsonOpts));

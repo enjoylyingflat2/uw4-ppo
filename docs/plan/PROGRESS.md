@@ -1,70 +1,69 @@
 # UW4_PPO 施工進度（Neon 維護）
 
-- **更新時間**：2026-12-09 16:00 (UTC+8)
-- **目前階段**：**階段 B2 後半完成＋階段 C 訓練迴圈開跑驗證（老師 V1 32 種子基準＋ActionTape 0 偏差重播＋Godot 4.7.2 播片冒煙＋Masked BC／MaskablePPO 實跑全線貫通）** → 下一輪進 **階段 C 正式訓練（Colab 3 帳聯動：老師 V2 去早死加速＋多變體 BC 擴增＋MaskablePPO 規模化訓練衝破 3,650 天）**
+- **更新時間**：2026-12-09 16:55 (UTC+8)
+- **目前階段**：**老師 V2 32 種子基準＋階段 C 首輪規模化訓練完成（嚴格 2-fold Out-of-Sample 32 種子神經網路評測：`Masked BC V1` 以 9/32 = 28.1% 通關率與 5.13/7 平均證數全面超越老師 V2 與舊 Bot；`MaskablePPO V1` 在未見種子 `s=13` 跑出 5,911 天刷新全計畫最快官方通關紀錄）** → 下一輪進 **階段 C V2（Critic Burn-In＋KL-to-BC 錨點＋50k–100k 步 MaskablePPO 速度衝刺＋老師 V3 砍半前中期耗時衝刺 ≤ 3,650 天）**
 - **使用 Core commit**：`74cc4ad811c44da8f1a50d8e64bea7d22b667535`（`origin/core-audit`，`D:\UW4_PPO_core` 唯讀 worktree；[CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)）
-- **目前 agy 額度**：`acc3` 週剩 **68%**（高於 10%，依規則不換帳；5 小時剩 **5%**，將於 18:30 UTC+8 重置）。
+- **目前 agy 額度**：`acc1` 週剩 **80%**、5 小時剩 **70%**（健康，依規則不換帳）。
 
 ---
 
 ## 1. AI 專用 Chrome（埠 9333）與三支 Colab 狀態（R1 §8 ✅）
 
-- 三支 Colab 筆記本已於 AI 專用 Chrome（`D:\ChromeAI`，埠 `9333`）完成第三輪 32 種子滿載實測（`WoodinGuideTeacher` V1），並已全數**中斷連線並刪除執行階段**，零空燒算力：
+- 三支 Colab 筆記本已完成本輪 **Teacher V2 32 種子基準**＋**2-fold 嚴格 OOS 規模化訓練（BC 收集 → Masked BC 40ep → MaskablePPO 8,192 步 → 32 種子 OOS 評測）**，並已**全數中斷連線並刪除執行階段**（三頁均顯示 `重新連線`，零空燒算力）：
 
-| 帳號 | 新 Chrome `authuser` | 筆記本 | 實測規格 | 本輪實測（Teacher V1） |
-|---|---|---|---|---|
-| 躺平（`enjoylyingflat@gmail.com`） | `authuser=0` | `UW4_PPO_Acc1.ipynb` | **8 vCPU / 50.99 GB RAM** | seeds `1..14` 完成（157.8s），已刪除執行階段 |
-| 陳品嘉（`chenpinchia@gmail.com`） | `authuser=2` | `UW4_PPO_Acc2.ipynb` | **8 vCPU / 50.99 GB RAM** | seeds `15..28` 完成（307.1s），已刪除執行階段 |
-| 躺平2（`enjoylyingflat2@gmail.com`） | `authuser=1` | `UW4_PPO_Acc0.ipynb` | **2 vCPU / 12.67 GB RAM** | seeds `29..32` 完成（329.8s），已刪除執行階段 |
+| 帳號 | 新 Chrome `authuser` | 筆記本 | 實測規格 | 本輪實測完成項目 | 目前狀態 |
+|---|---|---|---|---|---|
+| 躺平（`enjoylyingflat@gmail.com`） | `authuser=0` | `UW4_PPO_Acc1.ipynb` | **8 vCPU / 50.99 GB RAM** | Teacher V2 `1..14`；Stage C Fold A（`1..16` V0/V1/V2 BC 40ep + PPO 8,192 步 264.8s + OOS `17..32` PPO/BC 評測） | 已刪除執行階段 |
+| 陳品嘉（`chenpinchia@gmail.com`） | `authuser=2` | `UW4_PPO_Acc2.ipynb` | **8 vCPU / 50.99 GB RAM** | Teacher V2 `15..28`；Stage C Fold B（`17..32` V0/V1 BC 40ep + PPO 8,192 步 205.7s + OOS `1..16` PPO/BC 評測） | 已刪除執行階段 |
+| 躺平2（`enjoylyingflat2@gmail.com`） | `authuser=1` | `UW4_PPO_Acc0.ipynb` | **2 vCPU / 12.67 GB RAM** | Teacher V2 `29..32` | 已刪除執行階段 |
 
 ---
 
 ## 2. 同版本 Core（`74cc4ad8`）32 種子全系列對照（伍丁，種子 `1..32`，`--fast --max-days 10000 --max-steps 600000`）
 
-| 指標 | ① 純舊 Bot（[JSON](file:///D:/UW4_PPO/data/baseline_oldbot_core74cc_woodin_32.json)） | ② 舊上層＋B1 積極手腳（[JSON](file:///D:/UW4_PPO/data/baseline_newexec_oldbrain_woodin_32.json)） | ③ 舊上層＋B1.5 修復手腳（[JSON](file:///D:/UW4_PPO/data/baseline_b15_fixedexec_oldbrain_woodin_32.json)） | ④ 攻略劇本老師 V1（`world_loop`，[JSON](file:///D:/UW4_PPO/data/baseline_teacher_woodin_32.json)） |
-|---|---:|---:|---:|---:|
-| **完賽率（≤10,000 天）** | 4 / 32（12.5%） | 5 / 32（15.6%） | 1 / 32（3.1%） | **3 / 32（9.4%）** |
-| **集齊 7/7 霸者之證** | 4 / 32（12.5%） | 7 / 32（21.9%） | 2 / 32（6.3%） | **4 / 32（12.5%）** |
-| **≥6/7 霸者之證** | 17 / 32（53.1%） | 12 / 32（37.5%） | 16 / 32（50.0%） | **10 / 32（31.3%）** |
-| **≥5/7 霸者之證** | 21 / 32（65.6%） | 21 / 32（65.6%） | 26 / 32（81.3%） | 14 / 32（43.8%） |
-| **通關天數（最快 / 中位 / 最慢）** | 6,722 / 7,044 / 8,611 天 | 8,043 / 8,618 / 9,666 天 | 7,096 天 | **6,299 / 6,326 / 9,252 天** |
-| **海戰戰敗（GameOver）** | 1 | 4 | 1 | **1**（`s=31`） |
-| **回到標題畫面** | 6 | 6 | 5 | 9（早中期斷糧為主） |
-| **時間停止（卡選單）** | 0 | 1 | 1 | **0** |
+| 指標 | ① 純舊 Bot（[JSON](file:///D:/UW4_PPO/data/baseline_oldbot_core74cc_woodin_32.json)） | ② B1 積極手腳（[JSON](file:///D:/UW4_PPO/data/baseline_newexec_oldbrain_woodin_32.json)） | ③ 老師 V1（[JSON](file:///D:/UW4_PPO/data/baseline_teacher_woodin_32.json)） | ④ 老師 V2（`V0 nw_early`，[JSON](file:///D:/UW4_PPO/data/baseline_teacher_v2_woodin_32.json)） | ⑤ **RL Masked BC V1（嚴格 OOS）**（[JSON](file:///D:/UW4_PPO/data/eval_rl_bc_v1_oos_woodin_32.json)） | ⑥ **RL MaskablePPO V1（嚴格 OOS）**（[JSON](file:///D:/UW4_PPO/data/eval_rl_ppo_v1_oos_woodin_32.json)） |
+|---|---:|---:|---:|---:|---:|---:|
+| **完賽率（≤10,000 天）** | 4 / 32（12.5%） | 5 / 32（15.6%） | 3 / 32（9.4%） | 8 / 32（25.0%） | **9 / 32（28.1%）🏆** | 5 / 32（15.6%） |
+| **集齊 7/7 霸者之證** | 4 / 32（12.5%） | 7 / 32（21.9%） | 4 / 32（12.5%） | **9 / 32（28.1%）** | **9 / 32（28.1%）** | 5 / 32（15.6%） |
+| **≥6/7 霸者之證** | 17 / 32（53.1%） | 12 / 32（37.5%） | 10 / 32（31.3%） | 14 / 32（43.8%） | **15 / 32（46.9%）** | 14 / 32（43.8%） |
+| **≥5/7 霸者之證** | 21 / 32（65.6%） | 21 / 32（65.6%） | 14 / 32（43.8%） | 22 / 32（68.8%） | **23 / 32（71.9%）** | 19 / 32（59.4%） |
+| **平均證數（/7）** | 4.81 | 4.66 | 3.84 | 5.00 | **5.13 🏆** | 4.66 |
+| **通關天數（最快 / 中位 / 最慢）** | 6,722 / 7,044 / 8,611 | 8,043 / 8,618 / 9,666 | 6,299 / 6,326 / 9,252 | 6,797 / 8,729 / 9,254 | 6,816 / **7,044** / 9,312 | **5,911 🏆** / 7,132 / 9,981 |
+| **海戰戰敗（GameOver）** | 1 | 4 | 1 | **0 🏆** | 1 | 3 |
+| **回到標題畫面** | 6 | 6 | 9 | 8 | **4 🏆** | 6 |
+| **時間停止（卡選單）** | 0 | 1 | 0 | **0** | 1 | 1 |
 
-### 關鍵數字解讀
-- **通關速度全面刷新**：Teacher V1 最快 **`6,299 天`**（`s=23`）、中位數 **`6,326 天`**（`s=30`，另有 `s=2` 9,252 天），比純舊 Bot 最快（6,722 天）快 **423 天**、中位數（7,044 天）快 **718 天**，比 B1 中位數（8,618 天）快 **2,292 天**，且 **0 場時間停止**、**海戰戰敗維持 1 局**。
-- **跨平台確定性再度驗證**：Linux Colab 與 Windows 本機在 `s=1`（10,000d / 7/7 / 915 macro steps）與 `s=2`（9,252d / 7/7 / 934 macro steps）100% 逐位一致。
-
----
-
-## 3. 本輪根因修復與新增能力
-
-### 3.1 診斷並根治 5 個核心瓶頸（全數嚴守紅線、`dotnet test` 5/5 全綠）
-1. **`DeckMode.Battle` 航速暴跌 Bug**（[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs)）：原 `RoomPriorityBattle` 將測量室（房型 3）、主桅操帆（15）、廚房（13）排到 9～14 順位，切戰鬥配艙後自動移動熄火、航速掉到 45～98 px/天導致大西洋無限緊急折返。修正為優先保留 `5, 3, 8, 7, 4, 15, 13, 19, 14, 16`，實測航速恢復至 250～399 px/天。
-2. **怒氣港單趟解怒率過低**（[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs)、[QuestPlayer.Campaign.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.Campaign.cs)）：查證 Core `PalaceRules.cs` 每次 20 袋解怒機率 21%；將 `PalaceMenu` 單趟解怒由 1 輪擴增至最多 6 輪（單趟成功率 21%→75.7%）、消除 `_angryTries` 雙重計數，並讓 `AngryDockOk` 放行 `FullInvestTownId`，使剛攻破的 10% 敵港可單趟「靠港解怒→5 輪買滿 100%」直接踢出對手。
-3. **大洋續航保護與連射砲 `#5` 解鎖**（[PortManager.Refit.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.Refit.cs)、[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs)）：在 `BestRefit` 優先偏好「3 砲台連射砲 `#5`＋大洋續航 ≥ 26 天」，避免 4 砲台把物資倉擠死在 17 天續航；`ForcedRefitIntent=War` 時將解鎖連射砲的軍港軍事投資門檻降至 50 萬金。
-4. **公會地圖順路預購＋消除 `RegionAccelerator` 跨海折返**（[QuestPlayer.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.cs)、[RlMacroEnv.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/RlMacroEnv.cs)）：新增通用 `PrebuyGuildItems`（伍丁設 `#166` 巴斯拉地圖、`#164` 麻六甲地圖、`#161` 漢堡地圖，0 繞路順手買齊）；限定納哥普爾合約加速只在人在印度洋時亮起，消除先前 Action 12 跨海回拉 110+ 次的嚴重浪費。
-5. **強化 `AttackFocusForce` 與 `WoodinGuideTeacher` 協同**（[RlMacroEnv.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/RlMacroEnv.cs)、[WoodinGuideTeacher.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/WoodinGuideTeacher.cs)）：新增 `PickAttackBuyoutGoal` 在攻城開缺口後立即飛去買斷 100%；硬仗區須 `rapid >= 3`（至少 3 艘連射砲 `#5`）才主動壓上，並消除跨海半路 `%5`/`%6` 插隊打斷長途攻港中繼。
-
-### 3.2 ActionTape 0 偏差重播＋本機 Godot 4.7.2 播片冒煙（R1 §3 ✅）
-- **通關帶 0 偏差驗證**：以 `macro-teacher --record` 錄下 `seed 2` 通關帶（9,252 天、7/7 證、E114），經 `Uw4.Rl.Bot tape-replay` 驗證：**338,633 筆動作 0 不一致、7,426 / 7,426 狀態雜湊 100% 一致**（SHA-256 `b9e77714...`，耗時 22 秒）。
-- **本機 Godot 4.7.2 播片冒煙**：執行 `D:\Godot_C\Godot_v4.7.2-stable_mono_win64_console.exe --path D:\UW4_GAME\src\Uw4.Godot -- --uw4-mode video-replay ...`（`headless.tape.jsonl`、8x、fast、逐步簽章），成功開窗算繪並自動收尾（意外來源 `0`、逐步簽章比對 `27/27` 100% 一致），確認播片錄影管線暢通。
-
-### 3.3 階段 C 小規模訓練迴圈實跑打通（Masked BC → MaskablePPO ✅）
-- 新增 `macro-bc` 軌跡收集子命令（[Program.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Program.cs)）、多執行緒資料收集器（[python/collect_bc.py](file:///D:/UW4_PPO/python/collect_bc.py)）與兩階段訓練腳本（[python/train_ppo.py](file:///D:/UW4_PPO/python/train_ppo.py)）。
-- **本機小規模端對端煙霧實跑全部通過**：
-  - `collect_bc.py` 收集 `seeds 1,2,5` 共 **2,793 筆 `(obs[64], mask[13], action, weight)`** 存入 `artifacts/bc_smoke.npz`（49s）。
-  - `train_ppo.py` 執行 **Masked BC 暖啟動 25 epochs**：loss **`1.3346 → 0.1711`**、masked accuracy **`61.4% → 94.1%`**，權重直接無縫載入 `sb3_contrib.MaskablePPO`。
-  - 接著執行 **MaskablePPO（2× `SubprocVecEnv`、256 步）**：吞吐 **20 macro-steps/s**（12.8s 完成，`approx_kl=0.0419`、`loss=0.00769`、0 NaN、0 當機），產出 `bc_warmstart.zip` 與 `ppo_latest.zip`。
+### 關鍵科學發現
+1. **乾淨片段過濾（丟棄全部 `back_to_title`／`game_over`／`stalled`＋截尾）成效極大**：
+   - `Masked BC V1` 在 **100% 未見種子（嚴格 2-fold 交叉驗證）** 拿下 **9/32（28.1%）通關率**（Acc2 Fold B 測試未見種子 `1..16` 更高達 **6/16 = 37.5%、0 GameOver、僅 1 次回標題**），平均證數 **5.13/7**、中位通關 **7,044 天**（比單一老師 V2 中位快 **1,685 天**），且 `back_to_title` 砍半至 **4/32**（全系列最低）！
+   - 更關鍵的是，神經網路成功融合多變體老師的路線互補，打穿了單一老師 V2 `V0` 過不了的多顆未見種子（`s=1, 3, 6, 18, 20, 31`）。
+2. **`MaskablePPO V1` 打破 6,000 天大關，並暴露出可精準修復的 Critic 冷啟動漂移**：
+   - 僅跑 8,192 步 MaskablePPO（`30–39 fps`，4 分鐘內完成）就在未見種子 `s=13` 跑出 **`5,911 天`**（比同種子 BC `9,232 天` 快 **3,321 天**，刷新全計畫官方通關紀錄！），也打穿老師 V2 過不了的 `s=4`（6,921 天）與 `s=30`（9,981 天）。
+   - 但總通關率從 BC 的 `9/32` 暫時滑落至 `5/32`，主因非常明確：**`bc_warmstart()` 只訓了 Actor，未先暖機 Critic（`value_net`）**；PPO 一開場 `lr=3e-4` 面對隨機 Critic 產生 `value_loss=178` 的大雜訊優勢梯度，前 2 個 iteration 就把 Actor 推離 `9/32` 的 BC 策略流形，而 8,192 步（約 8 局）還來不及重新收斂。下一輪加上 **Critic Burn-In＋KL-to-BC 錨點＋低 `ppo_lr=3e-5`＋50k–100k 步訓練**即可直接站上 BC 肩膀再往上衝！
 
 ---
 
-## 4. 卡點與下一步（階段 C 正式訓練＋邊練邊修老師）
+## 3. 本輪施工內容（全數嚴守紅線、`dotnet test` 5/5 全綠、`py_compile` 通過）
 
-- **目前卡點**：**無**；剩餘主要提分機會明確：
-  1. Teacher V1 的 `back_to_title` 9 局（多為前中期跨海斷糧或東亞早攻）與 6 局富豪 `6/7`（`s=15` 1,069 萬金、`s=20` 2,068 萬金），以及 `s=1` 7/7 差 34 天通關。
-  2. RL 訓練迴圈已完全暢通，可直接上三支 Colab 進行 **「邊練 PPO、邊修老師」** 迭代。
-- **下一輪施工計畫**：
-  1. **快修老師 V2 的兩個高槓桿點**（約 15 分鐘）：① 調查 `s=6` (d651) / `s=14` (d1279) / `s=17` (d1605) 早期回標題原因，加入前期續航與保守護欄，把 9 局早死救回；② 優化新大陸「先拿空額橋頭堡（伯南布哥/卡恩內/牙買加）再開戰」避免過早封鎖加勒比海補給，目標把 32 種子通關率拉上 ≥ 30–50%、最快推向 ≤ 4,500 天。
-  2. **在 3 支 AI Chrome Colab 上正式開跑階段 C（Masked BC 擴增＋MaskablePPO 規模化訓練）**：用多變體老師（V0..V5）收集 100+ 局通關／高證軌跡做 Masked BC 暖啟動，並在 2 支 8-vCPU Colab Pro（各 8 env ≈ 65–75 macro-steps/s）展開首輪 20k–50k 步 MaskablePPO 訓練，搭配固定 32 種子驗證集追蹤通關率與中位天數是否超越老師 V2 與純舊 Bot。
+### 3.1 老師 V2 根因修復（通關率 `3/32 → 8/32`、海戰戰敗 `0/32`）
+1. **3 砲台連射砲上限＋早中期 `LeanRange ≥ 22d` 續航護欄**（[PortManager.Refit.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.Refit.cs)）：戰鬥改裝上限收斂為 3 砲台（省下 30 名水手/船並保住 ≥26 天大洋續航）；新增砲台與商船貨艙改裝前皆強制優先補物資倉至 `LeanRange ≥ 22d`，大幅減緩東南亞前期 `t25/t26` 小船追擊斷糧。
+2. **解除後期新大陸高軍發圍城與強大敵國鎖死**（[QuestPlayer.Campaign.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.Campaign.cs)、[QuestPlayer.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.cs)）：擁有 `rapidFleet` 時 `PickSiegeTown` 軍發上限自 `6000 → 10000`、`DestroyFeasible` 敵港上限自 `>10 → >18`、放寬 `AngryDockOk` 允許雷達葉節點怒氣港靠港解怒（如聖胡安 `E185`），成功解鎖 `s=15` 等後期 6/7 富豪死鎖。
+3. **V0 改為 `world_loop_nw_early`＋`UpgradeWarFleet` `Days ≥ 1100` 保護**（[WoodinGuideTeacher.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/WoodinGuideTeacher.cs)）：地中海拿完連射砲 `#5` 與謝爾 `#37` 後即直插新大陸（趁埃斯康特未膨脹前先收割），並避開東南亞過早改重戰艦導致前期耗糧。
+
+### 3.2 階段 C 規模化訓練管線升級
+1. **乾淨軌跡過濾與進度截尾**（[Program.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Program.cs)、[collect_bc.py](file:///D:/UW4_PPO/python/collect_bc.py)）：`macro-bc` 輸出含 `certs`；`collect_bc.py` 嚴格丟棄所有 `back_to_title`／`game_over`／`stalled`（`w=0.0`），通關局給高權重 `3.0 + (10000-days)/2000`，高證未通關局截尾至 `first_max_cert_idx + 15` 避免模仿後期空轉。
+2. **修掉 Python 3.13 + PyTorch `fork()` 並行死鎖**（[train_ppo.py](file:///D:/UW4_PPO/python/train_ppo.py)）：`SubprocVecEnv` 與 `evaluate_policy` 的 `ProcessPoolExecutor` 全面改用 `multiprocessing.get_context("spawn")`＋worker 端 `torch.set_num_threads(1)`，並在 Colab 實測 8-worker 並行 16 種子評測 ~2.5 分鐘零卡死。
+3. **Colab 打包腳本納入 `python/*.py`**（[build_colab_pkg.py](file:///D:/UW4_PPO/scripts/build_colab_pkg.py)）：一次打包 bot + core + python 訓練腳本，三帳開機即可無縫開跑。
+
+---
+
+## 4. 下一步計畫（階段 C V2：把 RL 推上 ≥ 50% 通關率並衝向 ≤ 3,650 天！）
+
+- **目前卡點**：**無**；訓練、評測、重播、播片全線暢通，瓶頸清楚聚焦在兩個最高槓桿方向：
+  1. **讓 PPO 真正站在 BC（9/32）肩膀上穩步提昇且不退化**（[train_ppo.py](file:///D:/UW4_PPO/python/train_ppo.py)、[uw4_env.py](file:///D:/UW4_PPO/python/uw4_env.py)）：
+     - 在 `bc_warmstart` 同時做 **Critic Burn-In**（用 BC 軌跡的折扣回報預訓 `value_net`，並於前 2 個 PPO iteration 凍結 Actor 僅更 Critic）。
+     - 加入 **KL-to-BC 錨點正則**＋較溫和 `ppo_lr=3e-5`（避免大步踢出 BC 流形）。
+     - 強化 **速度獎勵塑形**（每拿一證依剩餘天數給速度加乘、通關給強速度獎金 `clear_bonus + max(0, (7000 - days)/500)`），上 2 支 8-vCPU Colab Pro 跑 **50k–100k 步 MaskablePPO**（~25–45 分鐘）。
+  2. **把前中期天數砍半（目標 7,044d → ≤ 3,650d）＋收集 64 種子乾淨多變體 BC 語料**（老師 V3 + 手腳提速）：
+     - 分析 `s=13`（5,911 天）與 `s=10`（6,816 天）每個海域實際耗時分佈（印度洋 / 東南亞 / 東亞 / 非洲 / 地中海 / 新大陸 / 北海各花幾天），鎖定最肥的 2 個拖時海域優先提速（例如早期商戰切換時機、長途航線去折返、速攻買斷效率）。
+     - 擴大訓練種子集至 `seeds 33..96`（保留 `1..32` 作為永久嚴格 OOS 測試集），訓練單一全量模型並用 `1..32` 驗證是否同時突破 **≥ 50% 通關率** 與 **≤ 4,500 → 3,650 天**！

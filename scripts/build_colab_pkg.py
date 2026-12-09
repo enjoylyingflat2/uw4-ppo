@@ -49,6 +49,9 @@ def main() -> int:
         brief = core_dir / "BRIEF.md"
         if brief.exists():
             tf.add(brief, arcname="uw4/BRIEF.md")
+        py_dir = Path(r"D:\UW4_PPO\python")
+        for py_file in sorted(py_dir.glob("*.py")):
+            tf.add(py_file, arcname=f"uw4/python/{py_file.name}")
 
     total = tar_path.stat().st_size
     chunk_idx = 0

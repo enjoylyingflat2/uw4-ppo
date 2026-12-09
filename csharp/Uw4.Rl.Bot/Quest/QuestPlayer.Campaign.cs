@@ -155,14 +155,17 @@ public sealed partial class QuestPlayer
     /// 扣掉安全週轉金後付得起約 5 次 20 袋的軍事投資（每次 20% 機率解怒）。</summary>
     private bool AngryDockOk(int t)
     {
-        if (t >= W.Towns.Length || (t != _activeTown && Base.Port.FullInvestTownId != t)) return false;
+        if (t >= W.Towns.Length) return false;
+        bool needed = t == _activeTown || Base.Port.FullInvestTownId == t;
+        if (!needed && SafeScan() is RadarResult sr)
+            needed = sr.Leaves.Any(l => l.Town == t || (l.Towns != null && l.Towns.Contains(t)));
+        if (!needed) return false;
         Town town = W.Towns[t];
         if ((town.FacilityBitmask & ((1u << 6) | (1u << 7))) == 0) return false;
-        // Phase 3.9：Core ba6747a 起他方 100% 獨佔也能軍事投資解怒（佔有率不變），碼頭也照常可出港——不再排除獨佔港。
         long step;
         try { step = Math.Max(1, R.Palace.MilitaryStep(t)); }
         catch { return false; }
-        return Base.Port.AboveReserve >= step * 110;
+        return Base.Port.AboveReserve >= step * 25;
     }
 
     /// <summary>
@@ -231,10 +234,12 @@ public sealed partial class QuestPlayer
                 continue;
             }
             Town town0 = W.Towns[t];
-            // 港口砲台威力 2×(武裝÷3000×3＋1)：武裝 ≥ 6000 的港（×7 以上）一場打下來旗艦剩三成、全艦戰力掉八成（Phase 3.8 第一版塞爾維亞 6350）。
-            if (town0.MilitaryDev >= 6000)
+            // 港口砲台威力 2×(武裝÷3000×3＋1)：未成形艦隊上限武裝 6000；已有 ≥3 艘 3 砲台連射砲 #5 主力艦隊時可遠距轟開高武裝港（上限 10000），
+            // 解決後期新大陸哈瓦那／美利達／特盧希優城防長到 6500～9999 被永久鎖死無法消滅的問題。
+            int milLimit = rapidFleet ? 10000 : 6000;
+            if (town0.MilitaryDev >= milLimit)
             {
-                note = $"{_bs.TownName(t)} 城防武裝 {town0.MilitaryDev}（砲台太強）";
+                note = $"{_bs.TownName(t)} 城防武裝 {town0.MilitaryDev}（砲台太強，上限 {milLimit}）";
                 continue;
             }
             // 開城會讓每個佔有勢力友好度 −50（常引來宣戰）：佔有勢力裡最強一支艦隊比我方戰略戰力強 1.5 倍以上（被追上連逃都難）的港不攻。

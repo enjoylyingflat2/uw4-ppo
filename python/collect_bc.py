@@ -62,12 +62,17 @@ def run_one(
 def episode_weight(summary: dict[str, Any], min_certs: int) -> float:
     certs = int(str(summary.get("certs", "0/7")).split("/")[0])
     clear = bool(summary.get("clear", False))
+    stop = str(summary.get("stop", ""))
+    # Strictly drop back_to_title / game_over / stalled trajectories so BC never imitates starvation or defeat!
+    bad_stop = any(tok in stop for tok in ("標題", "GameOver", "停止"))
     if clear:
         days = max(1, int(summary.get("days", 10000)))
-        # Faster clears get higher BC weight
-        return 2.0 + max(0.0, (10000.0 - days) / 3000.0)
+        # Faster clears get substantially higher BC weight
+        return 3.0 + max(0.0, (10000.0 - days) / 2000.0)
+    if bad_stop:
+        return 0.0
     if certs >= min_certs:
-        return 0.5 + 0.15 * max(0, certs - min_certs)
+        return 0.5 + 0.2 * max(0, certs - min_certs)
     return 0.0
 
 
@@ -124,13 +129,21 @@ def main() -> None:
                 )
                 if w <= 0 or not path.exists():
                     continue
+                recs: list[dict[str, Any]] = []
                 with path.open("r", encoding="utf-8") as fh:
                     for line in fh:
-                        rec = json.loads(line)
-                        obs_list.append(np.asarray(rec["obs"], dtype=np.float32))
-                        mask_list.append(np.asarray(rec["mask"], dtype=bool))
-                        act_list.append(int(rec["action"]))
-                        weight_list.append(w)
+                        recs.append(json.loads(line))
+                # For non-clear high-cert episodes, trim trailing idle tail after the last cert gain (+15 steps)
+                if not summary.get("clear", False) and recs:
+                    max_c = max(int(r.get("certs", 0)) for r in recs)
+                    if max_c > 0:
+                        first_max_idx = next(i for i, r in enumerate(recs) if int(r.get("certs", 0)) >= max_c)
+                        recs = recs[: min(len(recs), first_max_idx + 15)]
+                for rec in recs:
+                    obs_list.append(np.asarray(rec["obs"], dtype=np.float32))
+                    mask_list.append(np.asarray(rec["mask"], dtype=bool))
+                    act_list.append(int(rec["action"]))
+                    weight_list.append(w)
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)

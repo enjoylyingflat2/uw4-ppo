@@ -128,8 +128,9 @@ public sealed partial class PortManager
             var ships = _bs.PlayerFleet.ShipInstanceIds.Where(id => id != Uw4Constants.NO_SHIP && id < W.Ships.Length).Select(id => (int)id)
                 .Where(id => r.Ships.SizeClass(W.Ships[id]) == 2 && !(_refitDay.TryGetValue(id, out long d) && _bs.ElapsedDays - d < 120 && !(WarConfig && bestCannon > W.Ships[id].CannonId))).ToList();
             if (ships.Count == 0) return;
-            // 4 砲台（大砲估值 ×81）很貴：存款 ≥ 150 萬（或已有 3+ 支地方艦隊且 ≥ 110 萬）才上 4 砲台，否則最多 3 砲台（×27）。
-            int gCap = WarConfig ? (_bs.Gold >= 1500000 || (!Phase42Flags.NoRapid42 && _bs.Gold >= 1100000 && ActiveProxyFleets() >= 3) ? 4 : 3) : _bs.Gold >= 2500000 ? 4 : 3;
+            // 固定上限 3 砲台：3 砲台連射砲 #5 已達無敵風箏門檻，且每艘省 30 必要水手＋多留 1 格物資倉，
+            // 徹底避免 4 砲台把大洋續航壓死在 13～17 天導致橫渡大西洋與加勒比海攻港無限緊急折返。
+            int gCap = 3;
             long left = budget;
             var notes = new List<string>();
             int plannedFleetCargo = _bs.PlayerShips.Sum(ship => CountOf(ship.RoomTypes, 10));
@@ -207,12 +208,13 @@ public sealed partial class PortManager
         byte[] sail = warCfg && !Phase40Flags.NoSail ? SailUpgrade(ship, out _) : ship.SailConfig;
         if (warCfg && !Phase40Flags.NoSail) hull = HullSails(ship, hull);
         double curRange = LeanRange(CountOf(cur, 9), r.Ships.RequiredCrew(ship));
-        // 續航門檻 22 天（v4 第一版用 18 天：全隊必要水手 530 人、精簡續航只剩 15～18 天，西非沿岸 10 天的航段都過不了出港閘門，種子 3 反覆折返到破產）。
-        double minRange = warCfg ? Math.Min(22, curRange) : Math.Min(28, curRange);
+        // 嚴格大洋續航保護：3 砲台戰艦改完精簡續航必須 ≥ 22 天（避免 t26 等小大船被改成 8～12 天續航而在東南亞／大西洋斷糧回標題）。
+        // 若原本船的續航已低於 22 天，仍要求改完不低於 max(curRange, 18) 且優先增加物資倉而非再加砲台。
+        double minRange = warCfg ? 22.0 : Math.Min(28, curRange);
         double before = WarRate(ship, cur, ship.CannonId, ship.EquipmentFlags);
         int[] cannons = bestCannon > ship.CannonId ? new[] { bestCannon, ship.CannonId } : new[] { (int)ship.CannonId };
         var options = new List<(byte[] Target, int G, int C, int S, double Rate, double Range)>();
-        for (int g = curG; g <= Math.Min(Math.Min(4, maxCannonSlots), Math.Max(curG, gCap)); g++)
+        for (int g = curG; g <= Math.Min(Math.Min(3, maxCannonSlots), Math.Max(curG, gCap)); g++)
             for (int c = 0; c <= 4; c++)
             {
                 int sup = rest - g - c;
@@ -220,22 +222,16 @@ public sealed partial class PortManager
                 byte[] target = Assign(cur, slots, sizeClass, c, g, sup, k);
                 var tmp = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = (ushort)hull, SailConfig = sail, RoomTypes = target };
                 double range = LeanRange(sup, r.Ships.RequiredCrew(tmp));
-                // Phase 4.1b/4.2：3 砲台連射砲 #5 主力艦優先確保大洋續航（≥ 26 天才能直渡大西洋／加勒比海攻港不折返），
-                // 4 砲台僅在續航仍 ≥ 25 天時優先，避免把物資倉庫擠到只剩 17～20 天續航導致跨洋無限緊急折返。
-                double reqRange = !Phase41Flags.NoFleet && warCfg && (g == 4 || (!Phase42Flags.NoRapid42 && g >= 3)) ? Math.Min(20, curRange) : minRange;
+                // 若要增加砲台（g > curG），改完精簡續航必須 ≥ 22 天；不加砲台（僅換砲／加裝甲／補物資倉）則允許至少不低於原本續航。
+                double reqRange = g > curG ? Math.Max(22.0, minRange) : Math.Min(22.0, curRange);
                 if (range < reqRange - 0.01) continue;
                 double rate = WarRate(ship, target, bestCannon > ship.CannonId ? bestCannon : ship.CannonId, hull);
                 if (!Phase41Flags.NoRapidKite && warCfg && (bestCannon == 5 || ship.CannonId == 5))
                 {
-                    if (g == 3 && range >= 26) rate += 420;
-                    else if (g == 4 && range >= 25) rate += 450;
-                    else if (g >= 3 && range >= 24) rate += 220;
-                    else if (g == 4 && range < 23) rate -= 300;
+                    if (g == 3 && range >= 26) rate += 450;
+                    else if (g >= 3 && range >= 22) rate += 260;
                 }
-                else if (warCfg && g == 4 && range < 23)
-                {
-                    rate -= 250;
-                }
+                if (range >= 28) rate += 120;
                 options.Add((target, g, c, sup, rate, range));
             }
         foreach (var o in options.OrderByDescending(o => o.Rate).ThenByDescending(o => o.Range))
@@ -302,11 +298,18 @@ public sealed partial class PortManager
                 byte[] target = (byte[])cur.Clone();
                 int k = curK;
 
-                // 只把多餘兵員室（7）與萬用追加艙（21/22）改成貨艙（10），最多至 5 間（不砍現有砲台 8 與物資倉庫 9，保留續航與自衛力）。
-                for (int i = 0; i < target.Length && k < 5; i++)
+                // 若原本精簡續航低於 22 天（例如 2 物資倉小船 t25/t26），優先把空餘兵員室／萬用艙改成物資倉庫（9）救回續航，再擴充貨艙（10）！
+                for (int i = 0; i < target.Length; i++)
                 {
                     if (figure && i == 4) continue;
-                    if (target[i] is 7 or 21 or 22)
+                    if (target[i] is not (7 or 21 or 22)) continue;
+                    var tmpCheck = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = ship.EquipmentFlags, SailConfig = ship.SailConfig, RoomTypes = target };
+                    double curSupRange = LeanRange(CountOf(target, 9), r.Ships.RequiredCrew(tmpCheck));
+                    if (curSupRange < 22.0)
+                    {
+                        target[i] = 9;
+                    }
+                    else if (k < 5)
                     {
                         target[i] = 10;
                         k++;

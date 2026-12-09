@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import time
 from pathlib import Path
 from typing import Callable
@@ -109,46 +110,84 @@ def bc_warmstart(
     return {"bc_samples": float(n), "bc_first_loss": first_loss, "bc_last_loss": last_loss, "bc_acc": last_acc}
 
 
+def _eval_one_seed(args: tuple[str, str, str, int, int, int, int]) -> dict[str, object]:
+    ckpt_path, bot_exe, core_root, hero, seed, max_days, max_steps = args
+    torch.set_num_threads(1)
+    model = MaskablePPO.load(ckpt_path, device="cpu")
+    env = Uw4MacroEnv(bot_exe=bot_exe, core_root=core_root, hero=hero, fast_mode=True, max_days=max_days, max_steps=max_steps)
+    t0 = time.time()
+    try:
+        obs, info = env.reset(seed=seed)
+        done = False
+        macro_steps = 0
+        while not done:
+            action, _ = model.predict(obs, action_masks=info["action_mask"], deterministic=True)
+            obs, _r, term, trunc, info = env.step(int(action))
+            done = term or trunc
+            macro_steps += 1
+        stop = str(info["stop_reason"])
+        clear = bool(info["ending_reached"])
+        if clear:
+            stop_kind = "clear"
+        elif "GameOver" in stop:
+            stop_kind = "game_over"
+        elif "標題" in stop:
+            stop_kind = "back_to_title"
+        elif "停止" in stop:
+            stop_kind = "stalled"
+        else:
+            stop_kind = "day_limit"
+        return {
+            "seed": seed,
+            "clear": clear,
+            "days": int(info["days"]),
+            "steps": int(info["steps"]),
+            "certs": f"{info['certs']}/7",
+            "macro_steps": macro_steps,
+            "gold": int(info["gold"]),
+            "stop": stop,
+            "stop_kind": stop_kind,
+            "sec": round(time.time() - t0, 1),
+        }
+    finally:
+        env.close()
+
+
 def evaluate_policy(
-    model: MaskablePPO,
+    ckpt_path: Path,
     bot_exe: str,
     core_root: str,
     hero: int,
     eval_seeds: list[int],
     max_days: int,
     max_steps: int,
+    eval_workers: int = 1,
 ) -> list[dict[str, object]]:
-    env = Uw4MacroEnv(bot_exe=bot_exe, core_root=core_root, hero=hero, fast_mode=True, max_days=max_days, max_steps=max_steps)
+    import concurrent.futures
+
+    jobs = [(str(ckpt_path), bot_exe, core_root, hero, s, max_days, max_steps) for s in eval_seeds]
     rows: list[dict[str, object]] = []
-    try:
-        for s in eval_seeds:
-            t0 = time.time()
-            obs, info = env.reset(seed=s)
-            done = False
-            macro_steps = 0
-            while not done:
-                action, _ = model.predict(obs, action_masks=info["action_mask"], deterministic=True)
-                obs, _r, term, trunc, info = env.step(int(action))
-                done = term or trunc
-                macro_steps += 1
-            row = {
-                "seed": s,
-                "clear": bool(info["ending_reached"]),
-                "days": int(info["days"]),
-                "certs": f"{info['certs']}/7",
-                "macro_steps": macro_steps,
-                "gold": int(info["gold"]),
-                "stop": str(info["stop_reason"]),
-                "sec": round(time.time() - t0, 1),
-            }
+    if eval_workers > 1 and len(jobs) > 1:
+        ctx = multiprocessing.get_context("spawn")
+        with concurrent.futures.ProcessPoolExecutor(max_workers=eval_workers, mp_context=ctx) as ex:
+            for row in ex.map(_eval_one_seed, jobs):
+                rows.append(row)
+                print(
+                    f"[EVAL] s={row['seed']:>2} clear={str(row['clear']):<5} certs={row['certs']} "
+                    f"days={row['days']:>5} kind={row['stop_kind']:<13} sec={row['sec']}",
+                    flush=True,
+                )
+    else:
+        for job in jobs:
+            row = _eval_one_seed(job)
             rows.append(row)
             print(
-                f"[EVAL] s={s:>2} clear={str(row['clear']):<5} certs={row['certs']} "
-                f"days={row['days']:>5} macro={macro_steps} sec={row['sec']}",
+                f"[EVAL] s={row['seed']:>2} clear={str(row['clear']):<5} certs={row['certs']} "
+                f"days={row['days']:>5} kind={row['stop_kind']:<13} sec={row['sec']}",
                 flush=True,
             )
-    finally:
-        env.close()
+    rows.sort(key=lambda r: int(r["seed"]))
+    print("JSON_EVAL:" + json.dumps(rows, ensure_ascii=False), flush=True)
     return rows
 
 
@@ -166,10 +205,12 @@ def main() -> None:
     ap.add_argument("--n-steps", type=int, default=128)
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--ppo-lr", type=float, default=3e-4)
+    ap.add_argument("--ent-coef", type=float, default=0.01)
     ap.add_argument("--hero", type=int, default=5)
     ap.add_argument("--max-days", type=int, default=10000)
     ap.add_argument("--max-steps", type=int, default=600000)
     ap.add_argument("--eval-seeds", default="", help="Comma-separated eval seeds (optional)")
+    ap.add_argument("--eval-workers", type=int, default=1)
     ap.add_argument("--load", default="", help="Optional existing MaskablePPO .zip to resume")
     args = ap.parse_args()
 
@@ -180,7 +221,7 @@ def main() -> None:
         make_env(args.bot, args.root, args.hero, args.max_days, args.max_steps, seed_offset=100 * i)
         for i in range(args.n_envs)
     ]
-    vec_env = SubprocVecEnv(env_fns) if args.n_envs > 1 else DummyVecEnv(env_fns)
+    vec_env = SubprocVecEnv(env_fns, start_method="spawn") if args.n_envs > 1 else DummyVecEnv(env_fns)
 
     try:
         if args.load:
@@ -195,39 +236,62 @@ def main() -> None:
                 batch_size=args.batch_size,
                 gamma=0.995,
                 gae_lambda=0.95,
-                ent_coef=0.01,
+                ent_coef=args.ent_coef,
                 policy_kwargs={"net_arch": [128, 128]},
                 verbose=1,
             )
 
         metrics: dict[str, object] = {}
+        latest_ckpt = out_dir / "bc_warmstart.zip"
         if args.bc_data:
             bc_metrics = bc_warmstart(model, Path(args.bc_data), args.bc_epochs, args.bc_batch, args.bc_lr)
             metrics.update(bc_metrics)
-            bc_ckpt = out_dir / "bc_warmstart.zip"
-            model.save(bc_ckpt)
-            print(f"[BC] Saved warm-start model to {bc_ckpt}", flush=True)
+            model.save(latest_ckpt)
+            print(f"[BC] Saved warm-start model to {latest_ckpt}", flush=True)
 
         if args.ppo_steps > 0:
             t0 = time.time()
             model.learn(total_timesteps=args.ppo_steps, reset_num_timesteps=not bool(args.load))
-            ppo_ckpt = out_dir / "ppo_latest.zip"
-            model.save(ppo_ckpt)
+            latest_ckpt = out_dir / "ppo_latest.zip"
+            model.save(latest_ckpt)
             metrics["ppo_steps"] = args.ppo_steps
             metrics["ppo_sec"] = round(time.time() - t0, 1)
-            print(f"[PPO] Finished {args.ppo_steps} steps in {metrics['ppo_sec']}s -> {ppo_ckpt}", flush=True)
+            print(f"[PPO] Finished {args.ppo_steps} steps in {metrics['ppo_sec']}s -> {latest_ckpt}", flush=True)
+        elif not args.bc_data:
+            latest_ckpt = out_dir / "init_model.zip"
+            model.save(latest_ckpt)
+
+        vec_env.close()
+        vec_env = None
 
         if args.eval_seeds:
-            eval_seeds = [int(s.strip()) for s in args.eval_seeds.split(",") if s.strip()]
+            eval_seeds: list[int] = []
+            for part in args.eval_seeds.split(","):
+                part = part.strip()
+                if not part:
+                    continue
+                if "-" in part:
+                    a, b = part.split("-", 1)
+                    eval_seeds.extend(range(int(a), int(b) + 1))
+                else:
+                    eval_seeds.append(int(part))
             metrics["eval"] = evaluate_policy(
-                model, args.bot, args.root, args.hero, eval_seeds, args.max_days, args.max_steps
+                latest_ckpt,
+                args.bot,
+                args.root,
+                args.hero,
+                eval_seeds,
+                args.max_days,
+                args.max_steps,
+                eval_workers=args.eval_workers,
             )
 
         (out_dir / "train_summary.json").write_text(
             json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8"
         )
     finally:
-        vec_env.close()
+        if vec_env is not None:
+            vec_env.close()
 
 
 if __name__ == "__main__":
