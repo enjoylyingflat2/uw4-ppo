@@ -46,15 +46,12 @@
   - 接續上一輪：`agy -r <conversation id>`（id 在輸出的 json 裡）。
   - 任務最後一行約定 `STATUS: DONE|CONTINUE|NEED_OWNER`。
 - **agy 操作瀏覽器（12/09 實測成功）**：
-  - agy 掛了 `chrome-devtools-mcp`，連 `http://127.0.0.1:9222`。不用開 Antigravity 的視窗程式，命令列的 agy 就能操控。
-  - 先用除錯模式開**專用的 Chrome 設定檔**（`D:\ChromeAgy`，跟主人平常的 Chrome 分開）：
-    ```powershell
-    Start-Process "C:\Program Files\Google\Chrome\Application\chrome.exe" -ArgumentList '--remote-debugging-port=9222','--user-data-dir=D:\ChromeAgy','--no-first-run','about:blank'
-    ```
-  - 實測：agy 開 Colab 分頁、讀頁面，花 21 秒、約 1.9 萬 token。用的工具是 `new_page`、`take_snapshot`。
-  - **主人要先在這個 Chrome 裡登入三個 Google 帳號**，之後一支 agy 就能輪流操作三個 Colab 分頁（`authuser=0/1/2`）。
-  - 如果 Google 拒絕在除錯模式下登入：先不加 `--remote-debugging-port`、用同一個 `--user-data-dir` 開 Chrome 登入，關掉後再用除錯模式開。登入狀態會留著。
-  - agy 也可以用 Colab 的檔案面板上傳打包好的分段檔。
+  - agy 命令列版**沒有內建的瀏覽器工具**（已向 agy 確認；內建的 `search_web` 只能拿搜尋摘要）。**操作網頁只能靠 MCP 伺服器 `chrome`（chrome-devtools-mcp）**，有 33 個工具：`new_page`、`navigate_page`、`click`、`fill`、`upload_file`、`take_snapshot` 等。
+  - 設定是 `agy mcp add chrome -- npx -y chrome-devtools-mcp@latest --autoConnect`：**直接連主人平常那個已登入三個 Google 帳號的 Chrome**，不用另開設定檔，也不用重新登入。
+  - 前提：主人的 Chrome（158 版）已在 `chrome://inspect/#remote-debugging` 打開遠端偵錯。如果哪天連不上，先請主人確認這個開關還開著、Chrome 有在執行。
+  - 主人平常用火狐，這個 Chrome 是專門給 AI 用的。**不要關掉主人已開的分頁**，自己開新分頁做事。
+  - 實測：連上後開 Colab，顯示已登入 Google，花 41 秒。
+  - 三支 Colab 用網址的 `authuser=0/1/2` 切換，一支 agy 可以輪流操作。也可以用 Colab 的檔案面板上傳打包好的分段檔（`upload_file`）。
 - 用 agy 的好處：吃 Gemini 額度，不吃 Claude 額度。重的研究、整理、審查盡量交給它。
 
 ## 3. Codex（GPT）：兩支帳號
