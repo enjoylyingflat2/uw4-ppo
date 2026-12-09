@@ -47,6 +47,12 @@
   - 一律用 `gemini-4-neon-high`，不要 xhigh。
   - 接續上一輪：`agy -r <conversation id>`（id 在輸出的 json 裡）。
   - 任務最後一行約定 `STATUS: DONE|CONTINUE|NEED_OWNER`。
+- **（12/09 下午改）agy 改連 AI 專用 Chrome，不再跳「允許遠端偵錯」視窗**：
+  - 專用 Chrome：設定檔 `D:\ChromeAI`，偵錯埠 **9333**（主人原本的 Chrome 佔 9222，不要動）。捷徑「Chrome AI (Neon)」放在桌面和「啟動」資料夾，**開機登入 Windows 後自動開**。
+  - agy 設定：`agy mcp add chrome -- npx -y chrome-devtools-mcp@latest --browserUrl=http://127.0.0.1:9333`。
+  - 三個 Google 帳號在這個設定檔裡由主人登入一次；關機重開**不用再登入**（除非 Google 自己要求重新驗證）。
+  - 連不上時：先看這個 Chrome 有沒有開（`http://127.0.0.1:9333/json/version`），沒開就點桌面捷徑。
+  - 下面舊的 `--autoConnect` 說明留作紀錄，已不用。
 - **agy 操作瀏覽器（12/09 實測成功）**：
   - agy 命令列版**沒有內建的瀏覽器工具**（已向 agy 確認；內建的 `search_web` 只能拿搜尋摘要）。**操作網頁只能靠 MCP 伺服器 `chrome`（chrome-devtools-mcp）**，有 33 個工具：`new_page`、`navigate_page`、`click`、`fill`、`upload_file`、`take_snapshot` 等。
   - 設定是 `agy mcp add chrome -- npx -y chrome-devtools-mcp@latest --autoConnect`：**直接連主人平常那個已登入三個 Google 帳號的 Chrome**，不用另開設定檔，也不用重新登入。
