@@ -32,3 +32,5 @@
 | `enjoylyingflat2/uw4-game` 分支 `core-audit` | Dot A（雲端 ChatGPT） | 主程式 Core 修正、七角驗收。**還沒定版。** |
 | `enjoylyingflat2/uw4-algo`（本機 `D:\UW4_ALGO`） | Dot B（雲端 ChatGPT） | 人類思維的攻略線演算法；主人的玩法 `PLAYBOOK.md`、七份攻略 |
 | 這個倉庫（本機 `D:\UW4_PPO`） | Claude＋agy | 強化學習線 |
+
+本機 `D:\UW4_DOT_B_VERIFY` 是 Dot B 做實驗用的資料夾，**不要動**。
