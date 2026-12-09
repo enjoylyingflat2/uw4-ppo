@@ -961,7 +961,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
     /// 主攻海域的限制何時生效：存款 ≥ 30 萬（有能力大額灌注、宣戰）。之前照一般挑法（近的順手做、跑商滾雪球）——
     /// Phase 3.7 第一、二版從第 2 天就鎖定主攻海域，早期大半時間在等「主攻海域的長程目標」而只跑商，資金成長只剩原本的三分之一。
     /// </summary>
-    private bool FocusActive => (_bs.Gold >= 300000 || (ForcedFocusRegion != null && _bs.ShipCount >= 5 && _bs.Gold >= 150000)) && !NoFocus;
+    private bool FocusActive => (ForcedFocusRegion != null || _bs.Gold >= 300000) && !NoFocus;
 
     private static readonly bool NoFocus = Environment.GetEnvironmentVariable("UW4BOT_NOFOCUS") == "1";
 
@@ -1555,7 +1555,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
                                               && !LetterCooling(4, warF) && !Base.Port.ProxySiegeRisk(warF) && Base.Port.LetterPossible(town, 4, warF):
                     steps.Add(new QuestPortStep(QuestStepKind.Letter, 5, $"宣戰布告（海域 {rgw} 空額不足，讓它的佔有率擠得動）：{leaf.Text}", 4, warF));
                     break;
-                case LeafKind.GainShare when leaf.Region is int rg && TownQueries.RegionOf(W, town) == rg && InfluenceNeed(leaf) > 0 && InfluenceBudget >= 5000 && FocusAllows(leaf):
+                case LeafKind.GainShare when leaf.Region is int rg && TownQueries.RegionOf(W, town) == rg && InfluenceNeed(leaf) > 0 && InfluenceBudget >= 5000 && FocusAllows(leaf) && !(_bs.ShipCount < 5 && _bs.ElapsedDays < 90):
                     {
                         int before = steps.Count;
                         // Phase 3.7 大額集中灌注：存款 > 30 萬時一次動用可花資金的 80%（不再留一大筆在身上路過各港灑小錢）。
@@ -1569,7 +1569,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
                         InfluenceInvestActions += steps.Count - before;
                         break;
                     }
-                case LeafKind.GainShare when leaf.Town == town && Spendable >= 15000:
+                case LeafKind.GainShare when leaf.Town == town && Spendable >= 15000 && !(_bs.ShipCount < 5 && _bs.ElapsedDays < 90):
                     ShareSteps(town, leaf.Text, steps, 0.5);
                     break;
             }

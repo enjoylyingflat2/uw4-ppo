@@ -66,9 +66,9 @@ public sealed class WoodinGuideTeacher
         bool hasMikhail = obs[61] > 0.5f;
 
         bool isV6 = _cfg.Name is "v6_speedrun" or "v7_scheme_b";
-        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機；V6/V7 必須湊齊米哈易爾＋5 船＋22 萬現金（才夠一口氣買穿東南亞 2,000 勢力！）或滿 320 天再出航東南亞！
+        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機；V6/V7 湊齊米哈易爾＋5 船＋30 萬現金（一口氣買穿東南亞 2,000 勢力！）或滿 300 天即出航東南亞！
         bool earlyIndianStay = isV6
-            ? state.Days < 320 && !(hasMikhail && obs[50] >= 0.99f && state.Gold >= 220000 && state.Days >= 160)
+            ? state.Days < 300 && !(hasMikhail && obs[50] >= 0.99f && state.Gold >= 300000 && state.Days >= 150)
             : state.Days < 360;
         if (earlyIndianStay && mask[(int)MacroAction.FocusRegion3])
         {
@@ -118,7 +118,7 @@ public sealed class WoodinGuideTeacher
             {
                 _activeRegion = -1;
             }
-            else if (remainingRegions > 1 && state.Days - _regionStartDay >= (isV6 ? 320 : 450))
+            else if (remainingRegions > 1 && state.Days - _regionStartDay >= (isV6 ? 500 : 450))
             {
                 _regionCooldownUntil[_activeRegion] = state.Days + 100;
                 _activeRegion = -1;
@@ -152,7 +152,7 @@ public sealed class WoodinGuideTeacher
             bool rapidReady = rapidRatio >= 0.59f;
             bool hardWarRegion = (nextRegion == 1 && obs[58] > 0.5f && rapidReady)
                 || (nextRegion == 6 && (obs[59] > 0.5f || obs[60] > 0.5f) && rapidReady)
-                || (nextRegion is 2 or 5 && myInf < 2000f && rapidReady);
+                || (nextRegion == 2 && myInf < 2000f && rapidReady && state.Gold >= 350000);
             if (inTargetRegion && hardWarRegion && state.FocusRegion == nextRegion && myPower >= 2200f && mask[(int)MacroAction.AttackFocusForce])
                 return (int)MacroAction.AttackFocusForce;
 

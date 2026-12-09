@@ -538,9 +538,12 @@ public sealed class NavalBattleController
         // 水手看「開戰時的人數」掉了多少（精簡水手的旗艦本來就只有容量的三成上下；第一版拿容量比，攻港第 1 步就撤退）。
         if (_siegeStartSailors <= 0) _siegeStartSailors = Math.Max(1, me.SailorCount);
         if (_siegeStartPower <= 0) _siegeStartPower = Math.Max(1, myP);
-        // 全艦戰力掉到開戰時的 55% 以下也撤（僚艦被砲台打沉／重創；第一版只看旗艦，打完全艦戰力 1136→176）。
+        // 全艦戰力掉到開戰時的 55% 以下、或疲勞 ≥ 82／水糧不足 4 天也撤（杜絕長期圍城餓死僚艦到水手 1/1/1 回標題）。
         bool crewLow = me.SailorCount < _siegeStartSailors * 0.5 || myP < _siegeStartPower * 0.55;
-        if (!_siegeRetreat && (HullRatio(me) < 0.45 || crewLow || (enemies.Count > 0 && enP * 1.35 > myP) || _battleSteps > 3000))
+        int fleetSailors = Math.Max(1, _bs.PlayerShips.Sum(s => (int)s.SailorCount));
+        int fleetStores = _bs.PlayerShips.Sum(s => Math.Min((int)s.Water, (int)s.Food));
+        bool siegeStarve = _bs.PlayerFleet.Fatigue >= 82 || fleetStores * 10 < fleetSailors * 4;
+        if (!_siegeRetreat && (HullRatio(me) < 0.45 || crewLow || siegeStarve || (enemies.Count > 0 && enP * 1.35 > myP) || _battleSteps > 3000))
         {
             _siegeRetreat = true;
             _fight = false;

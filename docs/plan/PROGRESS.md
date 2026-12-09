@@ -1,36 +1,40 @@
 # UW4_PPO 施工進度（Neon 維護）
 
-- **更新時間**：2026-12-09 23:29 (UTC+8)
-- **目前階段**：**R2 施工第 2 輪（Step 2A 深度診斷與四大千天級死鎖根治）完成！採納總機建議暫緩 PPO，先徹底拆解「千萬金卡 6/7」瓶頸，一口氣揪出並修補四大結構死鎖（`ChaseFleet` 跨洋蓋港 4,000 天死鎖、吉阿丁漏收查理 `#21` 450 天里斯本繞路、千萬金 `rapid=0`、以及 `SafePath` 怒氣港＋`StarveGate` 歐氏直線折返），並實裝完整 `#25` 方案 B 測試架構（`Variant 7: v7_scheme_b`），全數 5/5 單元測試通過。**
+- **更新時間**：2026-12-09 23:52 (UTC+8)
+- **目前階段**：**R2 施工第 3 輪（Step 2B：V6.1c / V7 完整 32 種子頭對頭對照 ＋ 開局 5 船 × 25 貨艙實裝與 V6.2f 淨化）完成！** 單變因實證 **方案 B（`#25`）全面勝過方案 A（通關 8/32 vs 5/32、7/7 翻倍 10 vs 5、最快 -673d、中位 -1,081d）**；同時完成 Day-0 連買 2 艘 `#25`＋25 貨艙（水手 -104 人、波斯灣 73 天淨賺 +22 萬）、7,000 軍港就地裝 `#5`（地中海 `#193` 1,993d→94d）、圍城疲勞保命，並依 V6.2e 實測立即回退有害的 `autoSailOceanBridge` 與硬切葉兩行，保留乾淨 **V6.2f**（`dotnet test` 5/5 全過、0 警告）。
 - **使用 Core commit**：`74cc4ad811c44da8f1a50d8e64bea7d22b667535`（`origin/core-audit`，`D:\UW4_PPO_core` 唯讀 worktree；[CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)）
-- **目前 agy 額度**：`acc3`（穩定運作，未切帳）。
-- **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均實測驗證回復 `重新連線` ✅）。
+- **目前 agy 額度**：`acc1`（總機於 acc3 429 後切入，週 75%、5 小時 100%）。
+- **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均驗證回復 `重新連線` ✅）。
 
 ---
 
-## 1. 本輪關鍵發現與程式碼修補（V6.1c）
+## 1. 本輪關鍵實驗數據（32 種子完整控變對照）
 
-| 問題根因（實測日誌抓出） | 影響規模 | 落地修補（已過 5/5 單元測試） |
-|---|---|---|
-| **`ChaseFleet` 跨洋蓋港死鎖**（[QuestPlayer.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.cs#L1740-L1765)） | `v6 s=1` 卡 **+3,998 天**、`v6 s=2` 卡 **+3,520 天**、`v6 s=13` 連敗 27 次（+1,200 天） | 跨海轉港中（`Nav.Destination.TownId != null`）絕不再用 130 天外敵艦海面座標蓋掉中繼港；敵艦進 12 天圈才切海上直追；補給改道冷卻封頂 25 天（不再 240 天）。 |
-| **漏收查理 `#21` 引發里斯本 `E145` 繞路**（[QuestPlayer.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.cs#L1480-L1485)） | `v6 s=2` 從杭州繞去里斯本再折返耗 **447 天** | 伍丁停靠吉阿丁 `#81` 自動進交易所收查理 `#21`、停靠亞力山卓 `#25` 自動進酒館收謝爾 `#37`。 |
-| **千萬金卻 `rapid=0`**（[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs#L198-L220)） | `v6 s=2` 抱 2,477 萬金到第 10,000 天零連射砲 | 三層連射砲 7,000 解鎖：① 首選杭州 `#54`（26 萬買斷 100%＋18.8 萬衝 7,000）；② 任一自有獨佔船廠（40 萬、`Mil≥3500`）；③ 80 萬保底任一非敵獨佔 `Mil≥4500` 船廠。 |
-| **`SafePath` 怒氣港＋`StarveGate` 歐氏直線折返**（[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs#L2058-L2145)、[TradePlanner.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/TradePlanner.cs#L549)） | `v61 v0 s=32` 在 `倫敦↔布魯日` 連繞 2,647 步；`v61b v6 s=1` 在 `盧安達↔聖多美` 折返 8,596 天 | `SafePath` 僅排除 `!AngryBlocked(t)`（絕不剪斷開普敦等暫時黑名單樞紐，全封死時自動備援），並把 `StarveGate` 備援距離全面改為真實海路錨點 `_planner.Days(t, anchorTown)`。 |
-| **`#25` 開局方案 B 完整架構對照**（[WoodinGuideTeacher.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/WoodinGuideTeacher.cs)、[RlMacroEnv.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/RlMacroEnv.cs)） | 首次讓 Day 0 開局正確啟用 `#25`＋24 萬零冷卻無縫換大船（`Variant 7: v7_scheme_b`） | 同步修正 `milLimit`（戰力 ≥1,200 回復 5,500，僅 <1,200 弱商隊鎖 2,400 防撞京城）。 |
-
----
-
-## 2. 本輪基準與關鍵戰略結論
-
-- **Colab `V6.1b v6 (1..32)`**（修正 `SafePath` 黑名單切斷開普敦前的紀錄）：[baseline_teacher_v61b_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v61b_v6_woodin_32.json)（`6/32`、最快 `5,840d (s=24)`；診斷出 `s=1, 3, 4` 的 `盧安達↔聖多美` 8,596 天折返，已於 V6.1c 修正）。
-- **目前凍結最優回歸基線**：`V5.6 v0`（`12/32`, `min 5,569d`, `med 7,343d`）；歷史單局最快仍為 `BC V2 s=1` `5,543d`。
-- **核心洞察**：本機實測證實，只要開局仍走通用 `TradePlanner` 漫遊印度洋、中期仍讓 `QuestPlayer` 跨洲亂切他區 `GainShare`、新大陸仍無地理順序掃港，**光修小洞最多停在 5,500～7,500 天，跨不過 3,650 天！**
+| 版本／變體 | 檔案 | 通關數 | `7/7` | `≥6/7` | `GO` | 回標題 | 超時 | 最快 | 成功中位 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **V5.6 v0（目前最優基準）** | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **12/32 (37.5%)** | 12 | **19/32** | 2 | 6 | 12 | **5,569d** | **7,343d** |
+| **V6.1c v6（方案 A）** | [baseline_teacher_v61c_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v61c_v6_woodin_32.json) | 5/32 (15.6%) | 5 | 8/32 | **0** | **3** | 24 | 7,637d | 8,718d |
+| **V6.1c v7（方案 B `#25`）** | [baseline_teacher_v61c_v7_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v61c_v7_woodin_32.json) | **8/32 (25.0%)** | **10/32** | **14/32** | 3 | **3** | 18 | **6,964d** | **7,637d** |
+| **V6.2e v7（含洋橋激進版，已回退兩行）** | [baseline_teacher_v62e_v7_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v62e_v7_woodin_32.json) | 3/32 (9.4%) | 4/32 | 14/32 | 1 | 9 | 19 | 7,459d | 8,554d |
 
 ---
 
-## 3. 下一輪（R2 Step 2B：三大交接點直衝 ≤ 3,650 天規則基線！）
+## 2. V6.2f 已落地並保留的精準修復（均已過 5/5 單元測試）
 
-嚴格照 [04_差距與設計.md](file:///D:/UW4_PPO/docs/study/04_差距與設計.md) Step 2 **三大交接點**逐段硬測，未達標絕不硬開 PPO：
-1. **交接點 1（Day 0 → Day 250 印度洋專職開局迴圈）**：實作專屬近港高利跑商模式（`巴斯拉↔荷姆玆↔馬斯喀特` → 滿持股＋5 船後直切 `哥亞／錫蘭`），搭配開局 `#25`（方案 B）vs `#26`（方案 A）實測 Day 250 存款目標 **≥ 50 萬金**（把第 1 證從 1,200 天砍到 **≤ 600 天**！）。
-2. **交接點 2（Day 250 → Day 1,800 東南亞→東亞→杭州 7,000 連射砲 `#5`）**：在 `QuestPlayer` 加上嚴格單區鎖定（不跨洲撿他區 `GainShare`）＋ 強化杭州獨佔武裝 7,000 接軌 3 砲台連射砲 `#5`，目標 **Day ≤ 1,400 持 2 證＋滿配連射砲 `#5`**。
-3. **交接點 3（Day 1,800 → ≤ 3,650 非洲→地中海 `E12`→新大陸地理掃港→北海→印度洋 `E114`）**：實作地中海 `E12` 優先狙擊巴夏 `#44`（結果碼 0 1 戰掉油燈）＋ 新大陸 `#18/#19` 依最近未佔港順序掃蕩＋同靠港買斷，於三支 Colab 跑滿 32 種子驗收！
+1. **真正 Day-0 5 船 × 25 貨艙雪球**（[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs#L1525-L1538)、[PortManager.Refit.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.Refit.cs#L291-L310)、[QuestPlayer.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Quest/QuestPlayer.cs#L1562-L1578)）：
+   - 修正買船後未清 `_shipBuyMenuSeen`，讓巴斯拉 Day 0 同趟連買 2 艘 `#25` 直達 5 船；
+   - Day 0 湊滿 5 船前不先讓 `Quest` 燒掉 6.1 萬巴斯拉投資金；
+   - 早期和平期拆低階砲台（含修正伍丁 3 號船自帶 `eq=212` 裝甲誤判）→ **Day 30 全隊 25/25 貨艙＋3 物資倉、必要水手 362→258（-104 人）、Day 41–114 波斯灣 73 天淨賺 +22 萬金！**
+2. **站進 7,000 軍港就地裝滿連射砲 `#5`**（[PortManager.Refit.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.Refit.cs#L117-L130)、[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs#L2375-L2380)）：
+   - 根治 `s=13` 帶著 `#4` 砲進地中海對巴夏連逃 30 次（1,634 天）的慘劇，地中海 `#193` 實測壓到 **94 天**！
+3. **圍城疲勞／水糧保命撤退＋停掉窮兵非洲 `A10` 空轉**（[NavalBattleController.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/NavalBattleController.cs#L541-L547)、[WoodinGuideTeacher.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Rl/WoodinGuideTeacher.cs#L153-L157)）。
+4. **嚴格單變因紀律 — 立即回退 V6.2e 兩項有害改動**：`autoSailOceanBridge`（繞過 1.5× 續航護欄讓回標題暴增 3→9）與 `QuestPlayer` 硬 `continue;` 均已回退。
+
+---
+
+## 3. 下一輪計畫（R2 Step 2C：單變因驗收 V6.2f ＋ 斬斷開局 160 天亂簽合約與 7/7 布利斯特斷橋！）
+
+1. **先驗證乾淨 V6.2f（32 種子 `v7` vs `v0`）**：確認撤掉 `V6.2e` 兩項有害改動後，V6.2f 是否立刻把回標題壓回 ≤3 並超越 `V6.1c v7 (8/32)`，同時定位 `V5.6 v0 (12/32)` → `V6.0 v0 (9/32)` 的單一退步點。
+2. **交接點 1 真正達標（Day 0 → Day 220 現金 ≥ 45 萬 → 第 1 證 `#196` ≤ 650 天！）**：
+   - 針對本輪抓出的 **Day 121–312 浪費 160 天＋7.7 萬金在印度 6 小港亂簽 20% 合約與漫遊索法拉**：開局前 220 天鎖定波斯灣↔哥亞／錫蘭高毛利迴圈、過路港只簽 1%（不花 7.7 萬買 20% 小港），把 25 格貨艙的 `+3,000 金/天` 真正滾成 **45～50 萬現金**直衝東南亞，一口氣買穿大港勢力值（告別德爾納特 400 天 `DevSteps` 刷月結！）。
+3. **修補 `7/7` 終局「布利斯特 → 哈瓦那 (80 天)」航線斷橋**：當 `SafePath` 因單一敵獨佔港（南特）被迫繞大西洋時，允許跨過該單港直飛射程內下一個非敵獨佔港（里斯本／塞爾維亞），把所有 `7/7 day_limit`（如 `V6.1c v7 s=15, 16`、`V6.2e v7 s=13`）全部兌現為真實通關！

@@ -114,15 +114,18 @@ public sealed partial class PortManager
             return;
         }
         if (intent is RefitIntent.MerchantCargo or RefitIntent.SailsOnly) return;
+        bool rapidPortUpgrade = WarConfig && W.Towns[town].MilitaryDev >= 7000
+            && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) == 2 && s.CannonId < 5);
         bool cannonUp = WarConfig && W.Towns[town].MilitaryDev >= 5000 && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) == 2 && s.CannonId < R.Shipyard.AvailableCannonTypesCount(W.Towns[town].MilitaryDev) - 1);
-        if (!war || _bs.Gold < WarRefitGold || (_bs.ElapsedDays - _lastRefitPlanDay < 30 && !cannonUp && intent != RefitIntent.War)) return;
+        long effWarGold = rapidPortUpgrade ? Math.Min(WarRefitGold, 250000) : WarRefitGold;
+        if ((!war && !rapidPortUpgrade) || _bs.Gold < effWarGold || (_bs.ElapsedDays - _lastRefitPlanDay < 30 && !cannonUp && intent != RefitIntent.War)) return;
         try
         {
             RuleBook r = R;
             int mil = W.Towns[town].MilitaryDev;
             int bestCannon = r.Shipyard.AvailableCannonTypesCount(mil) - 1;
-            // 預算＝存款 − Max(100 萬, 安全週轉金×2)（主線買勢力值、投資要留錢）；艙室互換與裝甲幾乎免費，預算不夠時仍做。
-            _refitKeepGold = Math.Max(WarRefitKeep, SafetyReserve * 2);
+            // 預算＝存款 − Max(100 萬, 安全週轉金×2)（主線買勢力值、投資要留錢）；若已站在 7,000 軍港直接補裝連射砲 #5，僅留 12 萬週轉金，絕不帶著 #4 砲出遠門！
+            _refitKeepGold = rapidPortUpgrade ? Math.Max(120000, SafetyReserve * 2) : Math.Max(WarRefitKeep, SafetyReserve * 2);
             long budget = SpendableRefitGold;
             // 依艦隊順序（旗艦優先：旗艦沉＝GameOver）逐艘分配預算；120 天內改過的船不再改（除非之後更有錢再規劃）。
             var ships = _bs.PlayerFleet.ShipInstanceIds.Where(id => id != Uw4Constants.NO_SHIP && id < W.Ships.Length).Select(id => (int)id)
@@ -288,8 +291,9 @@ public sealed partial class PortManager
                 if (_cargoRefitDay.TryGetValue(id, out long cd) && _bs.ElapsedDays - cd < 30) continue;
                 Ship ship = W.Ships[id];
                 byte[] cur = ship.RoomTypes;
-                // Auto 模式下，已經改裝成戰艦的船（≥3 砲台、已加裝甲、或已做過戰艦改造）絕不降級改回商船。
-                bool isWarship = CountOf(cur, 8) >= 3 || (ship.EquipmentFlags & 0b1100) != 0 || _refitDay.ContainsKey(id);
+                // Auto 模式下，已經改裝成戰艦的大型船（≥3 砲台、大型船已加裝甲、或已做過戰艦改造）絕不降級改回商船；
+                // 但開局自帶裝甲的中型船（如伍丁 3 號船 #25 eq=212）在早期和平期允許拆砲擴為 5 貨艙＋3 物資倉！
+                bool isWarship = CountOf(cur, 8) >= 3 || _refitDay.ContainsKey(id) || (r.Ships.SizeClass(ship) == 2 && (ship.EquipmentFlags & 0b1100) != 0);
                 if (!allowDowngradeWarship && isWarship) continue;
                 int curK = CountOf(cur, 10);
                 if (curK >= 5) continue;
@@ -299,12 +303,13 @@ public sealed partial class PortManager
                 int k = curK;
 
                 // 若原本精簡續航低於 22 天，或中大型船物資倉少於 3 間（艦隊共用儲水糧池，#25 僅 2 間物資倉會拖垮整個主力艦隊續航！），
-                // 優先把空餘兵員室／萬用艙改成物資倉庫（9）補齊 3 間救回全隊續航，再擴充貨艙（10）！
+                // 優先把空餘兵員室／萬用艙（前期和平跑商期也含無用低階砲台 8，拆砲退錢又每間省 20 名必要水手！）改成物資倉庫（9）補齊 3 間救回全隊續航，再擴充貨艙（10）至滿格 5 格！
+                bool earlyStripGuns = !AtWarAny() && _bs.ElapsedDays < 450 && ship.CannonId <= 3;
                 int minMerchantSup = r.Ships.SizeClass(ship) >= 1 ? 3 : 2;
                 for (int i = 0; i < target.Length; i++)
                 {
                     if (figure && i == 4) continue;
-                    if (target[i] is not (7 or 21 or 22)) continue;
+                    if (target[i] is not (7 or 21 or 22) && !(earlyStripGuns && target[i] == 8)) continue;
                     var tmpCheck = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = ship.EquipmentFlags, SailConfig = ship.SailConfig, RoomTypes = target };
                     double curSupRange = LeanRange(CountOf(target, 9), r.Ships.RequiredCrew(tmpCheck));
                     if (CountOf(target, 9) < minMerchantSup || curSupRange < 22.0)

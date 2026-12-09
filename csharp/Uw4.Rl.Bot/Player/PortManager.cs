@@ -1525,7 +1525,11 @@ public sealed partial class PortManager : IYesNoPolicy
                 if (pick >= 0)
                 {
                     ShipsBought++;
-                    _wantShip = false;
+                    long remainingGold = _bs.Gold - choices[pick].Price;
+                    bool buyAnother = PreferSchemeBOpening && !upgrade && _bs.ShipCount + 1 < 5 && remainingGold >= 30000;
+                    _wantShip = buyAnother;
+                    _shipTried = !buyAnother;
+                    if (buyAnother) _shipBuyMenuSeen = false;
                     _upgBuy = false;
                     if (upgrade && UpgradeLog.Count < 100) UpgradeLog.Add($"第 {_bs.ElapsedDays} 天 {_bs.TownName(Town)} 買大船 {choices[pick].Name}（{choices[pick].Price:N0} 金）");
                     if (_log.Count < 20000) _log.Add($"[買船] {_bs.TownName(Town)} 買 {choices[pick].Name}（{choices[pick].Price} 金，持有 {_bs.Gold}）");
@@ -1536,6 +1540,7 @@ public sealed partial class PortManager : IYesNoPolicy
                     _tasks.Enqueue(PortTask.Tavern);
                     foreach (PortTask t in rest) _tasks.Enqueue(t);
                     _recruitPlanned = false;
+                    return _ui.Do(new SelectShipSlot(pick));
                 }
                 if (pick < 0) _planner.MarkShipyardTried(Town, choices.Any(c => c.Enabled) ? 30 : 120);
                 if (pick < 0 && _log.Count < 20000)
@@ -2370,7 +2375,8 @@ public sealed partial class PortManager : IYesNoPolicy
                 }
             }
             int cannons = r.Shipyard.AvailableCannonTypesCount(W.Towns[town].MilitaryDev);
-            if (cannons > 0 && _bs.Gold >= (atWar ? 120000 : danger ? 200000 : 450000))
+            long cannonGoldGate = cannons > 5 ? 200000 : (atWar ? 120000 : danger ? 200000 : 450000);
+            if (cannons > 0 && _bs.Gold >= cannonGoldGate)
             {
                 int bestCannon = cannons - 1;
                 foreach (int id in ids)
