@@ -1,9 +1,9 @@
 # UW4_PPO 施工進度（Neon 維護）
 
-- **更新時間**：2026-12-09 21:02 (UTC+8)
-- **目前階段**：**R2 準備階段全部完成（全套 7 份系統研究／速通計畫／實驗紀錄／重新設計／時間線／Dot B 分享／GPT 6.2 Sol 顧問審查定稿），嚴守「主人未核准前不改碼、不訓練」，請求主人審閱核准（`STATUS: NEED_OWNER`）！**
+- **更新時間**：2026-12-09 21:42 (UTC+8)
+- **目前階段**：**R2 準備階段依主人審查意見完成二輪修訂（補齊甲板兩套模板／人員素質／零繞路寶物／砲戰 vs 白刃戰／自有獨佔船廠杭州 7,000／亞丁索哥德拉只商投鐵律／疲勞緩衝／開放地方艦隊 13 維動作空間／`StartAtTitle` 錄影鏈），新增逐條回覆 [06_審查回覆.md](file:///D:/UW4_PPO/docs/study/06_審查回覆.md)，嚴守零改碼零訓練，恭候主人終審核准（`STATUS: NEED_OWNER`）！**
 - **使用 Core commit**：`74cc4ad811c44da8f1a50d8e64bea7d22b667535`（`origin/core-audit`，`D:\UW4_PPO_core` 唯讀 worktree；[CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)）
-- **目前 agy 額度**：`acc3` 週剩 **63%**、5 小時剩 **77%**（健康，不換帳）。
+- **目前 agy 額度**：`acc3` 週剩 **61%**、5 小時剩 **68%**（健康，不換帳）。
 - **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均已以腳本實測驗證 `hasReconnect=true, hasRamConnected=false` ✅）。
 
 ---
@@ -17,8 +17,9 @@
 | 3 | [docs/study/03_實驗紀錄.md](file:///D:/UW4_PPO/docs/study/03_實驗紀錄.md) | 完整補齊 R0～第 8 輪全部 21 組 32 種子基準與 RL 實驗參數、結果（明標「成功局中位」）與全部 7 次失敗／回退解剖（含 `HopTown 0.6→0.85`、`40-tick` 卡礁、`200k` 無門檻買斷、`V3-B kl=0.03` 漂移等），並訂正 `BC V2 5,543d` 為 `seed=1` 及 2-fold 協議。 |
 | 4 | [docs/study/04_差距與設計.md](file:///D:/UW4_PPO/docs/study/04_差距與設計.md) | 列出 7 大結構差距；落實主人「改造／帆收回手腳、卡在哪開哪的按鈕」原則，精簡為「就緒遮罩 12 維戰略動作空間」；修正對現行獎勵的診斷（改採真實天數折扣＋凍結 `101..132` 正式盲測集）；明列待核准後 4 階段施工藍圖。 |
 | 5 | [docs/study/05_GPT審查.md](file:///D:/UW4_PPO/docs/study/05_GPT審查.md) | GPT 6.2 Sol 獨立交叉查核 Core 與 JSON 抓出的 12 項關鍵盲點（工期累加、和平空股上限、塞爾維亞 5,600→7,000、地中海 `#44` 戰力與結果碼 0、現行獎勵折扣、BC V2 種子誤記等）與 Neon 逐項採納修訂紀錄。 |
-| 6 | [docs/share/fastest_timelines.md](file:///D:/UW4_PPO/docs/share/fastest_timelines.md) | 歷來最快 7 局嚴格排行榜（含 `BC V2 s=1 5,543d`、`V3 s=26 5,551d`、`V5.6 s=32 5,569d`、`V5.6 s=10 5,578d`、`V3 s=24 5,749d`、`V5.2 s=10 5,755d`、`V3-A BC s=24 5,982d`）與 3 局可重現純文字逐段時間線＋瓶頸解剖。 |
-| 7 | [docs/share/RL線發現_給DotB.md](file:///D:/UW4_PPO/docs/share/RL線發現_給DotB.md) | 給 Dot B（人腦演算法線）的 1–2 頁實戰摘要：五大天數黑洞、7 條附來源的 Core／Bot 規則深坑（`E243` 旗標、投資月結、跨區回拉、3 砲台連射砲續航、攻港同趟買斷等）與待驗證單圈路線＋`E12` 嚴格條件。 |
+| 6 | [docs/study/06_審查回覆.md](file:///D:/UW4_PPO/docs/study/06_審查回覆.md) | 逐條回應 [主人審查意見_R2.md](file:///D:/UW4_PPO/docs/plan/主人審查意見_R2.md) 全部八大節＋總機兩項補充（附 Core 實查依據、採用／修正採用／理由／待實測）。 |
+| 7 | [docs/share/fastest_timelines.md](file:///D:/UW4_PPO/docs/share/fastest_timelines.md) | 歷來最快 7 局嚴格排行榜＋3 局可重現純文字時間線與瓶頸剖析。 |
+| 8 | [docs/share/RL線發現_給DotB.md](file:///D:/UW4_PPO/docs/share/RL線發現_給DotB.md) | 給 Dot B（人腦演算法線）的 1–2 頁實戰摘要：五大天數黑洞、7 條附來源的 Core／Bot 規則深坑與待驗證單圈路線＋`E12` 嚴格條件。 |
 
 ---
 
