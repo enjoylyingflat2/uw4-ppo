@@ -364,7 +364,22 @@ public sealed partial class PortManager : IYesNoPolicy
     /// <summary>上層顯式全域開啟單趟買滿 100% 模式（預設 false，僅由宏動作／老師在需要時打開）。</summary>
     public bool AggressiveFullInvest { get; set; }
 
-    private bool IsFullInvestTown(int town) => AggressiveFullInvest || FullInvestTownId == town;
+    private bool HasAtWarEnemyBuyout(int town)
+    {
+        if (town < 0 || town >= Uw4Constants.TOWN_COUNT || town >= W.Towns.Length) return false;
+        // 僅在成型連射砲主力艦隊（≥3 艘）且現金寬裕（≥60 萬）時自動買斷交戰敵港，絕不在前期抽乾買船／組地方艦隊本錢！
+        if (_bs.Gold < 600000 || _nav.War.RapidGunShips() < 3 || _planner.Share(town) <= 0 || ObtainableSharePoints(town) <= 0) return false;
+        int me = W.PlayerForceId;
+        foreach (TownForceShare fs in W.Towns[town].ForceShares)
+        {
+            if (fs.ForceId != Uw4Constants.NO_FORCE && fs.ForceId != me && fs.SharePercent > 0
+                && fs.ForceId < W.Forces.Length && SchemeRules.State(W, me, fs.ForceId) == 2)
+                return true;
+        }
+        return false;
+    }
+
+    private bool IsFullInvestTown(int town) => AggressiveFullInvest || FullInvestTownId == town || HasAtWarEnemyBuyout(town);
 
     /// <summary>商業投資：顯式全買模式可達 100%（含交戰敵方份額）；被動模式維持 < 80% 僅買空額、不抽乾現金也不亂惹地方勢力。</summary>
     private bool WantInvest(int town)

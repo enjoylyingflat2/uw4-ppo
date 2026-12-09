@@ -321,8 +321,9 @@ public sealed class RlMacroEnv
             _charlieTriedDay = bs.ElapsedDays;
             return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 81, bs.TownName(81)), 930, "直取嘉定交易所招募查理 #21（省去里斯本繞路）");
         }
-        // 2. 地中海亞力山卓 #25 收謝爾 #37（需米哈易爾 #88 在隊，解鎖地中海與印度洋關鍵主線）
-        if (PersonInPlayerForce(88) && !PersonInPlayerForce(37) && here != 25 && bs.ElapsedDays - _sherTriedDay >= 180 && (w.Towns[25].TownFlags & 4) == 0 && ctx.Planner.Days(here, 25) <= 45)
+        // 2. 地中海亞力山卓 #25 收謝爾 #37（限已進入地中海 Region 1 且 E243 米哈易爾已同行，絕不從印度洋／非洲半路硬拉！）
+        bool inMed = here >= 0 && here < Uw4Constants.TOWN_COUNT && TownQueries.RegionOf(w, here) == 1;
+        if (inMed && HasMikhail() && !PersonInPlayerForce(37) && here != 25 && bs.ElapsedDays - _sherTriedDay >= 180 && (w.Towns[25].TownFlags & 4) == 0)
         {
             _sherTriedDay = bs.ElapsedDays;
             return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 25, bs.TownName(25)), 930, "直取亞力山卓招募謝爾 #37（解鎖地中海＋印度洋主線）");
@@ -641,7 +642,7 @@ public sealed class RlMacroEnv
         obs[58] = ForceAlive(9) ? 1f : 0f;   // 巴夏 #9
         obs[59] = ForceAlive(18) ? 1f : 0f;  // 瑪爾德納德 #18
         obs[60] = ForceAlive(19) ? 1f : 0f;  // 埃斯康特 #19
-        obs[61] = PersonInPlayerForce(88) ? 1f : 0f; // 米哈易爾 #88 在隊
+        obs[61] = HasMikhail() ? 1f : 0f; // 米哈易爾同行（Core E243 設 flag 4 / seq 242，非 Person.ForceId）
         obs[62] = PersonInPlayerForce(37) ? 1f : 0f; // 謝爾 #37 在隊
         obs[63] = PersonInPlayerForce(21) ? 1f : 0f; // 查理 #21 在隊
 
@@ -692,6 +693,10 @@ public sealed class RlMacroEnv
 
     private bool PersonInPlayerForce(int pid)
         => _bs != null && pid >= 0 && pid < _bs.World.Persons.Length && _bs.World.Persons[pid].ForceId == _bs.World.PlayerForceId;
+
+    /// <summary>Core 查證：伍丁開局收米哈易爾 E243（seq 242）設定事件旗標 4（非變更 Persons[88].ForceId）。</summary>
+    private bool HasMikhail()
+        => (_qp != null && _qp.Radar.Live.Completed(242)) || PersonInPlayerForce(88);
 
     /// <summary>建構 13 維合法動作遮罩（保證至少 1 格為 true）。</summary>
     public bool[] ComputeActionMask()
@@ -754,9 +759,10 @@ public sealed class RlMacroEnv
         bool needCharlie = !PersonInPlayerForce(21) && here != 81
             && bs.ElapsedDays - _charlieTriedDay >= 150
             && (bs.World.Towns[81].TownFlags & 4) == 0 && qp.Base.Planner.Days(here, 81) <= 35;
-        bool needSher = PersonInPlayerForce(88) && !PersonInPlayerForce(37) && here != 25
+        bool inMed = here >= 0 && here < Uw4Constants.TOWN_COUNT && TownQueries.RegionOf(bs.World, here) == 1;
+        bool needSher = inMed && HasMikhail() && !PersonInPlayerForce(37) && here != 25
             && bs.ElapsedDays - _sherTriedDay >= 180
-            && (bs.World.Towns[25].TownFlags & 4) == 0 && qp.Base.Planner.Days(here, 25) <= 45;
+            && (bs.World.Towns[25].TownFlags & 4) == 0;
         mask[(int)MacroAction.RecruitKeyCompanion] = _hero == 5
             && bs.ElapsedDays - _lastRecruitDay >= 30
             && (needCharlie || needSher);

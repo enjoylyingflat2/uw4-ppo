@@ -60,8 +60,8 @@ public sealed class WoodinGuideTeacher
 
         bool hasMikhail = obs[61] > 0.5f;
 
-        // 2. 開局先在印度洋跑商＋收米哈易爾 #88（只要 #88 還沒入隊就優先推進印度洋，最多到第 360 天）
-        if (!hasMikhail && state.Days < 360 && mask[(int)MacroAction.FocusRegion3])
+        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機，固定至第 360 天再轉進東南亞
+        if (state.Days < 360 && mask[(int)MacroAction.FocusRegion3])
         {
             if (state.Gold < 40000 && state.Days < 120) return (int)MacroAction.TradeMerchant;
             TrackRegion(3, state);

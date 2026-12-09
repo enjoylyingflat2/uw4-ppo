@@ -43,6 +43,7 @@ switch (command)
             int maxSteps = int.Parse(Arg("--max-steps", "600000"));
             double minutes = double.Parse(Arg("--minutes", "15"));
             string recordPath = Arg("--record", "");
+            string logOutPath = Arg("--log-out", "");
             bool diag = HasFlag("--diag");
             bool profile = HasFlag("--profile");
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -102,6 +103,11 @@ switch (command)
                 foreach (var grp in env.Quest.Diagnostics.Select(l => l.Contains("→") ? l[(l.IndexOf('→') + 1)..].Trim() : l)
                     .Select(s => s.Length > 36 ? s[..36] : s).GroupBy(x => x).OrderByDescending(g => g.Count()).Take(8))
                     Console.Error.WriteLine($"  {grp.Count()}x {grp.Key}");
+            }
+            if (!string.IsNullOrWhiteSpace(logOutPath) && env.Quest != null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(logOutPath))!);
+                File.WriteAllLines(logOutPath, env.Quest.Log, new UTF8Encoding(false));
             }
             if (diag && env.Session != null && env.Quest != null)
             {

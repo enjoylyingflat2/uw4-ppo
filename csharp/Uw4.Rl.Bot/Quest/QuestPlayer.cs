@@ -667,6 +667,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
                     focusHad = true;
                 }
                 else if (leaf.Kind == LeafKind.GainShare && leaf.Region is int lr && lr != _focus) continue;
+                else if (ForcedFocusRegion is 1 or 6 && here < Uw4Constants.TOWN_COUNT && TownQueries.RegionOf(W, here) == _focus && t.Town == 38 && t.Days > 45) continue;
                 else cost += t.Days > 30 && ForcedFocusRegion != null ? 450 : (t.Days > 6 ? 250 : 30);
             }
             t = t with { Cost = cost };
@@ -1065,6 +1066,9 @@ public sealed partial class QuestPlayer : ITacticalGoal
         // Phase 4.1/4.3：艦隊裡還有非頂級船 → 去造得出頂級戰艦的港；但若已經成形 5 艘大型連射砲 #5 主力艦（RapidGunShips ≥ 3），
         // 不再為替換巨型阿拉伯船／大型中國帆船反覆跑換砲遠征（修伍丁 S8 已有 5 艘 4 砲台連射砲卻連續遠征 38 趟錯失 7/7）。
         int weakDur = _bs.PlayerShips.Count() > 0 ? _bs.PlayerShips.Min(s => (int)R.Ships.TypeOf(s).DurabilityHp) : 999;
+        // V5：一旦已有 ≥3 艘連射砲 #5 主力戰艦且滿編 ≥4 艘大船，戰力已穩壓全遊戲 NPC 與城防；
+        // 禁止自動「換砲遠征」(score=1e6) 把艦隊從新大陸跨大西洋拉回塞爾維亞 300～500 天！需要追加升級交由上層 UpgradeWarFleet 決定。
+        if (!Phase43Flags.NoCombat43 && Nav.War.RapidGunShips() >= 3 && big.Count >= 4) return null;
         bool rapidDone = !Phase43Flags.NoCombat43 && Nav.War.RapidGunShips() >= 3 && big.Count >= 5 && big.All(s => s.CannonId >= 5);
         bool needTop = f41 && !rapidDone && _bs.Gold >= 1000000 && (_bs.ShipCount < 5 || _bs.PlayerShips.Any(s => !PortManager.TopShipTypes.Contains(s.ShipTypeId)));
         if (big.Count < 3 && !needTop) return null;
