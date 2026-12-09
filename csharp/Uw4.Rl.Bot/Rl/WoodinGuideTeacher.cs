@@ -21,7 +21,8 @@ public sealed class WoodinGuideTeacher
         bool UseFastOpeningV58 = false,
         bool EarlyLeaveIndia = false,
         int RegionStallDays = 450,
-        bool FastEarlyIndia = false);
+        bool FastEarlyIndia = false,
+        bool AggressiveSails = false);
 
     public static readonly VariantConfig[] Variants =
     [
@@ -55,6 +56,12 @@ public sealed class WoodinGuideTeacher
         new("v511_v0_singleloop",       [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, EarlyLeaveIndia: false, RegionStallDays: 450),
         // V14：V5.11 方案 B ＋ 修正版 160d 提早進東南亞（第 1 證史低 med=1,063d, min=766d！回退 900→450）
         new("v511_schemeb_fastloop",    [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true, EarlyLeaveIndia: true, RegionStallDays: 450, FastEarlyIndia: true),
+        // V15：V5.12 單變因 1（v510b_v0 12/32 冠軍底 ＋ 解除全帆提速 22 天續航誤鎖）
+        new("v512_v0_fastsail",         [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, AggressiveSails: true),
+        // V16：V5.12 單變因 2（乾淨方案 B ＋ 修復哥亞倒車乒乓球的 FastEarlyIndia ＋ 全帆提速 ＋ 經濟保護）
+        new("v512_schemeb_clean",       [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true, EarlyLeaveIndia: true, FastEarlyIndia: true, AggressiveSails: true),
+        // V17：V5.12 單變因 3（v510b_v0 冠軍底 ＋ 全帆提速 ＋ 650 天單區耐心減跨洲折返）
+        new("v512_v0_fastsail_650",     [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, RegionStallDays: 650, AggressiveSails: true),
     ];
 
     private readonly VariantConfig _cfg;
@@ -104,7 +111,9 @@ public sealed class WoodinGuideTeacher
         }
 
         // 3. 資金極短缺時先做一趟純商船跑商
-        if (state.Days < _cfg.EarlyTradeMaxDay && state.Gold < _cfg.EarlyTradeGoldTarget && state.Certs == 0)
+        // V5.12 修正：FastEarlyIndia 已經湊齊米哈易爾＋5 船準備東進東南亞後，不再因中繼港簽約／買貨現金暫時 <12 萬就觸發 TradeMerchant 倒車回波斯灣！
+        long earlyTradeGate = _cfg.FastEarlyIndia ? 45000 : _cfg.EarlyTradeGoldTarget;
+        if (state.Days < _cfg.EarlyTradeMaxDay && state.Gold < earlyTradeGate && state.Certs == 0)
             return (int)MacroAction.TradeMerchant;
 
         // 4. 關鍵主線夥伴直取（嘉定查理 #21 免去 391 天里斯本繞路；亞力山卓謝爾 #37 秒解地中海＋印度洋）
@@ -115,8 +124,12 @@ public sealed class WoodinGuideTeacher
         if (_cfg.UseNagapurAccel && mask[(int)MacroAction.RegionAccelerator])
             return (int)MacroAction.RegionAccelerator;
 
-        // 6. 全帆提速：湊滿 5 艘船且缺帆 ≥ 3 面、續航充裕 → 立刻進船廠加滿追加帆＋全帆甲板提速
-        if (mask[(int)MacroAction.FastSailSprint] && obs[50] >= 0.99f && obs[65] >= 0.55f && obs[66] >= 0.2f && state.Gold >= 80000)
+        // 6. 全帆提速：湊滿船且缺帆 ≥ 3 面 → 立刻進船廠加滿追加帆＋全帆甲板提速
+        // V5.12 AggressiveSails：底層 CountMissingSails() 已逐帆檢查不跌破 20 天續航，放寬門檻（≥4 船、續航 ≥14 天、金 ≥6 萬），解鎖 v0 大船全程 +25~35% 航速！
+        bool sailReady = _cfg.AggressiveSails
+            ? (obs[50] >= 0.79f && obs[65] >= 0.35f && obs[66] >= 0.2f && state.Gold >= 60000)
+            : (obs[50] >= 0.99f && obs[65] >= 0.55f && obs[66] >= 0.2f && state.Gold >= 80000);
+        if (mask[(int)MacroAction.FastSailSprint] && sailReady)
             return (int)MacroAction.FastSailSprint;
 
         // 7. 主動籌組地方艦隊（上限 3 支，僅和平期／前 5 證時做，避免干擾終局決戰）
