@@ -40,6 +40,12 @@ public sealed partial class PortManager
     /// <summary>Phase 4.1：主線保留同伴（結局閉包裡還沒完成的事件要求「屬玩家勢力」的人物）；由 QuestPlayer 接上。</summary>
     public Func<IReadOnlySet<int>>? ProtectedCompanions { get; set; }
 
+    /// <summary>上層（宏動作／路線表）額外鎖定留隊的主線同伴（如伍丁 #88 米哈易爾、#37 謝爾、#21 查理）。</summary>
+    public HashSet<int> ExtraProtectedCompanions { get; } = new();
+
+    private bool IsProtectedCompanion(int pid)
+        => ExtraProtectedCompanions.Contains(pid) || ProtectedCompanions?.Invoke()?.Contains(pid) == true;
+
     /// <summary>Phase 4.1：主線還缺勢力值的大海域（地方艦隊目標港加權）；由 QuestPlayer 接上。</summary>
     public Func<IReadOnlySet<int>>? ProxyWantRegions { get; set; }
     public int ProxyShipsBought { get; private set; }
@@ -69,11 +75,9 @@ public sealed partial class PortManager
         if (Phase41Flags.NoProxy41 || _proxyForm || town >= Uw4Constants.TOWN_COUNT || !FacilityOpen(town, FacilityShipyard) || (W.Towns[town].TownFlags & 4) != 0) return;
         try
         {
-            var keep = ProtectedCompanions?.Invoke();
-            if (keep == null || keep.Count == 0) return;
             foreach (int fid in R.Proxy.FleetsInPort(town))
             {
-                if (!keep.Contains(W.Fleets[fid].CommanderPersonId)) continue;
+                if (!IsProtectedCompanion(W.Fleets[fid].CommanderPersonId)) continue;
                 _recallFid = fid;
                 if (_log.Count < 20000) _log.Add($"[地方艦隊] 第 {_bs.ElapsedDays} 天 {_bs.TownName(town)}：地方艦隊 #{fid} 的提督 {_bs.Data.Texts.FindPerson(W.Fleets[fid].CommanderPersonId)?.FirstName}#{W.Fleets[fid].CommanderPersonId} 是主線保留同伴 → 解散召回");
                 return;
@@ -86,12 +90,10 @@ public sealed partial class PortManager
     public (int Fid, int Town)? RecallWanted()
     {
         if (Phase41Flags.NoProxy41) return null;
-        var keep = ProtectedCompanions?.Invoke();
-        if (keep == null || keep.Count == 0) return null;
         for (int i = 0; i < ProxyFleetRules.ProxyFleetCount; i++)
         {
             int fid = ProxyFirst + i;
-            if (fid >= W.Fleets.Length || (W.Fleets[fid].NavigationFlags & 1) != 0 || !keep.Contains(W.Fleets[fid].CommanderPersonId)) continue;
+            if (fid >= W.Fleets.Length || (W.Fleets[fid].NavigationFlags & 1) != 0 || !IsProtectedCompanion(W.Fleets[fid].CommanderPersonId)) continue;
             Fleet f = W.Fleets[fid];
             int t = f.CurrentTownId < Uw4Constants.TOWN_COUNT ? f.CurrentTownId : f.ActionTargetTownId;
             if (t < Uw4Constants.TOWN_COUNT) return (fid, t);
@@ -160,14 +162,13 @@ public sealed partial class PortManager
         bool captain(int pid) => _bs.PlayerShips.Any(s => s.CaptainPersonId == pid);
         int best = -1;
         double bestScore = double.MinValue;
-        var keep = Phase41Flags.NoProxy41 ? null : ProtectedCompanions?.Invoke();
         int skipped = 0;
         foreach (int pid in cands)
         {
             int room = RoomOf(pid);
             if (room is 3 or 5 or 6) continue; // 測量室／艦長室／副官室：自動移動與航海靠他們
-            // Phase 4.1：主線還沒完成的事件要「X 屬玩家勢力，且沒被派去帶別支本勢力艦隊」的同伴不派（4.0 拉斐爾派了易安‧杜可夫#24、伍丁派了傑拿斯‧帕沙#7，主線永遠斷鏈）。
-            if (keep != null && keep.Contains(pid))
+            // 主線保留同伴（事件圖推導＋ExtraProtectedCompanions）絕不外派當地方艦隊提督。
+            if (!Phase41Flags.NoProxy41 && IsProtectedCompanion(pid))
             {
                 skipped++;
                 continue;

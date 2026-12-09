@@ -23,12 +23,14 @@ public sealed partial class PortManager
     private static readonly int[] EffectToStat = { 2, 9, 0, 3, 2, 1, 7, 5, 6, 11, 11, 11, 11, 3, 9, 6, 11, 0, 7, 8, 4, 11, 11 };
 
     private const int DiplomatRoom = 6, PurserRoom = 20, CaptainRoom = 5;
+    private const int SurveyRoom = 3, HelmRoom = 4, GunnerRoom = 8, SailorRoom = 7;
     private const int EloquenceStat = 7, LeadershipStat = 1;
     private const int AccountingEffect = 20;
     private const int AskEquipMsg = 351;
 
     private readonly List<(int Pid, int Item, string Why, bool Off)> _equipQueue = new();
-    private int _equipStage; // 0 甲板、1 已點艙位（人物情報）、2 已點裝備格、3 已選物、4 已答是
+    private int _equipStage; // 0 甲板、1 已點艙位或海員一覽（人物情報）、2 已點裝備格、3 已選物、4 已答是
+    private bool _equipRosterPicked;
     private long _equipNextCheckDay;
     private int _equipFailures;
 
@@ -114,6 +116,16 @@ public sealed partial class PortManager
                 slotsLeft[pid] = Free(pid) - 1;
             }
             int StatOf(int item) => W.Items[item].EquipEffectType < EffectToStat.Length ? EffectToStat[W.Items[item].EquipEffectType] : 11;
+            // ⓪ 測量員（艙室 3，測量 ≥ 120 才能開自動移動；效果類型 3）：優先補測量裝備。
+            int surv = CabinPerson(SurveyRoom);
+            if (surv >= 0)
+            {
+                foreach (int it in held.Where(i => CategoryOf(i) == 4 && W.Items[i].EquipEffectType == SurveyRoom).OrderByDescending(i => W.Items[i].BonusValue))
+                {
+                    if (used.Contains(it) || Free(surv) <= 0) break;
+                    Take(surv, it, $"測量員測量 +{W.Items[it].BonusValue}");
+                }
+            }
             // ① 外交官說明力（威壓要 ≥ 200）：效果房型＝6 的才對外交官生效（他不是主角／僚艦艦長時）。
             int dip = CabinPerson(DiplomatRoom);
             if (dip >= 0)
@@ -135,15 +147,36 @@ public sealed partial class PortManager
                     Take(purser, it, $"主計長會計 {r.Ability.CalcAccountingCap(purser)} +{W.Items[it].BonusValue}");
                 }
             }
-            // ③ 統率力（地方艦隊提督 ≥ 150）：還沒到 150、加上裝備就過的同伴。
+            // ②b 舵輪手（艙室 4）、砲手（艙室 8）、衝鋒隊長（艙室 7，含武器／防具／劍術裝備）。
+            foreach ((int room, string label) in new[] { (HelmRoom, "舵輪手駕駛"), (GunnerRoom, "砲手砲術"), (SailorRoom, "衝鋒隊長劍術") })
+            {
+                int who = CabinPerson(room);
+                if (who < 0) continue;
+                foreach (int it in held.Where(i => CategoryOf(i) == 4 && W.Items[i].EquipEffectType == room && !used.Contains(i)).OrderByDescending(i => W.Items[i].BonusValue))
+                {
+                    if (Free(who) <= 0) break;
+                    Take(who, it, $"{label} +{W.Items[it].BonusValue}");
+                }
+            }
+            int charger = CabinPerson(SailorRoom);
+            if (charger >= 0 && charger != Hero)
+            {
+                Person cp = W.GetPerson(charger);
+                foreach ((int slot, int cat) in new[] { (0, 2), (1, 3) })
+                {
+                    if (slot >= cp.EquippedItems.Length || cp.EquippedItems[slot] != Uw4Constants.NO_ITEM) continue;
+                    int it = held.Where(i => CategoryOf(i) == cat && !used.Contains(i)).OrderByDescending(i => W.Items[i].BonusValue).FirstOrDefault(-1);
+                    if (it >= 0) Take(charger, it, cat == 2 ? "衝鋒隊長武器" : "衝鋒隊長防具");
+                }
+            }
+            // ③ 統率力（地方艦隊提督 ≥ 150）：還沒到 150、加上裝備就過的同伴（可經「海員一覽」替未上艙同伴穿裝）。
             var lead = held.Where(i => CategoryOf(i) == 4 && StatOf(i) == LeadershipStat && !used.Contains(i)).OrderByDescending(i => W.Items[i].BonusValue).ToList();
             if (lead.Count > 0)
             {
-                var keep = ProtectedCompanions?.Invoke();
                 foreach (int pid in Enumerable.Range(0, Math.Min(Uw4Constants.NO_PERSON, W.Persons.Length)))
                 {
                     if (lead.All(used.Contains)) break;
-                    if (pid == Hero || W.GetPerson(pid).ForceId != W.PlayerForceId || keep?.Contains(pid) == true) continue;
+                    if (pid == Hero || W.GetPerson(pid).ForceId != W.PlayerForceId || IsProtectedCompanion(pid)) continue;
                     int l = r.Proxy.Leadership(pid);
                     if (l >= 150) continue;
                     int it = lead.FirstOrDefault(i => !used.Contains(i) && l + W.Items[i].BonusValue >= 150, -1);
@@ -151,13 +184,23 @@ public sealed partial class PortManager
                     Take(pid, it, $"統率力 {l} +{W.Items[it].BonusValue} ≥ 150（可當地方艦隊提督）");
                 }
             }
-            // ④ 主角武器／防具（一騎討）：格空著才穿（換裝會先卸舊的，Core 清單只從空格進入）。
+            // ④ 主角武器／防具（一騎討）：空著就穿最好的；若持有更強武防具且未滿，先卸再換。
             Person hero = W.GetPerson(Hero);
             foreach ((int slot, int cat) in new[] { (0, 2), (1, 3) })
             {
-                if (slot >= hero.EquippedItems.Length || hero.EquippedItems[slot] != Uw4Constants.NO_ITEM) continue;
-                int it = held.Where(i => CategoryOf(i) == cat && !used.Contains(i)).OrderByDescending(i => W.Items[i].BonusValue).FirstOrDefault(-1);
-                if (it >= 0) Take(Hero, it, cat == 2 ? "主角武器" : "主角防具");
+                if (slot >= hero.EquippedItems.Length) continue;
+                int best = held.Where(i => CategoryOf(i) == cat && !used.Contains(i)).OrderByDescending(i => W.Items[i].BonusValue).FirstOrDefault(-1);
+                if (best < 0) continue;
+                int curItem = hero.EquippedItems[slot];
+                if (curItem == Uw4Constants.NO_ITEM)
+                {
+                    Take(Hero, best, cat == 2 ? "主角武器" : "主角防具");
+                }
+                else if (curItem < W.Items.Length && W.Items[best].BonusValue > W.Items[curItem].BonusValue)
+                {
+                    plan.Add((Hero, curItem, cat == 2 ? "卸下舊武器換強裝" : "卸下舊防具換強裝", true));
+                    Take(Hero, best, cat == 2 ? "主角升級武器" : "主角升級防具");
+                }
             }
         }
         catch (Exception ex)
@@ -246,21 +289,33 @@ public sealed partial class PortManager
                     return EquipActive ? EquipStep(p) : null;
                 }
                 if (deck.Personnel) return _ui.Do(new DeckOp(DeckOpKind.ToggleMode), "甲板切人物情報");
+                _equipRosterPicked = false;
                 DeckSlotView? s = deck.Slots.FirstOrDefault(x => x.PersonId == pid);
-                if (s == null)
+                if (s != null)
                 {
-                    EquipGiveUp("他不在旗艦艙位上");
-                    return EquipActive ? EquipStep(p) : null;
+                    _equipStage = 1;
+                    return _ui.Do(new DeckOp(DeckOpKind.Slot, s.Slot), "點艙位看人物情報");
                 }
+                // 未在旗艦艙位上（未配置／僚艦艦長）：走「海員一覽（DeckOpKind.Roster）」直接替他穿裝。
                 _equipStage = 1;
-                return _ui.Do(new DeckOp(DeckOpKind.Slot, s.Slot), "點艙位看人物情報");
+                return _ui.Do(new DeckOp(DeckOpKind.Roster), "開海員一覽換裝");
             }
             case PersonStatusPanel st:
             {
-                if (_equipStage >= 2 || st.PersonId != pid)
+                if (_equipStage >= 2)
                 {
                     _equipStage = 4;
                     return _ui.Do(new PanelOp(PanelOpKind.Close), "關人物情報");
+                }
+                if (st.PersonId != pid)
+                {
+                    if (!st.Single && !_equipRosterPicked && st.Roster?.People.Any(x => x.PersonId == pid) == true)
+                    {
+                        _equipRosterPicked = true;
+                        return _ui.Do(new PanelOp(PanelOpKind.Pick, pid), "海員一覽選目標同伴");
+                    }
+                    _equipStage = 4;
+                    return _ui.Do(new PanelOp(PanelOpKind.Close), "目標不在海員一覽");
                 }
                 Person person = W.GetPerson(pid);
                 if (off)

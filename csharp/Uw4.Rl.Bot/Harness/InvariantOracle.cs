@@ -17,15 +17,13 @@ public sealed record InvariantFinding(Severity Severity, string Kind, string Mes
 public sealed class InvariantOracle
 {
     private readonly BotSession _bs;
-    private readonly int _hero;
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
-    private Dictionary<int, List<RawTrigger>>? _facilityRecords;
     private int _clockAnomaliesReported;
 
     public InvariantOracle(BotSession bs, int hero)
     {
         _bs = bs;
-        _hero = hero;
+        _ = hero;
     }
 
     public List<InvariantFinding> Findings { get; } = new();
@@ -134,7 +132,7 @@ public sealed class InvariantOracle
         }
     }
 
-    // 5. 跳過／未決事件；6. 過濾版的關閉招牌事件
+    // 5. 跳過／未決事件（不呼叫 EventsBehindClosedSigns：該方法會改動世界／碰 RNG，屬紅線禁止項）
     private void CheckEvents()
     {
         try
@@ -146,84 +144,6 @@ public sealed class InvariantOracle
         {
             Add(Severity.P0, "診斷查詢當掉", $"Skipped/Undecided → {ex.GetType().Name}: {ex.Message}");
         }
-        IReadOnlyList<(int Town, int Facility, int Event)> closed;
-        try
-        {
-            closed = _bs.Session.EventsBehindClosedSigns();
-        }
-        catch (Exception ex)
-        {
-            Add(Severity.P0, "診斷查詢當掉", $"EventsBehindClosedSigns → {ex.GetType().Name}: {ex.Message}");
-            return;
-        }
-        World w = _bs.World;
-        foreach (var (town, facility, ev) in closed)
-        {
-            string label = $"事件 {ev} @ {_bs.TownName(town)}（{town}）{Uw4.Core.Flow.GameSession.FacilityName(facility)}（{facility}）";
-            if (HasOpenCandidate(w, ev, facility, out string scope))
-                ClosedSignInfo.Add($"{label}：{scope}，別處有開放的候選港（純資訊）");
-            else
-                Add(Severity.P1, "事件所有候選港招牌皆關閉", $"{label}：{scope}（目前全部關閉；若劇情之後不會開放這個招牌就是真異常）");
-        }
-    }
-
-    /// <summary>
-    /// 這個事件掛在設施 facility 的觸發記錄，地點條件涵蓋的港裡有沒有「開著這個招牌」的。
-    /// 廣域（任何港／海域／大海區）記錄在沒有公會的小港關著招牌是正常的，不該當成異常。
-    /// </summary>
-    private bool HasOpenCandidate(World w, int ev, int facility, out string scope)
-    {
-        scope = "單一港";
-        _facilityRecords ??= LoadFacilityRecords();
-        if (!_facilityRecords.TryGetValue(ev, out List<RawTrigger>? recs))
-        {
-            scope = "找不到觸發記錄";
-            return false;
-        }
-        foreach (RawTrigger r in recs.Where(r => r.FacilityCode == facility))
-        {
-            IEnumerable<int> towns = r.SubCondType switch
-            {
-                0 when r.TriggerParam == 255 => Enumerable.Range(0, Uw4Constants.TOWN_COUNT),
-                0 => new[] { r.TriggerParam },
-                1 => Enumerable.Range(0, Uw4Constants.TOWN_COUNT).Where(t => w.TownStatics[t].SeaAreaId == r.TriggerParam),
-                2 => Enumerable.Range(0, Uw4Constants.TOWN_COUNT).Where(t => TownQueries.RegionOf(w, t) == r.TriggerParam),
-                _ => Array.Empty<int>(),
-            };
-            scope = r.SubCondType switch
-            {
-                0 when r.TriggerParam == 255 => "任何港",
-                0 => "單一港",
-                1 => $"海域 {r.TriggerParam}",
-                2 => $"大海區 {r.TriggerParam}",
-                _ => $"地點種類 {r.SubCondType}",
-            };
-            foreach (int t in towns)
-            {
-                if (t < w.Towns.Length && TownQueries.IsActive(w, t) && (w.Towns[t].FacilityBitmask & (1u << facility)) != 0) return true;
-            }
-        }
-        return false;
-    }
-
-    private Dictionary<int, List<RawTrigger>> LoadFacilityRecords()
-    {
-        var map = new Dictionary<int, List<RawTrigger>>();
-        try
-        {
-            HeroEventData? data = _bs.Data.Library.ForHero(_hero);
-            if (data == null) return map;
-            foreach (RawTrigger r in CoreBridge.Records(data))
-            {
-                if (!map.TryGetValue(r.EventNumber, out var list)) map[r.EventNumber] = list = new List<RawTrigger>();
-                list.Add(r);
-            }
-        }
-        catch (Exception ex)
-        {
-            Add(Severity.P1, "觸發記錄讀取失敗", $"{ex.GetType().Name}: {ex.Message}");
-        }
-        return map;
     }
 
     // 7. 同世代內 WorldTick 不可倒退（BotSession 每步追蹤，這裡轉成發現）

@@ -285,7 +285,7 @@ public sealed partial class PortManager : IYesNoPolicy
         if (_truceTarget >= 0 && FacilityOpen(town, 5) && LetterPossible(town, 3, _truceTarget)) _tasks.Enqueue(PortTask.Letter);
         else _truceTarget = -1;
         int companions = CompanionCount();
-        if (_visitsSinceDeck >= 6 || _bs.ShipCount != _lastShipCount || companions != _lastCompanions || EquipWanted()) _tasks.Enqueue(PortTask.Deck);
+        if (_visitsSinceDeck >= 6 || _bs.ShipCount != _lastShipCount || companions != _lastCompanions || EquipWanted() || DeckUpgradeWanted()) _tasks.Enqueue(PortTask.Deck);
         _lastCompanions = companions;
         if (!rush || _bs.Gold < 80000) _tasks.Enqueue(PortTask.TradeBuy);
         _tasks.Enqueue(PortTask.Pier);
@@ -320,8 +320,44 @@ public sealed partial class PortManager : IYesNoPolicy
     /// <summary>簽合約：錢夠至少 3 袋並留下週轉金。</summary>
     private bool WantContract(int town) => _planner.WantContract(town);
 
-    /// <summary>商業投資：本港能交易、手頭寬裕（扣掉週轉金後還有 2 萬以上）、佔有率未滿 60%。</summary>
-    private bool WantInvest(int town) => _planner.Share(town) is > 0 and < 80 && _planner.FreeSharePoints(town) > 0 && _bs.Gold >= InvestFloor + 20000;
+    /// <summary>本港目前透過商業投資實際買得到的佔有率點數：空額＋交戰中敵對勢力超出本據地保底的份額（照 Core TownShareRules）。</summary>
+    internal int ObtainableSharePoints(int town)
+    {
+        if (town >= W.Towns.Length) return 0;
+        int myShare = _planner.Share(town);
+        if (myShare >= 100) return 0;
+        int free = _planner.FreeSharePoints(town);
+        int warTake = 0;
+        if (myShare > 0)
+        {
+            int me = W.PlayerForceId;
+            foreach (TownForceShare fs in W.Towns[town].ForceShares)
+            {
+                int f = fs.ForceId;
+                if (f == Uw4Constants.NO_FORCE || f == me || fs.SharePercent == 0 || f >= W.Forces.Length) continue;
+                int lo = Math.Min(me, f), hi = Math.Max(me, f);
+                if (hi >= W.Forces[lo].DiplomaticStates.Length || W.Forces[lo].DiplomaticStates[hi] != 2) continue;
+                int floor = W.Forces[f].CapitalTownId == town ? ActiveForceFleets(f) : 0;
+                warTake += Math.Max(0, fs.SharePercent - floor);
+            }
+        }
+        return Math.Min(100 - myShare, free + warTake);
+    }
+
+    private int ActiveForceFleets(int force)
+    {
+        int n = 0;
+        for (int i = 0; i < W.Fleets.Length; i++)
+        {
+            Fleet fl = W.Fleets[i];
+            if ((fl.NavigationFlags & 1) != 0) continue;
+            if (_nav.War.FleetForceOf(fl) == force && fl.ShipInstanceIds.Any(id => id != Uw4Constants.NO_SHIP)) n++;
+        }
+        return n;
+    }
+
+    /// <summary>商業投資：已持有 ≥1% 佔有率、尚有可買份額（含交戰敵方份額）、且手頭寬裕（扣掉週轉金後還有 2 萬以上）。</summary>
+    private bool WantInvest(int town) => _planner.Share(town) is > 0 and < 100 && ObtainableSharePoints(town) > 0 && _bs.Gold >= InvestFloor + 20000;
 
     /// <summary>
     /// Phase 3.8 經濟硬護欄：任何主線／一般投資、簽約、買船、換砲之後至少要留下的安全週轉金
@@ -551,9 +587,9 @@ public sealed partial class PortManager : IYesNoPolicy
         {
             _entered = true;
             _deckOps = 0;
-            _staffFallback = null;
             _visitsSinceDeck = 0;
             BeginEquip();
+            BeginDeckPlan();
             return _ui.Do(new OpenDeck(), "甲板檢查");
         }
         if (task == PortTask.Quest)
@@ -609,13 +645,16 @@ public sealed partial class PortManager : IYesNoPolicy
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "交易")) return true;
                 }
-                if (_menuPicks == 0 && task == PortTask.Invest)
+                if (_menuPicks < 5 && task == PortTask.Invest)
                 {
-                    _menuPicks++;
+                    int obt = ObtainableSharePoints(Town);
                     int step = _planner.InvestStep(Town);
-                    long spend = Math.Min(Math.Min((_bs.Gold - InvestFloor) / 3, step * 20L), step * (long)_planner.FreeSharePoints(Town));
-                    if (spend >= step)
+                    long budget = Math.Max(0, (long)_bs.Gold - InvestFloor);
+                    // 一次靠港內可連投最多 5 輪（每輪 20 格）直達 100% 獨佔（含交戰中擠下敵對份額），享受同月低發展度單價與月底稅收。
+                    long spend = Math.Min(Math.Min(budget, step * 20L), step * (long)obt);
+                    if (obt > 0 && spend >= step)
                     {
+                        _menuPicks++;
                         _amount = (int)(spend / step * step);
                         _amountWhy = "商業投資";
                         if (_ui.ChooseByText(p, "商業投資")) return true;
@@ -1382,43 +1421,156 @@ public sealed partial class PortManager : IYesNoPolicy
         return true;
     }
 
-    // ───────────────────────── 甲板（核心艙位補人） ─────────────────────────
+    // ───────────────────────── 甲板（核心艙位最佳配艙與換人） ─────────────────────────
+
+    public enum DeckMode { Default, Sail, Trade, Battle }
+
+    /// <summary>上層（宏動作／策略）可指定的甲板配置模式；預設 Default 供一般均衡與舊 Bot 使用。</summary>
+    public DeckMode DesiredDeckMode { get; set; } = DeckMode.Default;
+
+    private DeckMode _appliedDeckMode = DeckMode.Default;
+    private readonly Dictionary<int, int> _deckTargetPlan = new();
+    private int _deckPickUnassigned = -1;
+    private long _deckLastOptimizeDay = -999;
 
     /// <summary>
-    /// 旗艦艙室的配置優先順序（Phase 3.5 甲板智慧換人）：艦長室 → 測量室（開自動移動）→ 副官室（航海士）→ 主計室（議價）→ 桅杆／舵輪（操帆）
-    /// → 瞭望臺 → 武裝砲台 → 參謀室 → 水兵室 → 醫務室／廚房／木材室 → 其他。越前面越重要；人不夠時從後面的艙拉人過來。
+    /// 旗艦艙室的配置優先順序：修復 Phase 4.0 把 17（飼養室）誤當參謀室（19）的錯誤，並提供航海／交易／戰鬥三組預設優先順序。
     /// </summary>
     private static readonly int[] RoomPriority = { 5, 3, 6, 20, 0, 4, 1, 8, 19, 7, 14, 15, 13, 18, 17, 16, 2 };
+    private static readonly int[] RoomPriority40 = { 5, 3, 6, 20, 0, 4, 15, 13, 19, 1, 8, 16, 7, 14, 18, 17, 2 };
+    private static readonly int[] RoomPrioritySail = { 5, 3, 4, 0, 1, 15, 13, 19, 6, 20, 16, 8, 7, 14, 18, 17, 2 };
+    private static readonly int[] RoomPriorityTrade = { 5, 20, 3, 6, 4, 0, 15, 13, 19, 1, 16, 8, 7, 14, 18, 17, 2 };
+    private static readonly int[] RoomPriorityBattle = { 5, 7, 8, 4, 19, 14, 0, 1, 3, 6, 20, 15, 13, 16, 18, 17, 2 };
 
-    /// <summary>
-    /// Phase 4.0：調理室（15，省水糧 20%、降疲勞）、船木工（13，海上自動修船）、參謀室（17，降疲勞）、娛樂室（16，每天降疲勞）提前到瞭望／砲台之前——
-    /// 長航疲勞與續航是 3.9 最大的死因（好望角）。
-    /// </summary>
-    private static readonly int[] RoomPriority40 = { 5, 3, 6, 20, 0, 4, 15, 13, 17, 1, 8, 16, 19, 7, 14, 18, 2 };
+    private int RoomRank(int roomType) => RoomRank(roomType, DesiredDeckMode);
 
-    private static int RoomRank(int roomType)
+    private static int RoomRank(int roomType, DeckMode mode)
     {
-        int i = Array.IndexOf(Phase40Flags.NoDeck ? RoomPriority : RoomPriority40, roomType);
+        int[] table = mode switch
+        {
+            DeckMode.Sail => RoomPrioritySail,
+            DeckMode.Trade => RoomPriorityTrade,
+            DeckMode.Battle => RoomPriorityBattle,
+            _ => Phase40Flags.NoDeck ? RoomPriority : RoomPriority40,
+        };
+        int i = Array.IndexOf(table, roomType);
         return i < 0 ? 99 : i;
     }
 
+    /// <summary>純計算最佳旗艦配艙（不擲骰、不呼 AutoArrange）：回傳 slot -> personId。</summary>
+    internal Dictionary<int, int> ComputeOptimalDeck(DeckMode mode)
+    {
+        var result = new Dictionary<int, int>();
+        int flag = _bs.PlayerFleet.ShipInstanceIds[0];
+        if (flag == Uw4Constants.NO_SHIP || flag >= W.Ships.Length) return result;
+        Ship ship = W.Ships[flag];
+        RuleBook r = R;
+        int hero = (int)W.ProtagonistId;
+        var assigned = new HashSet<int>();
+
+        // 主角永遠留在艦長室（房型 5）。
+        for (int slot = 0; slot < ship.RoomTypes.Length && slot < W.FlagshipCabinPersonIds.Length; slot++)
+        {
+            if (ship.RoomTypes[slot] == 5)
+            {
+                result[slot] = hero;
+                assigned.Add(hero);
+                break;
+            }
+        }
+
+        // 所有可用同伴（已排除僚艦艦長與地方艦隊提督）。
+        var livingSlots = Enumerable.Range(0, Math.Min(ship.RoomTypes.Length, W.FlagshipCabinPersonIds.Length))
+            .Where(slot => DeckData.IsLivingCabin(ship.RoomTypes[slot]) && ship.RoomTypes[slot] != 5)
+            .OrderBy(slot => RoomRank(ship.RoomTypes[slot], mode))
+            .ThenBy(slot => slot)
+            .ToList();
+
+        foreach (int slot in livingSlots)
+        {
+            int room = ship.RoomTypes[slot];
+            IReadOnlyList<int> cands;
+            try { cands = r.Deck.RankCandidates(room); }
+            catch { continue; }
+            int bestPid = -1;
+            int bestVal = -1;
+            foreach (int pid in cands)
+            {
+                if (pid == hero || assigned.Contains(pid)) continue;
+                if (!r.Deck.CheckPlace(pid, room).Ok) continue;
+                int val = r.Deck.AbilityIn(pid, room);
+                if (val > bestVal)
+                {
+                    bestVal = val;
+                    bestPid = pid;
+                }
+            }
+            if (bestPid >= 0)
+            {
+                result[slot] = bestPid;
+                assigned.Add(bestPid);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>檢查目前甲板是否有值得進甲板升級／換人的空缺或能力提升（純查詢、不擲骰）。</summary>
+    private bool DeckUpgradeWanted()
+    {
+        if (DesiredDeckMode != _appliedDeckMode) return true;
+        if (_bs.ElapsedDays - _deckLastOptimizeDay < 15) return false;
+        int flag = _bs.PlayerFleet.ShipInstanceIds[0];
+        if (flag == Uw4Constants.NO_SHIP || flag >= W.Ships.Length) return false;
+        Ship ship = W.Ships[flag];
+        var opt = ComputeOptimalDeck(DesiredDeckMode);
+        RuleBook r = R;
+        foreach (var (slot, wantPid) in opt)
+        {
+            int curPid = W.FlagshipCabinPersonIds[slot];
+            if (curPid == wantPid) continue;
+            int room = ship.RoomTypes[slot];
+            if (curPid == Uw4Constants.NO_PERSON) return true;
+            // 重要能力艙（測量 3、副官 6、會計 20、舵輪 4、砲台 8、參謀 19、水兵 7、料理 15、木工 13）：新候選人明顯較強就換人。
+            if (room is 3 or 6 or 20 or 4 or 8 or 19 or 7 or 15 or 13)
+            {
+                int curVal = r.Deck.AbilityIn(curPid, room);
+                int wantVal = r.Deck.AbilityIn(wantPid, room);
+                if (wantVal >= curVal + 5) return true;
+            }
+        }
+        return false;
+    }
+
+    private void BeginDeckPlan()
+    {
+        _deckTargetPlan.Clear();
+        _deckTried.Clear();
+        _deckPickUnassigned = -1;
+        try
+        {
+            foreach (var kv in ComputeOptimalDeck(DesiredDeckMode))
+                _deckTargetPlan[kv.Key] = kv.Value;
+        }
+        catch { _deckTargetPlan.Clear(); }
+    }
+
     /// <summary>
-    /// 甲板（Phase 3.5 智慧換人）：依 <see cref="RoomPriority"/> 找第一個空著、有需求能力的艙，點下去開推薦清單，
-    /// 挑「能力達門檻、而且目前沒配置或配在較不重要的艙」的人（推薦清單依該艙需求能力排序，取第一個符合的）——
-    /// 拿已配置的人會把他從原艙移過來（DeckRules.PutInto）。主角只放艦長室。第一版只在有「未配置」的人時補空艙，
-    /// 測量室永遠空著（同伴都已配在別處），自動移動 0 次成功。
+    /// 甲板步驟（穿裝備＋最佳配艙與換人）：先處理慶祝／救命道具／全職位換裝（含海員一覽），
+    /// 再以純計算的 <see cref="_deckTargetPlan"/> 透過真實 UI 拿起／互換／未配置把最適人選到位。
     /// </summary>
     public bool DeckStep(PendingInput p)
     {
         // Phase 3.7：海戰全滅勝利的慶祝甲板（DeckFlow.ShowVictoryFlashAsync）只收 EventAdvance；第一版送 Leave 被拒，卡死整局（拉斐爾第 5861 天）。
         if (p.Panel is DeckPanel { VictoryFlash: true }) return _ui.Do(new DeckOp(DeckOpKind.EventAdvance), "慶祝甲板");
-        if (++_deckOps > 60)
+        if (++_deckOps > 70)
         {
             if (EquipActive) EquipGiveUp("甲板步數用完");
             _equipQueue.Clear();
+            _deckTargetPlan.Clear();
+            _deckPickUnassigned = -1;
             return p.Panel is DeckPanel ? _ui.Do(new DeckOp(DeckOpKind.Leave)) : _ui.Do(new PanelOp(PanelOpKind.Close));
         }
-        // Phase 4.1：海上救命道具（持有寶物窗）優先；再穿裝備（外交官說明力、會計、統率、主角武防具），穿完才做艙室配置。
+        // 海上救命道具優先；再穿裝備（全 6 職位＋海員一覽未上艙同伴），穿完才做艙室最佳配置與互換。
         if (CureStep(p) is bool cu) return cu;
         if (EquipStep(p) is bool eq) return eq;
         switch (p.Panel)
@@ -1426,80 +1578,75 @@ public sealed partial class PortManager : IYesNoPolicy
             case DeckPanel deck:
                 if (deck.EventFlashSlot >= 0) return _ui.Do(new DeckOp(DeckOpKind.EventAdvance));
                 if (!deck.Personnel) return _ui.Do(new DeckOp(DeckOpKind.ToggleMode));
-                if (_staffFallback is { } staff)
+                if (deck.RegisterMenuOpen) return _ui.Do(new DeckOp(DeckOpKind.Leave));
+
+                // 若手上正拿著人：優先放進他在 _deckTargetPlan 應去的位置，否則退回未配置池。
+                if (deck.HeldPersonId != Uw4Constants.NO_PERSON)
                 {
-                    bool destinationEmpty = deck.Slots.Any(s => s.Slot == staff.Slot && s.RoomType == 19 && s.PersonId == Uw4Constants.NO_PERSON);
-                    if (destinationEmpty && !deck.RegisterMenuOpen)
+                    int held = deck.HeldPersonId;
+                    int targetSlot = -1;
+                    foreach (var kv in _deckTargetPlan)
                     {
-                        if (deck.HeldPersonId == staff.Person)
-                        {
-                            _staffFallback = null;
-                            return _ui.Do(new DeckOp(DeckOpKind.Slot, staff.Slot), "配置未配置的參謀");
-                        }
-                        if (deck.HeldPersonId == Uw4Constants.NO_PERSON && deck.HasUnassigned)
-                            return _ui.Do(new DeckOp(DeckOpKind.Unassigned), "找未配置的參謀");
+                        if (kv.Value == held) { targetSlot = kv.Key; break; }
                     }
-                    _staffFallback = null;
+                    if (targetSlot >= 0)
+                    {
+                        DeckSlotView? ts = deck.Slots.FirstOrDefault(s => s.Slot == targetSlot);
+                        if (ts != null && ts.PersonId != held && !_deckTried.Contains(targetSlot * 1000 + held))
+                        {
+                            _deckTried.Add(targetSlot * 1000 + held);
+                            DeckAssignments++;
+                            _autoSailRetryDay = 0;
+                            return _ui.Do(new DeckOp(DeckOpKind.Slot, targetSlot), $"配置 {ts.RoomName}");
+                        }
+                    }
+                    return _ui.Do(new DeckOp(DeckOpKind.Unassigned), "放回未配置");
                 }
-                if (deck.HeldPersonId != Uw4Constants.NO_PERSON || deck.RegisterMenuOpen) return _ui.Do(new DeckOp(DeckOpKind.Leave));
-                _deckSlots = deck.Slots;
-                foreach (DeckSlotView s in deck.Slots.Where(s => DeckData.IsLivingCabin(s.RoomType) && s.PersonId == Uw4Constants.NO_PERSON)
-                             .OrderBy(s => RoomRank(s.RoomType)).ThenBy(s => s.Slot))
+
+                // 手上沒人：依優先順序找第一個尚未就位的目標艙位，把目標人選拿起來（從其他艙或未配置池）。
+                foreach (var kv in _deckTargetPlan.OrderBy(x =>
                 {
-                    if (_deckTried.Contains(s.Slot) || RoomRank(s.RoomType) >= 99) continue;
-                    if (!_bs.Data.Texts.Deck.Room(s.RoomType).NeedsAbility && !deck.HasUnassigned) continue;
-                    _deckTried.Add(s.Slot);
-                    return _ui.Do(new DeckOp(DeckOpKind.Slot, s.Slot), $"補 {s.RoomName}");
+                    DeckSlotView? sv = deck.Slots.FirstOrDefault(s => s.Slot == x.Key);
+                    return sv == null ? 999 : RoomRank(sv.RoomType);
+                }).ThenBy(x => x.Key))
+                {
+                    int targetSlot = kv.Key;
+                    int wantPid = kv.Value;
+                    DeckSlotView? sv = deck.Slots.FirstOrDefault(s => s.Slot == targetSlot);
+                    if (sv == null || sv.PersonId == wantPid) continue;
+                    int opKey = targetSlot * 1000 + wantPid;
+                    if (_deckTried.Contains(opKey)) continue;
+
+                    DeckSlotView? src = deck.Slots.FirstOrDefault(s => s.PersonId == wantPid);
+                    if (src != null)
+                    {
+                        return _ui.Do(new DeckOp(DeckOpKind.Slot, src.Slot), $"拿起調派往 {sv.RoomName}");
+                    }
+                    if (deck.HasUnassigned)
+                    {
+                        _deckPickUnassigned = wantPid;
+                        return _ui.Do(new DeckOp(DeckOpKind.Unassigned), $"從未配置拿起往 {sv.RoomName}");
+                    }
+                    _deckTried.Add(opKey);
                 }
+
+                _appliedDeckMode = DesiredDeckMode;
+                _deckLastOptimizeDay = _bs.ElapsedDays;
                 _deckTried.Clear();
+                _deckTargetPlan.Clear();
                 return _ui.Do(new DeckOp(DeckOpKind.Leave));
-            case RecommendPanel rec:
-            {
-                int targetRank = RoomRank(rec.RoomType);
-                int hero = (int)W.ProtagonistId;
-                for (int i = 0; i < rec.Candidates.Count; i++)
-                {
-                    PersonCardView c = rec.Candidates[i];
-                    if (c.PersonId == hero && rec.RoomType != 5) continue; // 主角留在艦長室
-                    int curRank = 100; // 沒配置
-                    if (_deckSlots?.FirstOrDefault(x => x.PersonId == c.PersonId) is DeckSlotView cur) curRank = RoomRank(cur.RoomType);
-                    if (curRank <= targetRank) continue;
-                    DeckAssignments++;
-                    _autoSailRetryDay = 0; // 甲板換了人：測量員可能有了，自動移動再試
-                    if (_log.Count < 20000) _log.Add($"[甲板] {rec.RoomName} 配置 {c.Name}（{rec.AbilityName} {c.Value}{(curRank < 100 ? "，從別的艙調來" : "")}）");
-                    return _ui.Do(new PanelOp(PanelOpKind.Pick, i), $"推薦 {rec.RoomName}");
-                }
-                if (rec.RoomType == 19 && _deckSlots?.Any(s => s.Slot == rec.Slot && s.PersonId == Uw4Constants.NO_PERSON) == true)
-                {
-                    int person = R.Deck.Unassigned()
-                        .Where(p => p != hero && R.Deck.CheckPlace(p, 19).Ok && R.Deck.AbilityIn(p, 19) >= 150)
-                        .OrderByDescending(p => R.Deck.AbilityIn(p, 19))
-                        .FirstOrDefault(Uw4Constants.NO_PERSON);
-                    if (person != Uw4Constants.NO_PERSON) _staffFallback = (rec.Slot, person);
-                }
+
+            case RecommendPanel:
                 return _ui.Do(new PanelOp(PanelOpKind.Cancel));
-            }
+
             case PersonSelectPanel ps:
             {
-                if (_staffFallback is { } pendingStaff)
+                if (_deckPickUnassigned >= 0)
                 {
-                    if (ps.SelectMode && ps.People.Any(c => c.PersonId == pendingStaff.Person && !c.Assigned))
-                        return _ui.Do(new PanelOp(PanelOpKind.Pick, pendingStaff.Person), "選未配置的參謀");
-                    _staffFallback = null;
-                    return _ui.Do(new PanelOp(PanelOpKind.Cancel));
-                }
-                // 沒有需求能力的艙（單人房、甲板）：有未配置的人才補（挑清單裡第一個未配置的）。
-                int hero = (int)W.ProtagonistId;
-                if (ps.SelectMode)
-                {
-                    for (int i = 0; i < ps.People.Count; i++)
-                    {
-                        PersonCardView c = ps.People[i];
-                        if (c.PersonId == hero || c.Assigned) continue;
-                        if (_deckSlots?.Any(x => x.PersonId == c.PersonId) == true) continue;
-                        DeckAssignments++;
-                        return _ui.Do(new PanelOp(PanelOpKind.Pick, c.PersonId), "補空艙");
-                    }
+                    int pick = _deckPickUnassigned;
+                    _deckPickUnassigned = -1;
+                    if (ps.SelectMode && ps.People.Any(c => c.PersonId == pick && !c.Assigned))
+                        return _ui.Do(new PanelOp(PanelOpKind.Pick, pick), "選未配置夥伴");
                 }
                 return _ui.Do(new PanelOp(PanelOpKind.Cancel));
             }
@@ -1507,9 +1654,6 @@ public sealed partial class PortManager : IYesNoPolicy
                 return _ui.Escape();
         }
     }
-
-    private (int Slot, int Person)? _staffFallback;
-    private IReadOnlyList<DeckSlotView>? _deckSlots;
 
     /// <summary>Phase 4.1：正在甲板穿裝備（人物情報／選物／詳情窗也交給 DeckStep）。</summary>
     public bool EquipBusy => EquipActive || _cureActive;

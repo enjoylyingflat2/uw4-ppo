@@ -41,12 +41,26 @@ public sealed partial class PortManager
         public byte[]? Sail { get; init; }
     }
 
+    public enum RefitIntent { Auto, MerchantCargo, SailsOnly, War }
+
+    /// <summary>上層（宏動作／策略）可明確指定本次進船廠的改造意圖；null／Auto 則依現況自動規劃。</summary>
+    public RefitIntent? ForcedRefitIntent { get; set; }
+
+    /// <summary>上層覆寫戰艦改造門檻與保留金（null＝使用預設值，不再鎖死 60/80 萬）。</summary>
+    public long? WarRefitGoldOverride { get; set; }
+    public long? WarRefitKeepOverride { get; set; }
+
+    /// <summary>商船擴貨艙完成的船數（報告／測試用）。</summary>
+    public int CargoRefits { get; private set; }
+
     private readonly List<int> _refitQueue = new();
     private readonly Dictionary<int, RefitPlan> _refitPlans = new();
     private readonly Dictionary<int, long> _refitDay = new();
+    private readonly Dictionary<int, long> _cargoRefitDay = new();
     private int _refitShip = -1;
     private long _refitKeepGold;
-    private const long SailRefitKeep = 120000;
+    private const long SailRefitKeep = 15000;
+    private const long SailRefitMinGold = 30000;
     private bool _refitMenuTried;
     private readonly int[] _refitClicks = new int[31];
     private int _refitHullClicks;
@@ -83,15 +97,25 @@ public sealed partial class PortManager
         _refitMenuTried = false;
         if (NoRefit || Phase39Flags.P39Off) return;
         if (!FacilityOpen(town, FacilityShipyard) || (W.Towns[town].TownFlags & 4) != 0) return;
-        bool war = WarRefitWanted?.Invoke() == true;
-        // Phase 4.0：追加帆（頂帆、三角帆、船首／船尾帆）每項只要 1,000 金左右、多 1～4 名必要水手，航速大增（逆風長腿、繞好望角）——存款 ≥ 15 萬就先改。
-        if (!Phase40Flags.NoWarRefit && !Phase40Flags.NoSail && !(war && _bs.Gold >= WarRefitGold) && _bs.Gold >= 150000 && _bs.ElapsedDays - _lastSailPlanDay >= 60)
+        RefitIntent intent = ForcedRefitIntent ?? RefitIntent.Auto;
+        bool war = intent == RefitIntent.War || (intent == RefitIntent.Auto && WarRefitWanted?.Invoke() == true);
+
+        // 明確要求商船擴艙，或一般模式尚未要改戰艦時：優先免費／低價把貨艙擴到 5 格（含萬用追加艙 21/22 與伍丁 3 號船兵員室），並順手追加帆。
+        if (intent == RefitIntent.MerchantCargo || (intent == RefitIntent.Auto && !(war && _bs.Gold >= WarRefitGold)))
+        {
+            if (PlanMerchantCargoRefit(town, allowSails: !Phase40Flags.NoSail && _bs.Gold >= SailRefitMinGold,
+                    allowDowngradeWarship: intent == RefitIntent.MerchantCargo))
+                return;
+        }
+        // 僅追加帆（門檻由 15 萬降至 3 萬，每面帆僅約 1,000 金）。
+        if (intent == RefitIntent.SailsOnly || (intent == RefitIntent.Auto && !Phase40Flags.NoWarRefit && !Phase40Flags.NoSail && !(war && _bs.Gold >= WarRefitGold) && _bs.Gold >= SailRefitMinGold && _bs.ElapsedDays - _lastSailPlanDay >= 60))
         {
             PlanSailRefit(town);
             return;
         }
+        if (intent is RefitIntent.MerchantCargo or RefitIntent.SailsOnly) return;
         bool cannonUp = WarConfig && W.Towns[town].MilitaryDev >= 5000 && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) == 2 && s.CannonId < R.Shipyard.AvailableCannonTypesCount(W.Towns[town].MilitaryDev) - 1);
-        if (!war || _bs.Gold < WarRefitGold || (_bs.ElapsedDays - _lastRefitPlanDay < 30 && !cannonUp)) return;
+        if (!war || _bs.Gold < WarRefitGold || (_bs.ElapsedDays - _lastRefitPlanDay < 30 && !cannonUp && intent != RefitIntent.War)) return;
         try
         {
             RuleBook r = R;
@@ -157,7 +181,10 @@ public sealed partial class PortManager
         Ship ship = W.Ships[shipId];
         byte[] cur = ship.RoomTypes;
         bool figure = ShipyardRules.FigureheadOf(ship) != null;
-        var slots = Enumerable.Range(0, cur.Length).Where(i => cur[i] is >= 7 and <= 10 && !(figure && i == 4)).ToList();
+        int sizeClass = r.Ships.SizeClass(ship);
+        // 納入萬用追加艙（房型 21/22；中型格 24 與大型格 30 不可改砲台 8，由 AssignRespectingExtraSlots 嚴格遵守 Core 規則）。
+        var slots = Enumerable.Range(0, cur.Length).Where(i => (cur[i] is >= 7 and <= 10 or 21 or 22) && !(figure && i == 4)).ToList();
+        int maxCannonSlots = slots.Count(i => CanBeCannonSlot(sizeClass, i));
         int n = slots.Count;
         if (n < 6) return null;
         int loaded = ship.CargoSlots.Take(Math.Min(5, CountOf(cur, 10))).Count(c => c.CommodityId != Uw4Constants.NO_COMMODITY);
@@ -185,12 +212,12 @@ public sealed partial class PortManager
         double before = WarRate(ship, cur, ship.CannonId, ship.EquipmentFlags);
         int[] cannons = bestCannon > ship.CannonId ? new[] { bestCannon, ship.CannonId } : new[] { (int)ship.CannonId };
         var options = new List<(byte[] Target, int G, int C, int S, double Rate, double Range)>();
-        for (int g = curG; g <= Math.Min(4, Math.Max(curG, gCap)); g++)
+        for (int g = curG; g <= Math.Min(Math.Min(4, maxCannonSlots), Math.Max(curG, gCap)); g++)
             for (int c = 0; c <= 4; c++)
             {
                 int sup = rest - g - c;
                 if (sup < minSup) continue;
-                byte[] target = Assign(cur, slots, c, g, sup, k);
+                byte[] target = Assign(cur, slots, sizeClass, c, g, sup, k);
                 var tmp = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = (ushort)hull, SailConfig = sail, RoomTypes = target };
                 double range = LeanRange(sup, r.Ships.RequiredCrew(tmp));
                 // Phase 4.1b/4.2：3／4 砲台大船精簡續航約 20.9～21.4 天，原本只對 g==4 放寬到 20 天導致 g==3 被 22 天卡死、全員停在 2 砲台；
@@ -229,11 +256,131 @@ public sealed partial class PortManager
 
     // ───────────────────────── Phase 4.0：戰艦配置與追加帆 ─────────────────────────
 
-    /// <summary>Phase 4.0 戰艦配置要的存款（Phase 3.9 是 100 萬；有地方艦隊穩定金流時 60 萬）。</summary>
-    private long WarRefitGold => Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 600000 : 800000;
+    /// <summary>戰艦配置存款門檻（可由上層覆寫；預設自 80/60 萬放寬為 45/30 萬，避免中前期卡死不敢改戰艦）。</summary>
+    private long WarRefitGold => WarRefitGoldOverride ?? (Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 300000 : 450000);
 
-    /// <summary>戰艦改造後至少留下的錢（主線投資、週轉）。</summary>
-    private long WarRefitKeep => Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 350000 : 500000;
+    /// <summary>戰艦改造後保留週轉金（可由上層覆寫）。</summary>
+    private long WarRefitKeep => WarRefitKeepOverride ?? (Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 150000 : 200000);
+
+    /// <summary>Core RemodelSession.CycleRoom 規則：中型格 24 與大型格 30（追加艙）不可改武裝砲台（8）。</summary>
+    private static bool CanBeCannonSlot(int sizeClass, int slot)
+        => !((sizeClass == 1 && slot == 24) || (sizeClass == 2 && slot == 30));
+
+    /// <summary>
+    /// 商船免費／低價擴貨艙（含萬用追加艙 21/22 與多餘兵員室 7，如伍丁 3 號船 1→4 貨艙 0 金幣）：
+    /// 單船貨艙最多 5 間、不拆物資倉庫（避免長航缺糧）且 Auto 模式下絕不把已改裝的戰艦（≥3 砲台／已裝甲／已戰艦改造）改回商船。
+    /// 可同時加裝便宜追加帆。冪等：已滿 5 格或無法更優則不動。
+    /// </summary>
+    private bool PlanMerchantCargoRefit(int town, bool allowSails, bool allowDowngradeWarship = false)
+    {
+        try
+        {
+            RuleBook r = R;
+            _refitKeepGold = SailRefitKeep;
+            long left = SpendableRefitGold;
+            var notes = new List<string>();
+            foreach (byte id0 in _bs.PlayerFleet.ShipInstanceIds)
+            {
+                if (id0 == Uw4Constants.NO_SHIP || id0 >= W.Ships.Length) continue;
+                int id = id0;
+                if (_cargoRefitDay.TryGetValue(id, out long cd) && _bs.ElapsedDays - cd < 30) continue;
+                Ship ship = W.Ships[id];
+                byte[] cur = ship.RoomTypes;
+                // Auto 模式下，已經改裝成戰艦的船（≥3 砲台、已加裝甲、或已做過戰艦改造）絕不降級改回商船。
+                bool isWarship = CountOf(cur, 8) >= 3 || (ship.EquipmentFlags & 0b1100) != 0 || _refitDay.ContainsKey(id);
+                if (!allowDowngradeWarship && isWarship) continue;
+                int curK = CountOf(cur, 10);
+                if (curK >= 5) continue;
+
+                bool figure = ShipyardRules.FigureheadOf(ship) != null;
+                byte[] target = (byte[])cur.Clone();
+                int k = curK;
+
+                // 只把多餘兵員室（7）與萬用追加艙（21/22）改成貨艙（10），最多至 5 間（不砍現有砲台 8 與物資倉庫 9，保留續航與自衛力）。
+                for (int i = 0; i < target.Length && k < 5; i++)
+                {
+                    if (figure && i == 4) continue;
+                    if (target[i] is 7 or 21 or 22)
+                    {
+                        target[i] = 10;
+                        k++;
+                    }
+                }
+                // 僅當上層明確指定 MerchantCargo 且物資倉富餘（≥4 且轉完精簡續航仍 ≥28 天）時，才額外轉 1 間以上多餘物資倉。
+                if (allowDowngradeWarship)
+                {
+                    int supCount = CountOf(target, 9);
+                    for (int i = 0; i < target.Length && k < 5 && supCount > 3; i++)
+                    {
+                        if (figure && i == 4) continue;
+                        if (target[i] != 9) continue;
+                        var testRooms = (byte[])target.Clone();
+                        testRooms[i] = 10;
+                        var tmp = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = ship.EquipmentFlags, SailConfig = ship.SailConfig, RoomTypes = testRooms };
+                        if (LeanRange(supCount - 1, r.Ships.RequiredCrew(tmp)) >= 28.0)
+                        {
+                            target[i] = 10;
+                            k++;
+                            supCount--;
+                        }
+                    }
+                }
+
+                if (k <= curK) continue;
+
+                // 順手在同一趟造船廠改造加上便宜追加帆（省一次 2 天工期）。
+                byte[] sail = ship.SailConfig;
+                int hull = ship.EquipmentFlags;
+                bool sailUp = false;
+                if (allowSails)
+                {
+                    byte[] candSail = SailUpgrade(ship, out int added);
+                    int candHull = HullSails(ship, hull);
+                    if (added > 0 || candHull != hull)
+                    {
+                        var tmpSail = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = (ushort)candHull, SailConfig = candSail, RoomTypes = target };
+                        if (LeanRange(CountOf(target, 9), r.Ships.RequiredCrew(tmpSail)) >= 20.0)
+                        {
+                            long sailCost;
+                            try { sailCost = RefitPrice(town, ship, new RemodelPlan(candSail, candHull, target, ship.CannonId, ship.Name)); }
+                            catch { sailCost = long.MaxValue; }
+                            if (sailCost <= left)
+                            {
+                                sail = candSail;
+                                hull = candHull;
+                                sailUp = true;
+                            }
+                        }
+                    }
+                }
+
+                long cost;
+                try { cost = RefitPrice(town, ship, new RemodelPlan(sail, hull, target, ship.CannonId, ship.Name)); }
+                catch { continue; }
+                if (cost > left) continue;
+                left -= cost;
+                double rateBefore = WarRate(ship, cur, ship.CannonId, ship.EquipmentFlags);
+                double rateAfter = WarRate(ship, target, ship.CannonId, hull);
+                _refitPlans[id] = new RefitPlan(target, hull, ship.CannonId, cost,
+                    $"商船擴艙 貨艙 {curK}→{k}{(sailUp ? "＋追加帆" : "")}（約 {cost:N0} 金）", rateBefore, rateAfter)
+                { Sail = sailUp ? sail : null };
+                _refitQueue.Add(id);
+                _cargoRefitDay[id] = _bs.ElapsedDays;
+                CargoRefits++;
+                notes.Add($"{_bs.Data.Texts.ShipDisplayName(W, id)} 貨艙 {curK}→{k}（{cost:N0}金）");
+            }
+            if (_refitQueue.Count > 0)
+            {
+                if (_log.Count < 20000) _log.Add($"[商船擴艙] 第 {_bs.ElapsedDays} 天 {_bs.TownName(town)}（金 {_bs.Gold:N0}）規劃：{string.Join("；", notes)}");
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_log.Count < 20000) _log.Add($"[商船擴艙] 規劃例外：{ex.GetType().Name}: {ex.Message}");
+        }
+        return false;
+    }
 
     /// <summary>Phase 4.0 戰艦配置是否生效（關掉＝Phase 3.9 的鎖死配置）。</summary>
     private bool WarConfig => !Phase40Flags.NoWarRefit && !Phase39Flags.P39Off;
@@ -324,22 +471,28 @@ public sealed partial class PortManager
         return WarPower.Rate(dur, WarCrew(cap, CountOf(rooms, 9)), _nav.War.Shell(cannon, rooms));
     }
 
-    /// <summary>把可輪替的艙位分配成 c 兵員室、g 砲台、s 物資倉庫、k 貨艙：原本就是該種類的格子盡量不動。</summary>
-    private static byte[] Assign(byte[] cur, List<int> slots, int c, int g, int s, int k)
+    /// <summary>把可輪替的艙位（含萬用追加艙 21/22）分配成 c 兵員室、g 砲台、s 物資倉庫、k 貨艙：尊重追加艙不可改砲台的 Core 規則。</summary>
+    private static byte[] Assign(byte[] cur, List<int> slots, int sizeClass, int c, int g, int s, int k)
     {
         byte[] t = (byte[])cur.Clone();
         var want = new Dictionary<int, int> { [7] = c, [8] = g, [9] = s, [10] = k };
-        var free = new List<int>();
+        var freeCannon = new List<int>();
+        var freeNoCannon = new List<int>();
         var have = new Dictionary<int, int> { [7] = 0, [8] = 0, [9] = 0, [10] = 0 };
         foreach (int i in slots)
         {
             int ty = cur[i];
-            if (have[ty] < want[ty]) have[ty]++;
-            else free.Add(i);
+            if (ty is >= 7 and <= 10 && have[ty] < want[ty]) have[ty]++;
+            else if (CanBeCannonSlot(sizeClass, i)) freeCannon.Add(i);
+            else freeNoCannon.Add(i);
         }
+        int ci = 0;
+        for (; have[8] < want[8] && ci < freeCannon.Count; have[8]++) t[freeCannon[ci++]] = 8;
+        var freeRest = new List<int>(freeNoCannon);
+        for (int j = ci; j < freeCannon.Count; j++) freeRest.Add(freeCannon[j]);
         int fi = 0;
-        foreach (int ty in new[] { 8, 7, 9, 10 })
-            for (; have[ty] < want[ty] && fi < free.Count; have[ty]++) t[free[fi++]] = (byte)ty;
+        foreach (int ty in new[] { 7, 9, 10 })
+            for (; have[ty] < want[ty] && fi < freeRest.Count; have[ty]++) t[freeRest[fi++]] = (byte)ty;
         return t;
     }
 
@@ -394,10 +547,10 @@ public sealed partial class PortManager
             if (rs.CannonChoices.Contains(plan.Cannon) && plan.Cannon != rs.CannonId) return _ui.Do(new SelectCannon(plan.Cannon), "換砲");
             return _ui.Do(new CancelCannonSelect());
         }
-        // 先點「要減少的種類」的格子（騰出上限），再點其他。
+        // 先點「要減少的種類」的格子（騰出上限），再點其他（追加艙 21/22 → 7 → 8 → 9 → 10 最多需 4～5 下）。
         var order = Enumerable.Range(0, Math.Min(rs.Rooms.Length, plan.Rooms.Length))
-            .Where(i => rs.Rooms[i] != plan.Rooms[i] && _refitClicks[i] < 5)
-            .OrderByDescending(i => CountOf(rs.Rooms, rs.Rooms[i]) - CountOf(plan.Rooms, rs.Rooms[i]))
+            .Where(i => rs.Rooms[i] != plan.Rooms[i] && _refitClicks[i] < 6)
+            .OrderByDescending(i => (rs.Rooms[i] is 21 or 22) ? 0 : CountOf(rs.Rooms, rs.Rooms[i]) - CountOf(plan.Rooms, rs.Rooms[i]))
             .ToList();
         if (order.Count > 0)
         {
