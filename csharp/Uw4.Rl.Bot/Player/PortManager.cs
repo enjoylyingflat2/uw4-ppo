@@ -407,6 +407,9 @@ public sealed partial class PortManager : IYesNoPolicy
     /// <summary>V5.13 刀 2（快閃港內作業）：酒館募水手 ≥2 輪先「請喝酒」（0 天換 2.5 倍募兵速度）＋已富足且非純跑商時略過 TradeBuy 省下 1～2 天／港。</summary>
     public bool FastPortOps { get; set; }
 
+    /// <summary>V5.14 純酒館「請喝酒」加速（0 天換 2.5 倍募兵速度，零現金抽乾風險）。</summary>
+    public bool TavernTreatAll { get; set; }
+
     private bool IsHangzhouMonopolyTarget(int town)
         => W.ProtagonistId == 5 && town == 54 && _bs.Gold >= 260000
         && !_planner.KnownTowns().Any(t => _planner.HasShipyard(t) && W.Towns[t].MilitaryDev >= 7000);
@@ -878,7 +881,7 @@ public sealed partial class PortManager : IYesNoPolicy
                 }
                 if (task == PortTask.Tavern && _recruitPlanned == false)
                 {
-                    if (FastPortOps && !_treatedAllThisVisit)
+                    if ((FastPortOps || TavernTreatAll) && !_treatedAllThisVisit)
                     {
                         int treatCost = W.Towns[Town].EconomyDev / 25 + 100;
                         if (_bs.Gold >= treatCost + 2500 && RecruitRoundsNeeded(treated: false) >= 2)

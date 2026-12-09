@@ -65,7 +65,7 @@ public sealed class RlMacroEnv
     public bool IsDone => _done;
 
     /// <summary>開新局並推進至開局事件後第一個宏決策點（可選 recordTapePath 錄製 ActionTape 供 tape-replay／Godot 錄影）。</summary>
-    public MacroStepResult Reset(int hero, int seed, string? recordTapePath = null, bool preferSchemeB = false, bool contractThrottle = false, bool fastOpeningV58 = false, bool fastPortOps = false, bool fastEconomyReady = false)
+    public MacroStepResult Reset(int hero, int seed, string? recordTapePath = null, bool preferSchemeB = false, bool contractThrottle = false, bool fastOpeningV58 = false, bool fastPortOps = false, bool fastEconomyReady = false, bool tavernTreatAll = false)
     {
         _hero = hero;
         uint rngSeed = (uint)seed * 1000u + (uint)hero;
@@ -80,6 +80,7 @@ public sealed class RlMacroEnv
         _qp.Base.Port.OpeningContractThrottle = contractThrottle;
         _qp.Base.Port.FastOpeningV58 = fastOpeningV58;
         _qp.Base.Port.FastPortOps = fastPortOps;
+        _qp.Base.Port.TavernTreatAll = tavernTreatAll;
         _qp.FastEconomyReady = fastEconomyReady;
         if (hero == 5)
         {

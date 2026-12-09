@@ -25,7 +25,8 @@ public sealed class WoodinGuideTeacher
         bool AggressiveSails = false,
         int FullInvestCooldownDays = 30,
         bool FastPortOps = false,
-        bool FastEconomyReady = false);
+        bool FastEconomyReady = false,
+        bool TavernTreatAll = false);
 
     public static readonly VariantConfig[] Variants =
     [
@@ -71,6 +72,8 @@ public sealed class WoodinGuideTeacher
         new("v513_v19_fastport",        [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, FastPortOps: true),
         // V20：V5.13 三刀合體（刀 1 投資冷卻 150d ＋ 刀 2 快閃港內作業 ＋ 刀 3 鬆綁中後期 EconomyTarget 跑商）
         new("v513_v20_combo",           [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, FullInvestCooldownDays: 150, FastPortOps: true, FastEconomyReady: true),
+        // V21：V5.14 純單變因 1（純酒館「請喝酒」0 天換 2.5 倍募兵速度，零交易抽乾風險！）
+        new("v514_v21_treatonly",       [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, TavernTreatAll: true),
     ];
 
     private readonly VariantConfig _cfg;
@@ -92,6 +95,7 @@ public sealed class WoodinGuideTeacher
     public bool UseFastOpeningV58 => _cfg.UseFastOpeningV58;
     public bool FastPortOps => _cfg.FastPortOps;
     public bool FastEconomyReady => _cfg.FastEconomyReady;
+    public bool TavernTreatAll => _cfg.TavernTreatAll;
 
     public int ChooseAction(MacroStepResult state)
     {

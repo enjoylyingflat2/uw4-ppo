@@ -1,0 +1,41 @@
+{
+  "tag": "v514_v21_unseen",
+  "variant": 21,
+  "seeds": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116],
+  "elapsed_sec": 245.2,
+  "clear_count": 1,
+  "total": 16,
+  "certs_7_7": 1,
+  "certs_ge_6": 9,
+  "min_clear_days": 9818,
+  "med_clear_days": 9818,
+  "med_p1_day": 1336.0,
+  "proof_stats": {
+    "196": {"n": 16, "med": 1336.0, "min": 1117, "med_delta": 1336.0, "min_delta": 1117},
+    "197": {"n": 12, "med": 3137.5, "min": 2054, "med_delta": 911.5, "min_delta": 232},
+    "194": {"n": 13, "med": 4210, "min": 3613, "med_delta": 737, "min_delta": 309},
+    "193": {"n": 13, "med": 6273, "min": 3749, "med_delta": 766, "min_delta": 95},
+    "192": {"n": 9, "med": 4543, "min": 3457, "med_delta": 1780, "min_delta": 333},
+    "198": {"n": 2, "med": 8984.5, "min": 8318, "med_delta": 2133.0, "min_delta": 2018},
+    "195": {"n": 13, "med": 5521, "min": 4320, "med_delta": 1169, "min_delta": 120}
+  },
+  "stops": {"daylim": 12, "clear": 1, "title": 3},
+  "rows": [
+    {"seed": 101, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 339774, "macro_steps": 958, "certs": "6/7", "p1_day": 1247, "proof_days": {"192": 4543, "193": 5801, "194": 4210, "195": 5136, "196": 1247, "197": 3784}, "gold": 419897, "stop": "", "sec": 97},
+    {"seed": 102, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 224532, "macro_steps": 1170, "certs": "1/7", "p1_day": 1272, "proof_days": {"196": 1272}, "gold": 66817, "stop": "", "sec": 91.1},
+    {"seed": 103, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 341586, "macro_steps": 1770, "certs": "6/7", "p1_day": 1216, "proof_days": {"192": 4431, "193": 3749, "194": 3613, "195": 5518, "196": 1216, "197": 2529}, "gold": 9705067, "stop": "", "sec": 137.1},
+    {"seed": 104, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 302442, "macro_steps": 1398, "certs": "6/7", "p1_day": 1362, "proof_days": {"193": 6300, "194": 5997, "195": 5222, "196": 1362, "197": 5688, "198": 8318}, "gold": 4808926, "stop": "", "sec": 112.5},
+    {"seed": 105, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": true, "days": 9818, "steps": 313010, "macro_steps": 996, "certs": "7/7", "p1_day": 1349, "proof_days": {"192": 6754, "193": 4974, "194": 3972, "195": 7403, "196": 1349, "197": 2585, "198": 9651}, "gold": 417851, "stop": "達成官方結局（E114，第 9818 天）", "sec": 92.7},
+    {"seed": 106, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 8546, "steps": 241992, "macro_steps": 1120, "certs": "5/7", "p1_day": 1397, "proof_days": {"193": 6273, "194": 3677, "195": 4627, "196": 1397, "197": 2940}, "gold": 5778363, "stop": "回到標題畫面（第 8546 天）", "sec": 114.3},
+    {"seed": 107, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 304757, "macro_steps": 1199, "certs": "6/7", "p1_day": 1799, "proof_days": {"192": 7288, "193": 8055, "194": 4662, "195": 7551, "196": 1799, "197": 2054}, "gold": 32006, "stop": "", "sec": 106.4},
+    {"seed": 108, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10003, "steps": 291482, "macro_steps": 1011, "certs": "6/7", "p1_day": 1563, "proof_days": {"192": 3593, "193": 5638, "194": 3953, "195": 6972, "196": 1563, "197": 4839}, "gold": 432599, "stop": "", "sec": 96.7},
+    {"seed": 109, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 291915, "macro_steps": 1029, "certs": "4/7", "p1_day": 1830, "proof_days": {"193": 7265, "194": 7170, "196": 1830, "197": 2480}, "gold": 284785, "stop": "", "sec": 92.9},
+    {"seed": 110, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 268180, "macro_steps": 1005, "certs": "6/7", "p1_day": 1196, "proof_days": {"192": 6412, "193": 7035, "194": 5910, "195": 5564, "196": 1196, "197": 6644}, "gold": 498073, "stop": "", "sec": 96.1},
+    {"seed": 111, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 265283, "macro_steps": 1114, "certs": "2/7", "p1_day": 1323, "proof_days": {"195": 4320, "196": 1323}, "gold": 54075, "stop": "", "sec": 93.8},
+    {"seed": 112, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 281035, "macro_steps": 1169, "certs": "6/7", "p1_day": 1691, "proof_days": {"192": 7821, "193": 6129, "194": 3748, "195": 8990, "196": 1691, "197": 3335}, "gold": 15626668, "stop": "", "sec": 108.2},
+    {"seed": 113, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 9594, "steps": 280841, "macro_steps": 977, "certs": "4/7", "p1_day": 1117, "proof_days": {"193": 6701, "194": 5935, "196": 1117, "197": 2054}, "gold": 330695, "stop": "回到標題畫面（第 9594 天）", "sec": 121},
+    {"seed": 114, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 358326, "macro_steps": 1528, "certs": "2/7", "p1_day": 1394, "proof_days": {"195": 5521, "196": 1394}, "gold": 1338508, "stop": "", "sec": 131.7},
+    {"seed": 115, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 8550, "steps": 261896, "macro_steps": 911, "certs": "6/7", "p1_day": 1304, "proof_days": {"192": 3457, "193": 6299, "194": 3928, "195": 4930, "196": 1304, "197": 4810}, "gold": 633963, "stop": "回到標題畫面（第 8550 天）", "sec": 83.4},
+    {"seed": 116, "hero": 5, "variant": 21, "variant_name": "v514_v21_treatonly", "clear": false, "days": 10000, "steps": 298044, "macro_steps": 1185, "certs": "5/7", "p1_day": 1206, "proof_days": {"192": 3737, "193": 5347, "194": 6669, "195": 8048, "196": 1206}, "gold": 207192, "stop": "", "sec": 79.3}
+  ]
+}
