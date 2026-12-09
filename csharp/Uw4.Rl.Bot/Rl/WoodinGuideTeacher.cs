@@ -72,11 +72,23 @@ public sealed class WoodinGuideTeacher
         if (state.Days < _cfg.EarlyTradeMaxDay && state.Gold < _cfg.EarlyTradeGoldTarget && state.Certs == 0)
             return (int)MacroAction.TradeMerchant;
 
-        // 4. 區域加速器（納哥普爾破產合約／順路索法拉 #166 地圖，環境已嚴格檢查可執行性與冷卻）
+        // 4. 關鍵主線夥伴直取（嘉定查理 #21 免去 391 天里斯本繞路；亞力山卓謝爾 #37 秒解地中海＋印度洋）
+        if (mask[(int)MacroAction.RecruitKeyCompanion])
+            return (int)MacroAction.RecruitKeyCompanion;
+
+        // 5. 區域加速器（納哥普爾破產合約連貫執行＋順路索法拉 #166 地圖）
         if (_cfg.UseNagapurAccel && mask[(int)MacroAction.RegionAccelerator])
             return (int)MacroAction.RegionAccelerator;
 
-        // 5. 戰艦升級：第 600 天後已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 前往高武裝軍港改滿
+        // 6. 全帆提速：湊滿 5 艘船且缺帆 ≥ 3 面、續航充裕 → 立刻進船廠加滿追加帆＋全帆甲板提速
+        if (mask[(int)MacroAction.FastSailSprint] && obs[50] >= 0.99f && obs[65] >= 0.55f && obs[66] >= 0.2f && state.Gold >= 80000)
+            return (int)MacroAction.FastSailSprint;
+
+        // 7. 主動籌組地方艦隊（上限 3 支，僅和平期／前 5 證時做，避免干擾終局決戰）
+        if (mask[(int)MacroAction.FormProxyFleet] && obs[54] < 0.59f && state.Certs < 5 && obs[70] < 0.5f)
+            return (int)MacroAction.FormProxyFleet;
+
+        // 8. 戰艦升級：第 600 天後已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 前往高武裝軍港改滿
         float shipRatio = obs[50];
         float rapidRatio = obs[55];
         float warshipRatio = obs[56];

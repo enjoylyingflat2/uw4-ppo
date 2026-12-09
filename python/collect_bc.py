@@ -1,7 +1,7 @@
 """Collect multi-variant WoodinGuideTeacher trajectories into a Masked BC dataset (.npz).
 
 Red-line compliance:
-- Only records observable 64-dim float features, 13-dim bool action masks, and teacher actions.
+- Only records observable 72-dim float features, 16-dim bool action masks, and teacher actions.
 - Zero seed/RngState features; never clones or rolls back world state.
 """
 from __future__ import annotations

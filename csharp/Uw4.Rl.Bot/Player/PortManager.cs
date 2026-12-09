@@ -542,6 +542,13 @@ public sealed partial class PortManager : IYesNoPolicy
                     for (int i = 0; i < _questQueue.Count; i++) _tasks.Enqueue(PortTask.Quest);
                     foreach (PortTask t in rest) _tasks.Enqueue(t);
                 }
+                if (FullInvestTownId == Town && _planner.Share(Town) > 0 && ObtainableSharePoints(Town) > 0 && !_tasks.Contains(PortTask.Invest))
+                {
+                    var rest = _tasks.ToList();
+                    _tasks.Clear();
+                    _tasks.Enqueue(PortTask.Invest);
+                    foreach (PortTask t in rest) _tasks.Enqueue(t);
+                }
             }
         }
         if (_current == null)
@@ -713,7 +720,7 @@ public sealed partial class PortManager : IYesNoPolicy
                     _bs.P41.Add("mil.unlock");
                     if (_amount >= step && _ui.ChooseByText(p, "軍事投資")) return true;
                 }
-                if (_menuPicks == 0 && task == PortTask.Palace && _planner.Contractable(Town)
+                if ((_menuPicks == 0 || (_angryInvest && (W.Towns[Town].TownFlags & 4) == 0)) && task == PortTask.Palace && _planner.Contractable(Town)
                     && UiDriver.FindOption(p, "合約") != null)
                 {
                     _menuPicks++;

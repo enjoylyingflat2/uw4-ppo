@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Uw4.Bot.Rl;
 
 /// <summary>
-/// 平坦離散宏動作空間（Discrete(13)）：上層策略（攻略劇本老師或 MaskablePPO）只決定「做什麼／打哪區／切商戰」，
+/// 平坦離散宏動作空間（Discrete(16)）：上層策略（攻略劇本老師或 MaskablePPO）決定「打哪區／何時跑商／何時組地方艦隊／何時衝帆速／何時收關鍵同伴／何時改戰艦攻港」，
 /// 底層執行器（BasePlayer＋PortManager＋QuestPlayer 葉子執行器）負責「怎麼做到」。
 /// </summary>
 public enum MacroAction
@@ -20,13 +20,16 @@ public enum MacroAction
     FullInvestFocusRegion = 9,  // 在當前主攻大海域單趟買滿 100% 佔有率（含交戰份額）
     AttackFocusForce = 10,      // 對當前主攻大海域阻擋勢力發起攻港開城＋買滿＋清艦
     RushEndingPort = 11,        // 集齊 7/7 霸證後直奔結局港（DeckMode.Sail，先觸發 E113 再直衝巴斯拉 E114）
-    RegionAccelerator = 12,     // 區域加速器（如索法拉預購 #166、納哥普爾破產合約 #76+#39→#42）
+    RegionAccelerator = 12,     // 區域加速器（納哥普爾破產合約 #76+#39→#42、索法拉預購 #166）
+    FormProxyFleet = 13,        // 主動前往和平造船港組成地方艦隊（滾雪球被動金流＋勢力值）
+    FastSailSprint = 14,        // 極速航海模式（DeckMode.Sail＋全艦補滿追加帆，拉升大洋航速並直衝目標）
+    RecruitKeyCompanion = 15,   // 順路直取關鍵速通同伴（吉阿丁 #81 查理 #21 省里斯本 390 天繞路；亞力山卓 #25 謝爾 #37）
 }
 
 public static class MacroSpace
 {
-    public const int ActionCount = 13;
-    public const int ObsDim = 64;
+    public const int ActionCount = 16;
+    public const int ObsDim = 72;
 }
 
 /// <summary>單次宏動作回傳結果（供本機老師、測試與 Python Gymnasium Bridge 共用）。</summary>

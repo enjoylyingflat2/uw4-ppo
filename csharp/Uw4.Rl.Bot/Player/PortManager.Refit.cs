@@ -422,6 +422,28 @@ public sealed partial class PortManager
         return hull;
     }
 
+    /// <summary>回傳目前主力艦隊所有「可安全加裝（不跌破 20 天續航）」船隻尚未加裝的便宜追加帆總數（100% 玩家可觀測）。</summary>
+    public int CountMissingSails()
+    {
+        int missing = 0;
+        RuleBook r = R;
+        foreach (byte id0 in _bs.PlayerFleet.ShipInstanceIds)
+        {
+            if (id0 == Uw4Constants.NO_SHIP || id0 >= W.Ships.Length) continue;
+            Ship ship = W.Ships[id0];
+            byte[] sail = SailUpgrade(ship, out int added);
+            int hull = HullSails(ship, ship.EquipmentFlags);
+            int hullAdd = ((hull & 1) != (ship.EquipmentFlags & 1) ? 1 : 0) + ((hull & 2) != (ship.EquipmentFlags & 2) ? 1 : 0);
+            if (added + hullAdd == 0) continue;
+            var tmp = new Ship { ShipTypeId = ship.ShipTypeId, EquipmentFlags = (ushort)hull, SailConfig = sail, RoomTypes = ship.RoomTypes };
+            double before = LeanRange(CountOf(ship.RoomTypes, 9), r.Ships.RequiredCrew(ship));
+            double after = LeanRange(CountOf(ship.RoomTypes, 9), r.Ships.RequiredCrew(tmp));
+            if (after < Math.Min(20, before) - 0.01) continue;
+            missing += added + hullAdd;
+        }
+        return missing;
+    }
+
     /// <summary>
     /// 只追加帆（艙室、大砲、裝甲不動）：每艘還有可追加的帆、改完精簡續航仍 ≥ Min(20 天, 改造前) 的船都排進改造佇列。
     /// 60 天內只規劃一次。

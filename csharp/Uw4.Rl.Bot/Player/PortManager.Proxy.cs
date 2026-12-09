@@ -101,6 +101,25 @@ public sealed partial class PortManager
         return null;
     }
 
+    /// <summary>上層宏動作（FormProxyFleet）顯式要求本趟優先組建地方艦隊：跳過冷卻、放寬起步門檻至 22 萬／2 艘貨船。</summary>
+    public bool ForcedProxyForm { get; set; }
+
+    /// <summary>供上層觀測與遮罩查詢：目前是否具備組建新地方艦隊的合法條件（空槽、滿 5 船、有空閒提督、存款足夠、且本區非戰區有安全委任港）。</summary>
+    public bool CanFormProxyFleetNow(int here)
+    {
+        if (Phase40Flags.NoProxy || Phase40Flags.ProxyMax <= 0 || _bs.ShipCount < 5) return false;
+        try
+        {
+            int active = ActiveProxyFleets();
+            if (active >= Phase40Flags.ProxyMax || R.Proxy.FreeFleetSlot() < 0 || !R.Proxy.PlayerForceExists) return false;
+            long gate = active == 0 ? 220000L : 340000L + 120000L * (active - 1);
+            if (_bs.Gold < gate) return false;
+            if (PickProxyCommander(out _) < 0) return false;
+            return ProxyTargets(here).Count > 0;
+        }
+        catch { return false; }
+    }
+
     public int ActiveProxyFleets()
     {
         int n = 0;
@@ -271,14 +290,18 @@ public sealed partial class PortManager
         _proxyTargets.Clear();
         _proxyTargetIdx = 0;
         if (Phase40Flags.NoProxy || Phase40Flags.ProxyMax <= 0) return;
-        if (_bs.ElapsedDays < _proxyNextPlanDay || town >= Uw4Constants.TOWN_COUNT) return;
+        if (!ForcedProxyForm && _bs.ElapsedDays < _proxyNextPlanDay) return;
+        if (town >= Uw4Constants.TOWN_COUNT) return;
         if (!FacilityOpen(town, FacilityShipyard) || (W.Towns[town].TownFlags & 4) != 0 || _bs.ShipCount < 5) return;
         try
         {
             RuleBook r = R;
             int active = ActiveProxyFleets();
             if (active >= Phase40Flags.ProxyMax || r.Proxy.FreeFleetSlot() < 0 || !r.Proxy.PlayerForceExists) return;
-            if (_bs.Gold < ProxyGoldGate(active)) return;
+            long gate = ForcedProxyForm
+                ? (active == 0 ? 220000L : 340000L + 120000L * (active - 1))
+                : ProxyGoldGate(active);
+            if (_bs.Gold < gate) return;
             int cmd = PickProxyCommander(out string cnote);
             if (cmd < 0)
             {
@@ -294,7 +317,7 @@ public sealed partial class PortManager
             }
             int docked = r.Shipyard.DockedShips(town).Count(ProxyShipOk);
             int want = Math.Max(0, Math.Min(5, 4) - docked);
-            long keep = Math.Max(SafetyReserve * 2, active == 0 ? 120000 : 200000) + ProxyFleetRules.Deposit;
+            long keep = Math.Max(SafetyReserve * 2, ForcedProxyForm ? (active == 0 ? 60000 : 120000) : (active == 0 ? 120000 : 200000)) + ProxyFleetRules.Deposit;
             long budget = (long)_bs.Gold - keep;
             if (want > 0)
             {
@@ -319,7 +342,8 @@ public sealed partial class PortManager
                     return;
                 }
                 int afford = (int)Math.Min(want, budget / Math.Max(1, pick.Price * 11 / 10));
-                if (docked + afford < 3) return; // 至少 3 艘才組（不然收益太小）
+                int minShips = ForcedProxyForm ? 2 : 3;
+                if (docked + afford < minShips) return;
                 _proxyBuyLeft = afford;
                 _proxyBuyType = pick.ShipTypeId;
                 _proxyBuyCap = pick.Price * 13 / 10;

@@ -1,7 +1,7 @@
 """Gymnasium / MaskablePPO wrapper for Uw4.Rl.Bot macro-bridge (JSON-lines IPC).
 
 Red-line compliance:
-- Strictly communicates via the observable 64-dim float vector and 13-dim bool action mask.
+- Strictly communicates via the observable 72-dim float vector and 16-dim bool action mask.
 - Never reads seed/RngState in policy or obs; never clones or rolls back world state.
 """
 from __future__ import annotations
@@ -15,12 +15,12 @@ import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
-ACTION_COUNT = 13
-OBS_DIM = 64
+ACTION_COUNT = 16
+OBS_DIM = 72
 
 
 class Uw4MacroEnv(gym.Env):
-    """Flat Discrete(13) macro-action Gymnasium environment backed by Uw4.Rl.Bot."""
+    """Flat Discrete(16) macro-action Gymnasium environment backed by Uw4.Rl.Bot."""
 
     metadata = {"render_modes": []}
 
@@ -91,7 +91,7 @@ class Uw4MacroEnv(gym.Env):
         return json.loads(line)
 
     def action_masks(self) -> np.ndarray:
-        """SB3-Contrib MaskablePPO hook: returns boolean array of shape (13,)."""
+        """SB3-Contrib MaskablePPO hook: returns boolean array of shape (16,)."""
         return self._last_mask.copy()
 
     def reset(

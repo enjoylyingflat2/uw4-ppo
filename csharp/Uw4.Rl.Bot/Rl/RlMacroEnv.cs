@@ -37,6 +37,12 @@ public sealed class RlMacroEnv
     private long _lastWarUpgradeDay = -999;
     private long _lastAccelDay = -999;
     private long _sofalaTriedDay = -999;
+    private long _lastProxyFormDay = -999;
+    private long _lastSailSprintDay = -999;
+    private long _lastRecruitDay = -999;
+    private long _charlieTriedDay = -999;
+    private long _sherTriedDay = -999;
+    private int _nagapurStepsTaken;
 
     // 伍丁必留主隊夥伴（Core 查證：#88 米哈易爾、#37 謝爾、#21 查理）
     private static readonly int[] WoodinKeepInFleet = [88, 37, 21];
@@ -93,6 +99,12 @@ public sealed class RlMacroEnv
         _lastWarUpgradeDay = -999;
         _lastAccelDay = -999;
         _sofalaTriedDay = -999;
+        _lastProxyFormDay = -999;
+        _lastSailSprintDay = -999;
+        _lastRecruitDay = -999;
+        _charlieTriedDay = -999;
+        _sherTriedDay = -999;
+        _nagapurStepsTaken = 0;
         _currentTown = _bs.CurrentTown;
         if (_currentTown == Uw4Constants.NO_TOWN) _currentTown = hero == 5 ? 38 : 0;
 
@@ -159,6 +171,7 @@ public sealed class RlMacroEnv
         port.WarRefitKeepOverride = null;
         port.AggressiveFullInvest = false;
         port.FullInvestTownId = null;
+        port.ForcedProxyForm = false;
 
         switch (act)
         {
@@ -219,10 +232,102 @@ public sealed class RlMacroEnv
                 {
                     _lastAccelDay = bs.ElapsedDays;
                     port.DesiredDeckMode = PortManager.DeckMode.Trade;
+                    port.AggressiveFullInvest = true;
                     qp.MacroOverrideGoal = ctx => PickWoodinAcceleratorGoal(ctx);
                     break;
                 }
+            case MacroAction.FormProxyFleet:
+                {
+                    _lastProxyFormDay = bs.ElapsedDays;
+                    port.ForcedProxyForm = true;
+                    port.DesiredDeckMode = PortManager.DeckMode.Trade;
+                    qp.MacroOverrideGoal = ctx => PickProxyShipyardGoal(ctx);
+                    break;
+                }
+            case MacroAction.FastSailSprint:
+                {
+                    _lastSailSprintDay = bs.ElapsedDays;
+                    port.DesiredDeckMode = PortManager.DeckMode.Sail;
+                    port.ForcedRefitIntent = PortManager.RefitIntent.SailsOnly;
+                    qp.MacroOverrideGoal = ctx => PickSailUpgradeGoal(ctx);
+                    break;
+                }
+            case MacroAction.RecruitKeyCompanion:
+                {
+                    _lastRecruitDay = bs.ElapsedDays;
+                    port.DesiredDeckMode = PortManager.DeckMode.Sail;
+                    qp.MacroOverrideGoal = ctx => PickKeyCompanionGoal(ctx);
+                    break;
+                }
         }
+    }
+
+    private GoalDecision? PickProxyShipyardGoal(PlayerContext ctx)
+    {
+        BotSession bs = _bs!;
+        World w = bs.World;
+        int here = ctx.CurrentTown;
+        if (ctx.Planner.HasShipyard(here) && (w.Towns[here].TownFlags & 4) == 0)
+            return null;
+        int bestTown = -1;
+        double bestDays = double.MaxValue;
+        for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < w.Towns.Length; t++)
+        {
+            if (!ctx.Planner.HasShipyard(t) || (w.Towns[t].TownFlags & 4) != 0) continue;
+            double d = ctx.Planner.Days(here, t);
+            if (d <= 25 && d < bestDays)
+            {
+                bestDays = d;
+                bestTown = t;
+            }
+        }
+        if (bestTown < 0) return null;
+        return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, bestTown, bs.TownName(bestTown)), 910, $"前往船廠 {bs.TownName(bestTown)} 籌組地方艦隊加速資金與勢力");
+    }
+
+    private GoalDecision? PickSailUpgradeGoal(PlayerContext ctx)
+    {
+        BotSession bs = _bs!;
+        World w = bs.World;
+        int here = ctx.CurrentTown;
+        if (_qp!.Base.Port.CountMissingSails() < 3 || bs.Gold < 40000) return null;
+        if (ctx.Planner.HasShipyard(here) && (w.Towns[here].TownFlags & 4) == 0)
+            return null;
+        int bestTown = -1;
+        double bestDays = double.MaxValue;
+        for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < w.Towns.Length; t++)
+        {
+            if (!ctx.Planner.HasShipyard(t) || (w.Towns[t].TownFlags & 4) != 0) continue;
+            double d = ctx.Planner.Days(here, t);
+            if (d <= 20 && d < bestDays)
+            {
+                bestDays = d;
+                bestTown = t;
+            }
+        }
+        if (bestTown < 0) return null;
+        return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, bestTown, bs.TownName(bestTown)), 895, $"前往船廠 {bs.TownName(bestTown)} 加滿全隊追加帆提速");
+    }
+
+    private GoalDecision? PickKeyCompanionGoal(PlayerContext ctx)
+    {
+        if (_hero != 5) return null;
+        BotSession bs = _bs!;
+        World w = bs.World;
+        int here = ctx.CurrentTown;
+        // 1. 東南亞嘉定 #81 收查理 #21（免去日後 391 天里斯本 E145 繞路，東亞 E261 直接在旅館 100% 合成！）
+        if (!PersonInPlayerForce(21) && here != 81 && bs.ElapsedDays - _charlieTriedDay >= 150 && (w.Towns[81].TownFlags & 4) == 0 && ctx.Planner.Days(here, 81) <= 35)
+        {
+            _charlieTriedDay = bs.ElapsedDays;
+            return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 81, bs.TownName(81)), 930, "直取嘉定交易所招募查理 #21（省去里斯本繞路）");
+        }
+        // 2. 地中海亞力山卓 #25 收謝爾 #37（需米哈易爾 #88 在隊，解鎖地中海與印度洋關鍵主線）
+        if (PersonInPlayerForce(88) && !PersonInPlayerForce(37) && here != 25 && bs.ElapsedDays - _sherTriedDay >= 180 && (w.Towns[25].TownFlags & 4) == 0 && ctx.Planner.Days(here, 25) <= 45)
+        {
+            _sherTriedDay = bs.ElapsedDays;
+            return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 25, bs.TownName(25)), 930, "直取亞力山卓招募謝爾 #37（解鎖地中海＋印度洋主線）");
+        }
+        return null;
     }
 
     private GoalDecision? PickBestShipyardGoal(PlayerContext ctx)
@@ -374,26 +479,47 @@ public sealed class RlMacroEnv
         World w = bs.World;
         int here = ctx.CurrentTown;
 
-        // 加速器 1：納哥普爾破產合約（限人在印度洋時執行，絕不跨洲拉回！索科特拉 #76 + 亞丁 #39 買滿 100% → 卡利亥特 #42 付 10 萬）
+        // 加速器 1：納哥普爾破產合約（Core 查證 4 步：索科特拉 #76 100% → 亞丁 #39 100% → 達 20 萬進任一非卡利亥特印度洋港觸發 E45(seq 44) → 進卡利亥特 #42 簽約 E46(seq 45)！）
         bool inIndianOcean = here >= 0 && here < Uw4Constants.TOWN_COUNT && TownQueries.RegionOf(w, here) == 3;
         bool nagapurAlive = 14 < w.Forces.Length && w.Forces[14].CapitalTownId != Uw4Constants.NO_TOWN;
         bool atWarNagapur = IsAtWarWith(14);
-        if (inIndianOcean && nagapurAlive && !atWarNagapur && bs.Gold >= 200000)
+        bool e45Done = _qp!.Radar.Live.Completed(44);
+        bool e46Done = _qp.Radar.Live.Completed(45);
+        if (inIndianOcean && nagapurAlive && !atWarNagapur && !e46Done && _nagapurStepsTaken < 12)
         {
             int s76 = ctx.Planner.Share(76);
             int s39 = ctx.Planner.Share(39);
-            if (s76 < 100 && _qp!.Base.Port.ObtainableSharePoints(76) > 0 && here != 76)
+            if (s76 < 100 && bs.Gold >= 90000 && _qp.Base.Port.ObtainableSharePoints(76) > 0 && here != 76)
             {
+                _nagapurStepsTaken++;
                 _qp.Base.Port.FullInvestTownId = 76;
                 return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 76, bs.TownName(76)), 920, "納哥普爾合約加速：前往索科特拉買滿 100%");
             }
-            if (s39 < 100 && _qp!.Base.Port.ObtainableSharePoints(39) > 0 && here != 39)
+            if (s39 < 100 && bs.Gold >= 90000 && _qp.Base.Port.ObtainableSharePoints(39) > 0 && here != 39)
             {
+                _nagapurStepsTaken++;
                 _qp.Base.Port.FullInvestTownId = 39;
                 return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 39, bs.TownName(39)), 920, "納哥普爾合約加速：前往亞丁買滿 100%");
             }
-            if (s76 >= 100 && s39 >= 100 && here != 42)
-                return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 42, bs.TownName(42)), 920, "納哥普爾合約加速：前往卡利亥特簽約觸發破產");
+            if (s76 >= 100 && s39 >= 100 && !e45Done && bs.Gold >= 205000)
+            {
+                // 必須先進一個「非卡利亥特 (#42)」且不等於目前的印度洋港觸發 E45 提案事件！
+                int[] triggerCandidates = [40, 41, 38, 76, 39];
+                int pick = triggerCandidates
+                    .Where(t => t != here && t != 42 && (w.Towns[t].TownFlags & 4) == 0)
+                    .OrderBy(t => ctx.Planner.Days(here, t))
+                    .FirstOrDefault(-1);
+                if (pick >= 0)
+                {
+                    _nagapurStepsTaken++;
+                    return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, pick, bs.TownName(pick)), 920, $"納哥普爾合約加速：進 {bs.TownName(pick)} 觸發 E45 破產提案");
+                }
+            }
+            if (e45Done && !e46Done && bs.Gold >= 110000 && here != 42)
+            {
+                _nagapurStepsTaken++;
+                return new GoalDecision(GoalKind.GoToTown, SeaDestination.Town(w, 42, bs.TownName(42)), 920, "納哥普爾合約加速：進卡利亥特簽約觸發 E46 破產");
+            }
         }
 
         // 加速器 2：索法拉 #34 預購 #166 去帝王清真寺的地圖（2,000 金；靠港時由 PrebuyGuildItems 自動買下）
@@ -518,7 +644,50 @@ public sealed class RlMacroEnv
         obs[61] = PersonInPlayerForce(88) ? 1f : 0f; // 米哈易爾 #88 在隊
         obs[62] = PersonInPlayerForce(37) ? 1f : 0f; // 謝爾 #37 在隊
         obs[63] = PersonInPlayerForce(21) ? 1f : 0f; // 查理 #21 在隊
+
+        // V4 新增 8 維操作狀態觀測（100% 玩家介面可觀測資訊）
+        obs[64] = Math.Clamp((float)qp.Base.Navigator.LongPixelsPerDay / 400f, 0f, 2f);
+        obs[65] = Math.Clamp(qp.Base.Navigator.SailableDays() / 40f, 0f, 2f);
+        obs[66] = Math.Clamp(qp.Base.Port.CountMissingSails() / 15f, 0f, 2f);
+        obs[67] = qp.Base.Port.CanFormProxyFleetNow(here) ? 1f : 0f;
+        obs[68] = ForceAlive(14) ? 1f : 0f; // 納哥普爾 #14 存活
+        obs[69] = Math.Clamp((qp.Base.Planner.Share(76) + qp.Base.Planner.Share(39)) / 200f, 0f, 1f);
+        obs[70] = IsAtWarAny() ? 1f : 0f;
+        obs[71] = Math.Clamp(MaxFocusRivalMilDev(focReg >= 0 ? focReg : CurrentOrFocusRegion()) / 10000f, 0f, 1.5f);
         return obs;
+    }
+
+    private bool IsAtWarAny()
+    {
+        if (_bs == null) return false;
+        World w = _bs.World;
+        int me = w.PlayerForceId;
+        for (int f = 0; f < w.Forces.Length; f++)
+            if (f != me && ForceAlive(f) && IsAtWarWith(f))
+                return true;
+        return false;
+    }
+
+    private float MaxFocusRivalMilDev(int reg)
+    {
+        if (_bs == null || reg < 0 || reg >= 7) return 0f;
+        World w = _bs.World;
+        int me = w.PlayerForceId;
+        int maxMil = 0;
+        for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < w.Towns.Length; t++)
+        {
+            if (!TownQueries.IsActive(w, t) || TownQueries.RegionOf(w, t) != reg) continue;
+            bool hasRival = false;
+            foreach (TownForceShare fs in w.Towns[t].ForceShares)
+                if (fs.ForceId != Uw4Constants.NO_FORCE && fs.ForceId != me && fs.SharePercent > 0 && ForceAlive(fs.ForceId))
+                {
+                    hasRival = true;
+                    break;
+                }
+            if (hasRival && w.Towns[t].MilitaryDev > maxMil)
+                maxMil = w.Towns[t].MilitaryDev;
+        }
+        return maxMil;
     }
 
     private bool PersonInPlayerForce(int pid)
@@ -559,14 +728,38 @@ public sealed class RlMacroEnv
         bool inIndianOcean = here >= 0 && here < Uw4Constants.TOWN_COUNT && TownQueries.RegionOf(bs.World, here) == 3;
         int s76 = qp.Base.Planner.Share(76);
         int s39 = qp.Base.Planner.Share(39);
-        bool nagapurActionable = inIndianOcean && ForceAlive(14) && !IsAtWarWith(14) && bs.Gold >= 200000
-            && ((s76 < 100 && qp.Base.Port.ObtainableSharePoints(76) > 0 && here != 76)
-                || (s39 < 100 && qp.Base.Port.ObtainableSharePoints(39) > 0 && here != 39)
-                || (s76 >= 100 && s39 >= 100 && here != 42));
+        bool e45Done = qp.Radar.Live.Completed(44);
+        bool e46Done = qp.Radar.Live.Completed(45);
+        bool nagapurActionable = inIndianOcean && bs.ShipCount >= 4 && ForceAlive(14) && !IsAtWarWith(14) && !e46Done && _nagapurStepsTaken < 12
+            && ((s76 < 100 && bs.Gold >= 140000 && qp.Base.Port.ObtainableSharePoints(76) > 0 && here != 76)
+                || (s39 < 100 && bs.Gold >= 140000 && qp.Base.Port.ObtainableSharePoints(39) > 0 && here != 39)
+                || (s76 >= 100 && s39 >= 100 && !e45Done && bs.Gold >= 210000)
+                || (e45Done && !e46Done && bs.Gold >= 120000 && here != 42));
         bool sofalaNeed = !qp.Radar.Live.ItemHeld(166) && bs.Gold >= 20000 && here != 34
             && bs.ElapsedDays - _sofalaTriedDay >= 180
+            && bs.ElapsedDays - _lastAccelDay >= 45
             && qp.Base.Planner.Days(here, 34) <= 20;
-        mask[(int)MacroAction.RegionAccelerator] = _hero == 5 && bs.ElapsedDays - _lastAccelDay >= 45 && (nagapurActionable || sofalaNeed);
+        // 納哥普爾合約四步驟連貫執行，上限 12 次防無限迴圈；完成 E46 後立刻停手！
+        mask[(int)MacroAction.RegionAccelerator] = _hero == 5 && (nagapurActionable || sofalaNeed);
+
+        // V4 新增 3 個中粒度主動操作動作遮罩
+        mask[(int)MacroAction.FormProxyFleet] = qp.Base.Port.CanFormProxyFleetNow(here)
+            && bs.ElapsedDays - _lastProxyFormDay >= 90;
+
+        mask[(int)MacroAction.FastSailSprint] = bs.ShipCount >= 4
+            && bs.ElapsedDays - _lastSailSprintDay >= 90
+            && qp.Base.Port.CountMissingSails() >= 3
+            && bs.Gold >= 60000;
+
+        bool needCharlie = !PersonInPlayerForce(21) && here != 81
+            && bs.ElapsedDays - _charlieTriedDay >= 150
+            && (bs.World.Towns[81].TownFlags & 4) == 0 && qp.Base.Planner.Days(here, 81) <= 35;
+        bool needSher = PersonInPlayerForce(88) && !PersonInPlayerForce(37) && here != 25
+            && bs.ElapsedDays - _sherTriedDay >= 180
+            && (bs.World.Towns[25].TownFlags & 4) == 0 && qp.Base.Planner.Days(here, 25) <= 45;
+        mask[(int)MacroAction.RecruitKeyCompanion] = _hero == 5
+            && bs.ElapsedDays - _lastRecruitDay >= 30
+            && (needCharlie || needSher);
 
         return mask;
     }

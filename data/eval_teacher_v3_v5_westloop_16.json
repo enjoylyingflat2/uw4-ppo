@@ -1,0 +1,18 @@
+[
+  {"seed": 1, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 2743, "steps": 75583, "macro_steps": 235, "certs": "1/7", "gold": 1333855, "stop": "回到標題畫面（第 2743 天）", "stop_kind": "back_to_title", "sec": 57.6},
+  {"seed": 2, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": true, "days": 6998, "steps": 206241, "macro_steps": 632, "certs": "7/7", "gold": 1518043, "stop": "達成官方結局（E114，第 6998 天）", "stop_kind": "clear", "sec": 163.3},
+  {"seed": 3, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 259596, "macro_steps": 960, "certs": "6/7", "gold": 10033137, "stop": "", "stop_kind": "day_limit", "sec": 137.1},
+  {"seed": 4, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 327309, "macro_steps": 1058, "certs": "5/7", "gold": 427563, "stop": "", "stop_kind": "day_limit", "sec": 149.3},
+  {"seed": 5, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 331540, "macro_steps": 1041, "certs": "4/7", "gold": 544901, "stop": "", "stop_kind": "day_limit", "sec": 195.2},
+  {"seed": 6, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 252203, "macro_steps": 2052, "certs": "5/7", "gold": 118847, "stop": "", "stop_kind": "day_limit", "sec": 130.2},
+  {"seed": 7, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": true, "days": 7117, "steps": 210406, "macro_steps": 728, "certs": "7/7", "gold": 2976226, "stop": "達成官方結局（E114，第 7117 天）", "stop_kind": "clear", "sec": 136.9},
+  {"seed": 8, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 273739, "macro_steps": 1017, "certs": "6/7", "gold": 1463540, "stop": "", "stop_kind": "day_limit", "sec": 205.9},
+  {"seed": 9, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": true, "days": 8172, "steps": 266831, "macro_steps": 699, "certs": "7/7", "gold": 12534020, "stop": "達成官方結局（E114，第 8172 天）", "stop_kind": "clear", "sec": 181.1},
+  {"seed": 10, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 289174, "macro_steps": 988, "certs": "5/7", "gold": 621496, "stop": "", "stop_kind": "day_limit", "sec": 198.0},
+  {"seed": 11, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 1711, "steps": 48667, "macro_steps": 144, "certs": "0/7", "gold": 344950, "stop": "回到標題畫面（第 1711 天）", "stop_kind": "back_to_title", "sec": 37.3},
+  {"seed": 12, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 264945, "macro_steps": 1315, "certs": "5/7", "gold": 13679793, "stop": "", "stop_kind": "day_limit", "sec": 191.1},
+  {"seed": 13, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 10000, "steps": 314451, "macro_steps": 925, "certs": "5/7", "gold": 15325, "stop": "", "stop_kind": "day_limit", "sec": 139.6},
+  {"seed": 14, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": true, "days": 7944, "steps": 232978, "macro_steps": 813, "certs": "7/7", "gold": 2899109, "stop": "達成官方結局（E114，第 7944 天）", "stop_kind": "clear", "sec": 179.5},
+  {"seed": 15, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": true, "days": 6831, "steps": 205237, "macro_steps": 625, "certs": "7/7", "gold": 6413355, "stop": "達成官方結局（E114，第 6831 天）", "stop_kind": "clear", "sec": 114.5},
+  {"seed": 16, "hero": 5, "variant": 5, "variant_name": "west_loop", "clear": false, "days": 7849, "steps": 252070, "macro_steps": 749, "certs": "4/7", "gold": 546767, "stop": "回到標題畫面（第 7849 天）", "stop_kind": "back_to_title", "sec": 81.5}
+]

@@ -667,7 +667,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
                     focusHad = true;
                 }
                 else if (leaf.Kind == LeafKind.GainShare && leaf.Region is int lr && lr != _focus) continue;
-                else cost += t.Days > 6 ? 250 : 30;
+                else cost += t.Days > 30 && ForcedFocusRegion != null ? 450 : (t.Days > 6 ? 250 : 30);
             }
             t = t with { Cost = cost };
             if (best == null || t.Cost < best.Cost) best = t;
@@ -677,8 +677,9 @@ public sealed partial class QuestPlayer : ITacticalGoal
             if (focusHad) _focusIdleSince = null;
             else _focusIdleSince ??= _bs.ElapsedDays;
         }
-        // 主攻海域沒有任何做得動的葉子（全在冷卻、等錢、等日期）：其他海域的勢力值葉子也可以（照一般成本）。
-        if (_focus >= 0 && !focusHad && (best == null || best.Cost > 200) && fallback != null && (best == null || fallback.Cost < best.Cost)) best = fallback;
+        // 主攻海域沒有任何做得動的葉子：若已資金寬裕且上層顯式指定主攻區，不跨洲拉回 >35 天外的遠港（如從地中海／新大陸倒飛 150 天回巴斯拉 E228）。
+        bool allowFallback = fallback != null && (ForcedFocusRegion == null || _bs.Gold < 300000 || fallback.Days <= 35);
+        if (_focus >= 0 && !focusHad && (best == null || best.Cost > 200) && allowFallback && (best == null || fallback!.Cost < best.Cost)) best = fallback;
         return best;
     }
 
@@ -1377,8 +1378,8 @@ public sealed partial class QuestPlayer : ITacticalGoal
         QuestLeaf leaf = _active;
         _active = null;
         if (LeafDone(leaf)) return;
-        // 衝勢力值：這趟有灌進去（勢力值上升）就算有進展，繼續選它去下一個港，不冷卻。
-        if (leaf.Kind == LeafKind.GainShare && leaf.Region is int rg && Influence.Current(rg) > _influenceAtCommit) return;
+        // 衝勢力值：這趟有灌進去（勢力值上升或剛投入月底轉勢力值的發展度投資）就算有進展，不誤判失敗套 30～60 天冷卻！
+        if (leaf.Kind == LeafKind.GainShare && leaf.Region is int rg && (Influence.Current(rg) > _influenceAtCommit || _lastDevInvestDay >= _activeSince)) return;
         // Phase 4.2e：消滅勢力這趟實際擠了它的市佔（或剛寄出宣戰書）就算有進展，不誤判失敗套 240 天冷卻（修伍丁種子 8 坐擁 846 萬金擠完哈瓦那卻停擺 520 天）。
         if (!Phase42Flags.NoSpareFix && leaf.Kind == LeafKind.DestroyForce && leaf.ForceId is int df
             && ((_lastSqueeze.TryGetValue(df, out long sqd) && sqd >= _activeSince) || (!AtWar(df) && _bs.ElapsedDays - _activeSince <= 2))) return;
@@ -1548,7 +1549,10 @@ public sealed partial class QuestPlayer : ITacticalGoal
                         Influence.Steps(town, leaf.Text, () => ConcentratedBudget, steps, 10);
                         // Phase 4.1e：若全海域已無空額（獨佔完成但勢力值還差），順手在低發展度獨佔港投資發展度衝勢力值。
                         if (steps.Count == before && !Phase41Flags.NoRapidKite && Influence.Options(rg).Count == 0 && InfluenceBudget >= 40000)
+                        {
                             Influence.DevSteps(town, leaf.Text, () => ConcentratedBudget, steps);
+                            if (steps.Count > before) _lastDevInvestDay = _bs.ElapsedDays;
+                        }
                         InfluenceInvestActions += steps.Count - before;
                         break;
                     }
@@ -1738,6 +1742,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
 
     private long _activeSince;
     private int _chaseFiredStep = -999;
+    private long _lastDevInvestDay = -999;
 
     /// <summary>海上換目標：下一個葉子是海面目標就直接去；是港就去那港（太遠時讓導航的緊急改道與港內分段補給處理）；都沒有就回最近已知港。</summary>
     private PlayerAction? Replan()
