@@ -1,40 +1,45 @@
 # UW4_PPO 施工進度（Neon 維護）
 
-- **更新時間**：2026-12-10 01:30 (UTC+8)
-- **目前階段**：**R2 施工第 5 輪（Step 2D：`V5.7d` 追平 12/32 零戰敗 ＋ 未見種子 `101..116` 解謎 ＋ `EarlyLeaveIndia` 純單變因突破）完成！**
-  - **`V5.7d v0`**（[baseline_teacher_v57d_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_woodin_32.json)）：正式追平 `V5.6` 最高通關紀錄 **`12/32 (37.5%)`**，同時達成 **`GO = 0`（零海戰戰敗）**與史上最低超時 **`10` 局**！
-  - **未見種子 `101..116` 實測解謎**（[baseline_teacher_v57d_v0_unseen_16.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_unseen_16.json)）：`1/16` 通關但高達 **`9/16 (56.3%)` 衝到 `≥6/7`**、幾乎零暴斃（僅 `1 title, 1 GO`），13/16 卡在 10,000 天上限——徹底證實沒有對 `1..32` 過擬合，而是整體節奏貼近 10,000 天臨界線。
-  - **純單變因大突破 (`v9` vs `v10`)**：解除老師印度洋 360 天硬鎖（`EarlyLeaveIndia`：收齊米哈易爾＋5 船＋≥14 萬即刻東進）單獨讓通關從 **`3/32 → 8/32 (+5 局)`**、`7/7` 從 **`3 → 9`**、最快 **`-1,083 天`**，且 **`GO = 0, title = 3`**（全專案最低死亡率）！
-  - **三個方向徹底證偽**：`OpeningContractThrottle`（`v7: 6/32`, `v8: 5/32`）與 `FastOpeningV58` 停被動投資/拆砲（`v9: 3/32`）皆造成超時暴增，確定不再走「前期省投資」路線。
+- **更新時間**：2026-12-10 02:10 (UTC+8)
+- **目前階段**：**R2 施工第 6 輪（Step 2E：`V5.9` 七海域分段儀表化 ＋ 根治時間停止 ＋ 144 局單變因對照 ＋ 抓包全專案三大卡死真兇）完成！**
+  - **144 局零時間停止（Repair A 100% 生效）**：讀懂 Core `PalaceRules.cs` L167 怒氣擲骰規則（1 袋每金解怒效率為 20 袋的近 2 倍），0% 佔有率／餘額吃緊改投 1 袋並放寬碼頭受阻上限，5 組共 144 局 `time_stop = 0`！
+  - **未見種子 `101..116` 通關率暴增 4 倍**：`V5.9 v11` 未見種子達成 **`4/16 (25.0%)`**（對照前輪 `1/16`）、`≥6/7 = 9/16 (56.3%)`、`GO = 0`，徹底證實零過擬合。
+  - **Scheme B ＋ `EarlyLeaveIndia` 強互補單變因大爆發**：在 Scheme B 上單獨打開 `EarlyLeaveIndia`（`v59_v6 → v59_v12`）使通關率翻倍（**`5/32 → 10/32`**）、`≥6/7` 達全專案史高 **`18/32`**、第 1 證中位數大幅提速 **`-405 天`（`1,572 → 1,167d`，最快 `912d` 破千！）**；而 `v59_v0` 通關中位數也壓至 **`6,926.5d`**（`v0` 路線首破 7,000 天！）。
+  - **七海域分段 `ProofDays` X 光片大發現**：全 7 海域的**真實單段最小耗時加總僅 `2,456 天`（不到 7 年！）**，但中位數卻被 **三大結構性真兇** 拉爆到 7,000–8,700 天：
+    1. **新大陸 `#198`（佔 14–19 局超時）**：[PortManager.cs](file:///D:/UW4_PPO/csharp/Uw4.Rl.Bot/Player/PortManager.cs#L2101-L2129) `StrongerThanFlagship()` 會把新買的 `can=4` 戰列艦換乘成旗艦，導致 `rapidFleet = false`、攻城武裝上限從 `10,000` 跌回 `6,000`，手握 1,433 萬金＋3 艘連射砲 `#5` 頂級戰艦卻永久卡死在 6,944 武裝的新大陸港外！
+    2. **東亞 `#197`（單段最小 `170d` → 中位數暴漲 8 倍成 `1,409d`）**：海上追艦 `E6`（佐伯）空追 8 次浪費 350+ 天，且 `DevSteps` 因 `Influence.Options(rg).Count == 0` 門檻過嚴導致東亞 1,834 分（差 166 分破 2,000）卡死。
+    3. **450 天強制換區跨半地球折返 ＋ 16–26 天短續航繞港**：大船水手 369–587 人但物資倉不足導致全程每 13–25 天觸發 `[防餓死]` 繞港。
 - **使用 Core commit**：`74cc4ad811c44da8f1a50d8e64bea7d22b667535`（`origin/core-audit`，`D:\UW4_PPO_core` 唯讀 worktree；[CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)）
-- **目前 agy 額度**：`acc1`（運作順暢；`acc3` 約 01:30 重置 5 小時額度備用）。
-- **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（驗證 Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均回復 `重新連線` ✅）。
+- **目前 agy 額度**：`acc1`（運作順暢；`acc3` 5 小時額度已過重置時間備用）。
+- **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（已驗證 Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均回復 `重新連線` ✅）。
 
 ---
 
-## 1. 本輪 6 組 Colab 單變因對照表（Core `74cc4ad8`）
+## 1. 本輪 5 組 144 局 Colab 單變因對照表（Core `74cc4ad8`）
 
-| 版本／變體 | 種子集 | 檔案 | 通關數 | `7/7` | `≥6/7` | `GO` | 回標題 | 超時 | 時間停止 | 最快 | 通關中位 |
+| 版本／變體 | 種子集 | 檔案 | 通關數 | `≥6/7` | `GO` | 回標題 | 超時 | 時間停止 | 最快 | 通關中位 | **第 1 證中位** |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`V5.6 v0`（舊冠軍）** | `1..32` | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **12/32** | 12 | **19** | 2 | 6 | 12 | 0 | 5,569d | **7,343d** |
-| **`V5.7_clean v0`** | `1..32` | [baseline_teacher_v57_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v0_woodin_32.json) | 11/32 | 11 | 15 | **0** | 9 | 12 | 0 | **5,101d** | 7,747d |
-| **`V5.7d v0`（新基準！）** | `1..32` | [baseline_teacher_v57d_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_woodin_32.json) | **12/32** | 12 | 16 | **0** | 8 | **10** | 2 | 6,414d | 7,613.5d |
-| `V5.7d v0`（未見） | `101..116` | [baseline_teacher_v57d_v0_unseen_16.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_unseen_16.json) | 1/16 | 1 | **9/16** | 1 | **1** | 13 | 0 | 9,596d | 9,596d |
-| `V5.7d v7`（方案B+節流） | `1..32` | [baseline_teacher_v57d_v7_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v7_woodin_32.json) | 6/32 | 6 | 12 | 2 | 4 | 17 | 3 | 6,813d | 8,995.5d |
-| `V5.7d v8`（v0+節流） | `1..32` | [baseline_teacher_v57d_v8_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v8_woodin_32.json) | 5/32 | 5 | 13 | 1 | 4 | 21 | 1 | 5,509d | 8,076d |
-| `V5.8a v9`（v0+拆砲停被投） | `1..32` | [baseline_teacher_v58a_v9_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v58a_v9_woodin_32.json) | 3/32 | 3 | 15 | 1 | **4** | 24 | 0 | 8,375d | 8,641d |
-| **`V5.8b v10`（v9+EarlyLeaveIndia）** | `1..32` | [baseline_teacher_v58b_v10_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v58b_v10_woodin_32.json) | **8/32 (+5!)** | **9/32** | **17** | **0** | **3!!** | 21 | 0 | 7,292d | 8,397d |
+| `V5.7d v0`（前輪冠軍） | `1..32` | [baseline_teacher_v57d_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_woodin_32.json) | **12/32** | 16 | **0** | 8 | **10** | 2 | 6,414d | 7,613.5d | — |
+| `V5.9 v0`（Repair A/B） | `1..32` | [baseline_teacher_v59_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v59_v0_woodin_32.json) | 8/32 | 14 | 1 | 6 | 17 | **0** | **6,287d** | **6,926.5d** | 1,341.0d |
+| `V5.9 v11`（v0 + EarlyLeaveIndia） | `1..32` | [baseline_teacher_v59_v11_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v59_v11_woodin_32.json) | 7/32 | 15 | 1 | **4** | 20 | **0** | 6,944d | 7,350.0d | 1,368.0d |
+| `V5.9 v6`（Scheme B） | `1..32` | [baseline_teacher_v59_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v59_v6_woodin_32.json) | 5/32 | 14 | 5 | 6 | 16 | **0** | 7,078d | 7,410.0d | 1,572.0d |
+| **`V5.9 v12`（Scheme B + EarlyLeaveIndia）** | `1..32` | [baseline_teacher_v59_v12_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v59_v12_woodin_32.json) | **10/32 (+5!)** | **18 (史高)** | 2 | **4** | 16 | **0** | 6,671d | 8,706.0d | **1,167.0d** |
+| **`V5.9 v11`（未見種子！）** | `101..116` | [baseline_teacher_v59_v11_unseen_16.json](file:///D:/UW4_PPO/data/baseline_teacher_v59_v11_unseen_16.json) | **4/16 (4倍!)** | **9/16** | **0** | **3** | 9 | **0** | 7,819d | 8,843.0d | 1,400.5d |
 
-詳見 [03_實驗紀錄.md](file:///D:/UW4_PPO/docs/study/03_實驗紀錄.md) 第 8 節。
+完整七海域單段耗時分析見 [03_實驗紀錄.md](file:///D:/UW4_PPO/docs/study/03_實驗紀錄.md) 第 9 節。
 
 ---
 
-## 2. 下一輪計畫（R2 Step 2E：直衝 `15+/32` 並猛壓開局與非洲 2,000 天瓶頸！）
+## 2. 下一輪計畫（R2 Step 2F：直搗三大世紀真兇，衝擊 `18+/32` 與 `< 5,500d` 中位數！）
 
-1. **純單變因王炸組合：`V5.7d v0` + `EarlyLeaveIndia`（不混入任何已證偽的停投資/拆砲！）+ `EventBackView` 連彈住旅館修補**：
-   - `EarlyLeaveIndia` 在 `v9 → v10` 單獨帶來 +5 局通關、-1,083d、0 GO、3 title；
-   - `EventBackView` 連彈修補（進碼頭連彈 ≥3 次自動住旅館推進月結）可直接救回 `V5.7d v0` 的 2 局時間停止（`s=11, s=21`）；
-   - 在 Page 1 (`1..32`) 與 Page 3 (`101..116`) 同步驗證是否正式突破 `V5.6 (12/32)` 並把未見種子 8 局 `6/7 超時` 轉正通關！
-2. **單變因驗證「非洲加速（砍掉 849–1,505 天黑洞）」**：
-   - 針對本輪 `s=1 / s=3` 剖面抓出的兩大時間黑洞：① 東南亞/印度洋期提早繞西去非洲索法拉買 `#166` 地圖（浪費 104 天）；② 非洲勢力值（`376–542d`）與索法拉遺跡（`192–293d`）重複來回，設計純淨的「按路線順序預購 `#166`＋非洲一趟買滿大港」在 Page 2 同步跑 32 種子對照。
-3. **一旦規則老師在 `1..32` 突破 `15+/32` 且中位數顯著壓進 `< 6,500 天`、未見種子穩定通關，隨即重啟 Stage C PPO 訓練**（用高勝率速通軌跡做 Masked BC 暖啟動，告別零正樣本！）。
+1. **單變因手術 #1（新大陸 `#198` 旗艦連射砲 `#5` 降級死鎖）**：
+   - 修正 `PortManager.StrongerThanFlagship()`：已裝 3 砲台連射砲 `#5` 的大型旗艦絕不降級換乘給 `can < 5` 的新船；反之若旗艦 `can < 5` 而僚艦已有 3 砲台 `#5` 大船，立即在碼頭換回旗艦！
+   - 同步在 `RlMacroEnv` / `WoodinGuideTeacher` 補上「旗艦未裝 `#5`（或 `rapid < 4`）」即觸發 `UpgradeWarFleet`，徹底消滅「手握千萬金卻卡在 6,000 城防上限」的 14–19 局超時黑洞！
+2. **單變因手術 #2（東亞 `#197` 1,409d → 350d 提速）**：
+   - 放寬 `QuestPlayer.cs` L1571 `DevSteps` 觸發條件：當海域內尚有獨佔港且 `InfluenceBudget >= 80,000`、而其他有空額的港在冷卻中或無法推進時，允許直接用獨佔港商業/軍事發展度投資把最後 100–300 點勢力值推進 2,000（解鎖 `s=32` 等 8,500 天卡死！）；
+   - 改善 `ChaseFleet`（特別是東亞 `E6` 佐伯）：連續找不到目標 3 次後拉長冷卻（如 90 天）讓位給東亞勢力值與其他必經線，不再原地空追 350–500 天！
+3. **三支 Colab 同步單變因驗證（`V5.10`）**：
+   - **Page 1 (`Acc2`)**：`V5.10 v12`（Scheme B + EarlyLeaveIndia + 手術 #1/#2，`1..32`）— 衝擊 `16–20/32`＋`med < 6,000d`！
+   - **Page 2 (`Acc1`)**：`V5.10 v0`（v0 底 + 手術 #1/#2，`1..32`）— 雙基底交叉確認提昇純度！
+   - **Page 3 (`Acc0`)**：`V5.10 v12` 未見種子 `101..116` — 驗證泛化通關率突破 `8+/16`！
+4. **緊接 Step 2G（衝向 ≤ 3,650 天速通門檻）**：當 7 海域卡死解除後，專攻「開局 → 第 1 證（`1,167d → ≤ 650d`）」、「35–45 天大洋續航（消滅 `[防餓死]` 繞港）」與「取消過早 450 天跨洲折返」，並啟動 Stage C PPO 訓練！

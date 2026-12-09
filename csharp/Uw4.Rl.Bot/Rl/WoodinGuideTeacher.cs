@@ -45,6 +45,10 @@ public sealed class WoodinGuideTeacher
         new("v58a_hybrid",          [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseFastOpeningV58: true),
         // V10：V5.8b 融合＋解除印度洋 360 天硬鎖（收完米哈易爾＋5 船＋≥14 萬即刻東進東南亞衝第 1 證！）
         new("v58b_hybrid_early_sea",[4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseFastOpeningV58: true, EarlyLeaveIndia: true),
+        // V11：V5.9 王炸單變因 1（純 V5.7d V0 冠軍底＋EarlyLeaveIndia，不含 V5.8 副作用！）
+        new("v59_v0_early_india",   [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, EarlyLeaveIndia: true),
+        // V12：V5.9 王炸單變因 2（純方案 B 6,764d 最佳中位數底＋EarlyLeaveIndia！）
+        new("v59_scheme_b_early_india", [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true, EarlyLeaveIndia: true),
     ];
 
     private readonly VariantConfig _cfg;

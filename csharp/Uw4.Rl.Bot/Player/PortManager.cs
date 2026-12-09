@@ -613,9 +613,9 @@ public sealed partial class PortManager : IYesNoPolicy
                 if (!Phase42Flags.NoEscape42 && _pierBounces >= 2)
                 {
                     long milStep = Math.Max(1, R.Palace.MilitaryStep(Town));
-                    // Phase 4.2e：怒氣港碼頭被劇情事件擋住出不了港（伍丁種子 5 第 7158 天杭州只剩 39,695 金 < 護欄+5袋）→
-                    // 豁免經濟護欄，只要現金還買得起 1 袋軍事投資就進王宮／總督府解怒脫困，絕不卡在碼頭時間停止。
-                    if (!_palaceBlockedHere && _angryTries < 16 && (W.Towns[Town].TownFlags & 4) != 0 && (FacilityOpen(Town, 6) || FacilityOpen(Town, 7)) && _bs.Gold >= milStep)
+                    // Phase 4.2e + V5.9 Repair A：怒氣港碼頭被劇情事件擋住出不了港 →
+                    // 豁免經濟護欄，且放寬 _angryTries 上限至 120（搭配 1 袋省錢解怒），絕不把錢燒乾卡在碼頭時間停止。
+                    if (!_palaceBlockedHere && _angryTries < 120 && (W.Towns[Town].TownFlags & 4) != 0 && (FacilityOpen(Town, 6) || FacilityOpen(Town, 7)) && _bs.Gold >= milStep)
                     {
                         _angryInvest = true;
                         _tasks.Enqueue(PortTask.Palace);
@@ -744,13 +744,19 @@ public sealed partial class PortManager : IYesNoPolicy
                     _amountWhy = qs.Kind == QuestStepKind.Contract ? "主線合約" : "主線軍事投資";
                     if (_ui.ChooseByText(p, qs.Kind == QuestStepKind.Contract ? "合約" : "軍事投資")) return true;
                 }
-                if (_menuPicks < 10 && task == PortTask.Palace && _angryInvest && _angryTries < 14 && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
+                int maxAngryTries = _pierBounces >= 2 ? 120 : 14;
+                int maxAngryPicks = _pierBounces >= 2 ? 40 : 10;
+                if (_menuPicks < maxAngryPicks && task == PortTask.Palace && _angryInvest && _angryTries < maxAngryTries && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
                 {
                     _menuPicks++;
                     _angryTries++;
                     long step = Math.Max(1, R.Palace.MilitaryStep(Town));
                     long avail = !Phase42Flags.NoEscape42 && _pierBounces >= 2 ? _bs.Gold : AboveReserve;
-                    _amount = (int)Math.Min(int.MaxValue, Math.Min(step * 20, avail / step * step));
+                    // V5.9 Repair A：Core 怒氣擲骰為 amount/step >= NextRand(100)：1 袋 2%（每袋 2.0%）、20 袋 21%（每袋 1.05%）。
+                    // 當我方在此港 0% 佔有率（多投不漲佔有率）或可用現金不足 40 袋時，改投 1 袋省將近一半金錢並避免 5 輪燒乾破產死鎖。
+                    bool useOneBag = _planner.Share(Town) <= 0 || avail < step * 40;
+                    long bags = useOneBag ? (avail >= step ? 1 : 0) : Math.Min(20, avail / step);
+                    _amount = (int)Math.Min(int.MaxValue, bags * step);
                     _amountWhy = "解除怒氣軍事投資";
                     AngryInvests++;
                     if (_amount >= step && _ui.ChooseByText(p, "軍事投資")) return true;

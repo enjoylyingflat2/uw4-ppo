@@ -150,6 +150,9 @@ switch (command)
                 Console.Error.WriteLine("LastDiagnostics:\n" + string.Join("\n", qp.Diagnostics.TakeLast(15)));
                 Console.Error.WriteLine("LastCombatNotes:\n" + string.Join("\n", qp.Log.Where(l => l.Contains("[作戰]")).TakeLast(15)));
             }
+            var proofDaysMap = env.Quest?.ProofDays.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value)
+                ?? new Dictionary<string, long>();
+            long? p1Day = env.Quest?.ProofDays.Count > 0 ? env.Quest.ProofDays.Values.Min() : (long?)null;
             var summary = new
             {
                 seed,
@@ -161,6 +164,8 @@ switch (command)
                 steps = st.Steps,
                 macro_steps = macroSteps,
                 certs = $"{st.Certs}/7",
+                p1_day = p1Day,
+                proof_days = proofDaysMap,
                 gold = st.Gold,
                 stop = st.StopReason,
                 sec = Math.Round(sw.Elapsed.TotalSeconds, 1),

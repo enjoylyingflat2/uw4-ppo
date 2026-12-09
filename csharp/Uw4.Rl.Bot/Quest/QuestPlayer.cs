@@ -285,6 +285,12 @@ public sealed partial class QuestPlayer : ITacticalGoal
                     return st0 with { X = qx, Y = qy };
                 }
             case LeafKind.BuyGuildItem when leaf.Town is int gt:
+                // V5.9 Repair B：伍丁開局／東南亞／東亞階段不專程西航 100+ 天繞去非洲索法拉買 #166（巴斯拉遺跡地圖），
+                // 等環球圈自然抵達非洲（ForcedFocusRegion == 2）、中後期（已 ≥ 4 證）或人本就在 15 天內時再順手買。
+                if (_hero == 5 && leaf.ItemId == 166 && ForcedFocusRegion != 2 && ProofDays.Count < 4)
+                {
+                    if (TownTarget(gt, 5) is Target t166 && t166.Days > 15) return null;
+                }
                 return Spendable >= leaf.Gold ? TownTarget(gt, 5) : null;
             case LeafKind.ExploreRuin when leaf.Town is int rt:
                 return TownTarget(rt);

@@ -1,0 +1,41 @@
+{
+  "tag": "v59_v11_unseen16",
+  "variant": 11,
+  "seeds": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116],
+  "elapsed_sec": 1549.8,
+  "clear_count": 4,
+  "total": 16,
+  "certs_7_7": 4,
+  "certs_ge_6": 9,
+  "min_clear_days": 7819,
+  "med_clear_days": 8843.0,
+  "med_p1_day": 1400.5,
+  "proof_stats": {
+    "196": {"n": 16, "med": 1400.5, "min": 1106},
+    "197": {"n": 12, "med": 4061.5, "min": 1911},
+    "194": {"n": 16, "med": 4568.5, "min": 3039},
+    "193": {"n": 14, "med": 6788.0, "min": 4376},
+    "192": {"n": 12, "med": 6293.0, "min": 3390},
+    "198": {"n": 5, "med": 8641, "min": 6683},
+    "195": {"n": 14, "med": 7124.5, "min": 3508}
+  },
+  "stops": {"daylim": 9, "clear": 4, "title": 3},
+  "rows": [
+    {"seed": 101, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 291613, "macro_steps": 1066, "certs": "5/7", "p1_day": 1398, "proof_days": {"192": 9209, "193": 8368, "194": 8722, "195": 8571, "196": 1398}, "gold": 440808, "stop": "", "sec": 177.9},
+    {"seed": 102, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": true, "days": 9346, "steps": 317511, "macro_steps": 830, "certs": "7/7", "p1_day": 1550, "proof_days": {"192": 6252, "193": 7296, "194": 5433, "195": 6533, "196": 1550, "197": 6784, "198": 9077}, "gold": 1029383, "stop": "達成官方結局（E114，第 9346 天）", "sec": 176.9},
+    {"seed": 103, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 307714, "macro_steps": 1028, "certs": "6/7", "p1_day": 1521, "proof_days": {"192": 5188, "193": 6376, "194": 4847, "195": 5703, "196": 1521, "198": 8661}, "gold": 12173633, "stop": "", "sec": 200},
+    {"seed": 104, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": true, "days": 8788, "steps": 270062, "macro_steps": 832, "certs": "7/7", "p1_day": 1904, "proof_days": {"192": 8513, "193": 4376, "194": 3903, "195": 8771, "196": 1904, "197": 3453, "198": 6683}, "gold": 7856663, "stop": "達成官方結局（E114，第 8788 天）", "sec": 184.9},
+    {"seed": 105, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": true, "days": 8898, "steps": 264385, "macro_steps": 825, "certs": "7/7", "p1_day": 1124, "proof_days": {"192": 3390, "193": 7159, "194": 5667, "195": 8885, "196": 1124, "197": 6838, "198": 8641}, "gold": 1312979, "stop": "達成官方結局（E114，第 8898 天）", "sec": 255.5},
+    {"seed": 106, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 7265, "steps": 218294, "macro_steps": 744, "certs": "3/7", "p1_day": 1626, "proof_days": {"194": 4980, "195": 7036, "196": 1626}, "gold": 229550, "stop": "回到標題畫面（第 7265 天，海戰中）", "sec": 147.6},
+    {"seed": 107, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 344236, "macro_steps": 953, "certs": "6/7", "p1_day": 1126, "proof_days": {"192": 4067, "193": 7300, "194": 5904, "195": 8066, "196": 1126, "197": 6330}, "gold": 292260, "stop": "", "sec": 210.2},
+    {"seed": 108, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": true, "days": 7819, "steps": 254283, "macro_steps": 752, "certs": "7/7", "p1_day": 1403, "proof_days": {"192": 5662, "193": 6599, "194": 4194, "195": 7213, "196": 1403, "197": 4001, "198": 7724}, "gold": 1379032, "stop": "達成官方結局（E114，第 7819 天）", "sec": 156.9},
+    {"seed": 109, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 6514, "steps": 190491, "macro_steps": 609, "certs": "4/7", "p1_day": 1260, "proof_days": {"192": 6150, "194": 3876, "196": 1260, "197": 2868}, "gold": 4387038, "stop": "回到標題畫面（第 6514 天）", "sec": 159.7},
+    {"seed": 110, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 300110, "macro_steps": 1004, "certs": "5/7", "p1_day": 1397, "proof_days": {"193": 7448, "194": 8618, "195": 8278, "196": 1397, "197": 6322}, "gold": 2891581, "stop": "", "sec": 209},
+    {"seed": 111, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 338878, "macro_steps": 949, "certs": "6/7", "p1_day": 1586, "proof_days": {"192": 6362, "193": 5057, "194": 3475, "195": 6629, "196": 1586, "197": 2593}, "gold": 55021, "stop": "", "sec": 200.5},
+    {"seed": 112, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 349341, "macro_steps": 1141, "certs": "4/7", "p1_day": 1163, "proof_days": {"193": 5104, "194": 4633, "196": 1163, "197": 4122}, "gold": 4326511, "stop": "", "sec": 286.5},
+    {"seed": 113, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 336091, "macro_steps": 1180, "certs": "6/7", "p1_day": 1832, "proof_days": {"192": 6334, "193": 6839, "194": 3039, "195": 3508, "196": 1832, "197": 1911}, "gold": 112439, "stop": "", "sec": 169},
+    {"seed": 114, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 7922, "steps": 227009, "macro_steps": 773, "certs": "5/7", "p1_day": 1301, "proof_days": {"193": 6737, "194": 3727, "195": 4907, "196": 1301, "197": 5879}, "gold": 1534172, "stop": "回到標題畫面（第 7922 天）", "sec": 176.9},
+    {"seed": 115, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 335304, "macro_steps": 936, "certs": "6/7", "p1_day": 1106, "proof_days": {"192": 8894, "193": 4690, "194": 4504, "195": 9561, "196": 1106, "197": 2588}, "gold": 7325536, "stop": "", "sec": 188.4},
+    {"seed": 116, "hero": 5, "variant": 11, "variant_name": "v59_v0_early_india", "clear": false, "days": 10000, "steps": 314853, "macro_steps": 932, "certs": "5/7", "p1_day": 1737, "proof_days": {"192": 6997, "193": 7425, "194": 4221, "195": 5159, "196": 1737}, "gold": 103122, "stop": "", "sec": 101.9}
+  ]
+}
