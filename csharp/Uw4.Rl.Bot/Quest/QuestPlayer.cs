@@ -746,8 +746,50 @@ public sealed partial class QuestPlayer : ITacticalGoal
     /// <summary>
     /// 每天檢查一次主攻海域：證到手 → 換下一個；子樹無進展或連續無可做葉子 → 暫停並切換下一個（Phase 4.3 由 150/600 天縮短為 45/240 天，壓縮全局空轉）。
     /// </summary>
+    /// <summary>RL 宏動作覆寫：強制主攻指定大海域（0..6），跳過舊 Bot 的 210 天停攻懲罰與自動亂切海域。</summary>
+    public int? ForcedFocusRegion { get; set; }
+
+    /// <summary>RL 宏動作覆寫：強制把本次港內決策交給商船跑商（TradeAndGrowGoal）。</summary>
+    public bool MacroYieldToTrade { get; set; }
+
+    /// <summary>RL 宏動作覆寫：在 Evaluate 最前面插入顯式宏目標（例如改戰艦、單趟買滿、攻港、直奔結局港、加速器）。</summary>
+    public Func<PlayerContext, GoalDecision?>? MacroOverrideGoal { get; set; }
+
+    /// <summary>RL 宏動作覆寫：集齊 7/7 霸證直奔結局港時，壓掉非結局的換砲遠征與召回插隊。</summary>
+    public bool SuppressNonEndingWork { get; set; }
+
+    /// <summary>目前主攻大海域編號（唯讀觀測用，-1 表示未定）。</summary>
+    public int CurrentFocusRegion => _focus;
+
+    /// <summary>是否已取得指定大海域（0..6）的霸者之證（唯讀觀測用）。</summary>
+    public bool IsProofHeld(int region) => ProofHeld(region);
+
+    /// <summary>已取得的霸者之證數量（0..7）。</summary>
+    public int HeldProofCount => Enumerable.Range(0, Radar.Proofs.Count).Count(ProofHeld);
+
+    /// <summary>清除指定大海域葉子的冷卻（宏動作顯式切換焦點時，不再被舊 Bot 120～210 天硬冷卻卡死）。</summary>
+    public void ClearRegionCooldowns(int region)
+    {
+        _focusBan.Remove(region);
+        _cooldown.Clear();
+        _hardCooldown.Clear();
+    }
+
     private void UpdateFocus(int here, RadarResult r)
     {
+        if (ForcedFocusRegion is int forced && forced >= 0 && forced < Radar.Proofs.Count)
+        {
+            _focusBan.Remove(forced);
+            if (_focus != forced)
+            {
+                _focus = forced;
+                _focusSince = _bs.ElapsedDays;
+                _focusProgressDay = _bs.ElapsedDays;
+                _focusSig = FocusSig(forced, r);
+                _focusIdleSince = null;
+            }
+            return;
+        }
         long day = _bs.ElapsedDays;
         if (_focusCheckDay == day && (_focus < 0 || !ProofHeld(_focus))) return;
         _focusCheckDay = day;
@@ -906,9 +948,11 @@ public sealed partial class QuestPlayer : ITacticalGoal
             Combat.Clear();
         }
         // 錢太少：先讓跑商撐住（存錢也是 HTN 的一個子任務）。
-        if (_bs.Gold < 6000) return Yield("錢少於 6000，先跑商");
-        if (RecallTrip(here) is GoalDecision rc) return rc;
-        if (!(!Phase44Flags.NoRush44 && EndgameRush) && GunHunt(here) is GoalDecision gh) return gh;
+        if (_bs.Gold < 6000 && !SuppressNonEndingWork) return Yield("錢少於 6000，先跑商");
+        if (MacroOverrideGoal?.Invoke(ctx) is GoalDecision mg) return mg;
+        if (MacroYieldToTrade && !SuppressNonEndingWork) return Yield("Macro: TRADE_MERCHANT");
+        if (!SuppressNonEndingWork && RecallTrip(here) is GoalDecision rc) return rc;
+        if (!SuppressNonEndingWork && !(!Phase44Flags.NoRush44 && EndgameRush) && GunHunt(here) is GoalDecision gh) return gh;
         Target? t = Choose(here, atSea: false);
         if (t != null && !Ready(t))
         {

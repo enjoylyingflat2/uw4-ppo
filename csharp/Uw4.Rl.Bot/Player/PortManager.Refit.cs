@@ -256,11 +256,11 @@ public sealed partial class PortManager
 
     // ───────────────────────── Phase 4.0：戰艦配置與追加帆 ─────────────────────────
 
-    /// <summary>戰艦配置存款門檻（可由上層覆寫；預設自 80/60 萬放寬為 45/30 萬，避免中前期卡死不敢改戰艦）。</summary>
-    private long WarRefitGold => WarRefitGoldOverride ?? (Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 300000 : 450000);
+    /// <summary>戰艦配置存款門檻（Auto 預設維持 80/60 萬避免過早砍半商船貨艙；上層可透過 WarRefitGoldOverride 或 ForcedRefitIntent=War 顯式切換）。</summary>
+    private long WarRefitGold => WarRefitGoldOverride ?? (Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 600000 : 800000);
 
     /// <summary>戰艦改造後保留週轉金（可由上層覆寫）。</summary>
-    private long WarRefitKeep => WarRefitKeepOverride ?? (Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 150000 : 200000);
+    private long WarRefitKeep => WarRefitKeepOverride ?? (Phase40Flags.NoWarRefit ? RefitMinGold : ActiveProxyFleets() > 0 ? 300000 : 500000);
 
     /// <summary>Core RemodelSession.CycleRoom 規則：中型格 24 與大型格 30（追加艙）不可改武裝砲台（8）。</summary>
     private static bool CanBeCannonSlot(int sizeClass, int slot)

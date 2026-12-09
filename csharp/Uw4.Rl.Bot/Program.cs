@@ -34,6 +34,83 @@ switch (command)
     case "fairness-smoke":
         Uw4.Bot.Audit.FairnessSmoke.Run(root);
         return 0;
+    case "macro-teacher":
+        {
+            int hero = int.Parse(Arg("--hero", "5"));
+            int seed = int.Parse(Arg("--seed", "1"));
+            int variant = int.Parse(Arg("--variant", "0"));
+            long maxDays = long.Parse(Arg("--max-days", "10000"));
+            int maxSteps = int.Parse(Arg("--max-steps", "600000"));
+            double minutes = double.Parse(Arg("--minutes", "15"));
+            string recordPath = Arg("--record", "");
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var env = new Uw4.Bot.Rl.RlMacroEnv(root, fastMode, maxDays, maxSteps, TimeSpan.FromMinutes(minutes));
+            var teacher = new Uw4.Bot.Rl.WoodinGuideTeacher(variant);
+            var st = env.Reset(hero, seed, recordPath);
+            int macroSteps = 0;
+            while (!env.IsDone)
+            {
+                int act = teacher.ChooseAction(st);
+                st = env.StepMacro(act);
+                macroSteps++;
+            }
+            var summary = new
+            {
+                seed,
+                hero,
+                variant,
+                variant_name = teacher.VariantName,
+                clear = st.EndingReached,
+                days = st.Days,
+                steps = st.Steps,
+                macro_steps = macroSteps,
+                certs = $"{st.Certs}/7",
+                gold = st.Gold,
+                stop = st.StopReason,
+                sec = Math.Round(sw.Elapsed.TotalSeconds, 1),
+            };
+            Console.WriteLine("MACRO_JSON:" + System.Text.Json.JsonSerializer.Serialize(summary, new System.Text.Json.JsonSerializerOptions
+            {
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            }));
+            return 0;
+        }
+    case "macro-bridge":
+        {
+            long maxDays = long.Parse(Arg("--max-days", "10000"));
+            int maxSteps = int.Parse(Arg("--max-steps", "600000"));
+            double minutes = double.Parse(Arg("--minutes", "30"));
+            var env = new Uw4.Bot.Rl.RlMacroEnv(root, fastMode, maxDays, maxSteps, TimeSpan.FromMinutes(minutes));
+            var jsonOpts = new System.Text.Json.JsonSerializerOptions
+            {
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            };
+            string? line;
+            while ((line = Console.ReadLine()) != null)
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                using var doc = System.Text.Json.JsonDocument.Parse(line);
+                string cmd = doc.RootElement.GetProperty("cmd").GetString() ?? "";
+                if (cmd == "close") break;
+                if (cmd == "reset")
+                {
+                    int hero = doc.RootElement.TryGetProperty("hero", out var hEl) ? hEl.GetInt32() : 5;
+                    int seed = doc.RootElement.TryGetProperty("seed", out var sEl) ? sEl.GetInt32() : 1;
+                    string rec = doc.RootElement.TryGetProperty("record", out var rEl) ? (rEl.GetString() ?? "") : "";
+                    var res = env.Reset(hero, seed, rec);
+                    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(res, jsonOpts));
+                    Console.Out.Flush();
+                }
+                else if (cmd == "step")
+                {
+                    int act = doc.RootElement.GetProperty("action").GetInt32();
+                    var res = env.StepMacro(act);
+                    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(res, jsonOpts));
+                    Console.Out.Flush();
+                }
+            }
+            return 0;
+        }
     case "audit":
         {
             string outPath = Arg("--out", Path.Combine(root, "artifacts", "neon", "phase0_event_dag_report.md"));

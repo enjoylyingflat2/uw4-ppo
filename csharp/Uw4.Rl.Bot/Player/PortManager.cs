@@ -356,8 +356,22 @@ public sealed partial class PortManager : IYesNoPolicy
         return n;
     }
 
-    /// <summary>商業投資：已持有 ≥1% 佔有率、尚有可買份額（含交戰敵方份額）、且手頭寬裕（扣掉週轉金後還有 2 萬以上）。</summary>
-    private bool WantInvest(int town) => _planner.Share(town) is > 0 and < 100 && ObtainableSharePoints(town) > 0 && _bs.Gold >= InvestFloor + 20000;
+    /// <summary>上層顯式要求「單趟買滿 100%（含交戰敵方份額）」的目標港；null 時被動跑商維持保守節制，不抽乾早中期資金。</summary>
+    public int? FullInvestTownId { get; set; }
+
+    /// <summary>上層顯式全域開啟單趟買滿 100% 模式（預設 false，僅由宏動作／老師在需要時打開）。</summary>
+    public bool AggressiveFullInvest { get; set; }
+
+    private bool IsFullInvestTown(int town) => AggressiveFullInvest || FullInvestTownId == town;
+
+    /// <summary>商業投資：顯式全買模式可達 100%（含交戰敵方份額）；被動模式維持 < 80% 僅買空額、不抽乾現金也不亂惹地方勢力。</summary>
+    private bool WantInvest(int town)
+    {
+        int share = _planner.Share(town);
+        if (share <= 0 || _bs.Gold < InvestFloor + 20000) return false;
+        if (IsFullInvestTown(town)) return share < 100 && ObtainableSharePoints(town) > 0;
+        return share < 80 && _planner.FreeSharePoints(town) > 0;
+    }
 
     /// <summary>
     /// Phase 3.8 經濟硬護欄：任何主線／一般投資、簽約、買船、換砲之後至少要留下的安全週轉金
@@ -645,19 +659,25 @@ public sealed partial class PortManager : IYesNoPolicy
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "交易")) return true;
                 }
-                if (_menuPicks < 5 && task == PortTask.Invest)
+                if (task == PortTask.Invest)
                 {
-                    int obt = ObtainableSharePoints(Town);
-                    int step = _planner.InvestStep(Town);
-                    long budget = Math.Max(0, (long)_bs.Gold - InvestFloor);
-                    // 一次靠港內可連投最多 5 輪（每輪 20 格）直達 100% 獨佔（含交戰中擠下敵對份額），享受同月低發展度單價與月底稅收。
-                    long spend = Math.Min(Math.Min(budget, step * 20L), step * (long)obt);
-                    if (obt > 0 && spend >= step)
+                    bool fullMode = IsFullInvestTown(Town);
+                    int maxRounds = fullMode ? 5 : 1;
+                    if (_menuPicks < maxRounds)
                     {
-                        _menuPicks++;
-                        _amount = (int)(spend / step * step);
-                        _amountWhy = "商業投資";
-                        if (_ui.ChooseByText(p, "商業投資")) return true;
+                        int obt = fullMode ? ObtainableSharePoints(Town) : _planner.FreeSharePoints(Town);
+                        int step = _planner.InvestStep(Town);
+                        long budget = Math.Max(0, (long)_bs.Gold - InvestFloor);
+                        // 顯式全買模式：一次靠港連投最多 5 輪直達 100%（含交戰敵方份額）；被動跑商模式：最多 1 輪花 1/3 餘錢，不抽乾週轉金。
+                        long investCap = fullMode ? Math.Min(budget, step * 20L) : Math.Min(budget / 3, step * 20L);
+                        long spend = Math.Min(investCap, step * (long)obt);
+                        if (obt > 0 && spend >= step)
+                        {
+                            _menuPicks++;
+                            _amount = (int)(spend / step * step);
+                            _amountWhy = "商業投資";
+                            if (_ui.ChooseByText(p, "商業投資")) return true;
+                        }
                     }
                 }
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
@@ -671,10 +691,10 @@ public sealed partial class PortManager : IYesNoPolicy
                     _amountWhy = qs.Kind == QuestStepKind.Contract ? "主線合約" : "主線軍事投資";
                     if (_ui.ChooseByText(p, qs.Kind == QuestStepKind.Contract ? "合約" : "軍事投資")) return true;
                 }
-                if (_menuPicks == 0 && task == PortTask.Palace && _angryInvest && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
+                if (_menuPicks == 0 && task == PortTask.Palace && _angryInvest && _angryTries < 5 && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
                 {
                     _menuPicks++;
-                    if (Phase42Flags.NoEscape42) _angryTries++;
+                    _angryTries++;
                     long step = Math.Max(1, R.Palace.MilitaryStep(Town));
                     long avail = !Phase42Flags.NoEscape42 && _pierBounces >= 2 ? _bs.Gold : AboveReserve;
                     _amount = (int)Math.Min(int.MaxValue, Math.Min(step * 20, avail / step * step));

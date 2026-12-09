@@ -775,6 +775,8 @@ public sealed class NavalBattleController
                 double s = v * (0.3 + 0.7 * (awayCos + 1) / 2);
                 double land = LandDistance(map, sail, x, y, h);
                 s *= Math.Pow(Math.Min(1.0, land / 250.0), 2);
+                // 避免撤退時一頭撞進 1～2 格的海岸死胡同（如杭州灣內角 16px 牆壁反覆彈跳被圍殺），優先往開闊海面突圍。
+                if (land < 48) s *= 0.05;
                 // Phase 4.1c：輕微扣除 60 像素航線擋住的分數（0.45），不再把細座標擦邊重罰 ×0.05 逼船改往敵人臉上衝。
                 if (fix)
                 {

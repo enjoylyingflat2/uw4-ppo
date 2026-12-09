@@ -90,9 +90,23 @@ public sealed class BasePlayer : IYesNoPolicy
     /// <summary>給看門狗看的「現在在做什麼」。</summary>
     public volatile string Current = "";
 
+    /// <summary>RL 宏動作環境用：初始化步進時鐘（與 Run 開頭等價）。</summary>
+    internal void BeginMacroRun()
+    {
+        _lastTickSeen = _bs.World.WorldTick;
+        if (!_bs.FastMode) Oracle.Check("開局");
+    }
+
+    /// <summary>RL 宏動作環境用：推進單一底層步；回傳 false 表示對局結束。</summary>
+    internal bool StepOnce() => OneStep();
+
+    /// <summary>RL 宏動作環境用：當 Decide(town) 被呼叫時觸發，讓外層 StepMacro 知道進入了新一次宏決策邊界。</summary>
+    internal Action<int>? OnDecideBoundary { get; set; }
+
     /// <summary>挑目標：所有目標評估一輪取分數最高；都沒意見就閒逛。</summary>
     public GoalDecision Decide(int town)
     {
+        OnDecideBoundary?.Invoke(town);
         var ctx = new PlayerContext(_bs, _nav, _planner, town);
         GoalDecision? best = null;
         foreach (ITacticalGoal g in Goals)
