@@ -684,7 +684,7 @@ public sealed partial class QuestPlayer
         _op = null;
         Combat.Clear();
         if (op == null) return null;
-        if (!success) _opCooldown[op.Key] = _bs.ElapsedDays + (op.Siege ? 120 : 30);
+        if (!success) _opCooldown[op.Key] = _bs.ElapsedDays + (op.Siege ? 30 : 20);
         string line = $"第 {_bs.ElapsedDays} 天 {(op.Siege ? $"攻港 {_bs.TownName(op.Town)}" : $"獵艦 #{op.Fleet}")} {(success ? "成功" : "結束")}：{why}";
         Combat.Note(line);
         if (Log.Count < 20000) Log.Add("[作戰] " + line);
@@ -741,8 +741,9 @@ public sealed partial class QuestPlayer
                 if (Nav.MinHullRatio() < 0.7) return EndOp(false, $"到了港外但耐久 {Nav.MinHullRatio():P0} 太低");
                 (double sum, double max) = Defenders(op.Town);
                 double my = Nav.MyPower();
-                bool rapidOk = !Phase41Flags.NoRapidKite && Nav.War.RapidGunShips() >= 4
-                               && _bs.PlayerFleet.ShipInstanceIds[0] is byte f0 && f0 != Uw4Constants.NO_SHIP && f0 < W.Ships.Length && W.Ships[f0].CannonId == 5
+                bool rapidOk = !Phase41Flags.NoRapidKite && Nav.War.RapidGunShips() >= 3
+                               && _bs.PlayerFleet.ShipInstanceIds[0] is byte f0 && f0 != Uw4Constants.NO_SHIP && f0 < W.Ships.Length
+                               && W.Ships[f0].CannonId == 5 && W.Ships[f0].RoomTypes.Count(r => r == 8) >= 3
                                && !DefendersHaveDangerousLongRange(op.Town);
                 double myDef = rapidOk ? Math.Max(my, 11000.0) : my;
                 if (myDef < max * 1.35 || myDef < sum * 0.9) return EndOp(false, $"到了港外，守軍 {sum:F0}（最強 {max:F0}）超出安全線（我方 {myDef:F0}）");

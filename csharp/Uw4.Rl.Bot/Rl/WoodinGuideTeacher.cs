@@ -76,29 +76,29 @@ public sealed class WoodinGuideTeacher
         if (_cfg.UseNagapurAccel && mask[(int)MacroAction.RegionAccelerator])
             return (int)MacroAction.RegionAccelerator;
 
-        // 5. 戰艦升級：第 1100 天後（避開東南亞早期 t26 追佐伯期）已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 前往高武裝軍港改滿
+        // 5. 戰艦升級：第 600 天後已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 前往高武裝軍港改滿
         float shipRatio = obs[50];
         float rapidRatio = obs[55];
         float warshipRatio = obs[56];
         bool needWarship = warshipRatio < 0.79f && state.Gold >= _cfg.WarRefitGoldTarget;
         bool needRapid = rapidRatio < 0.59f && state.Gold >= Math.Max(_cfg.WarRefitGoldTarget, 550000);
-        if (state.Days >= 1100 && mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
+        if (state.Days >= 600 && mask[(int)MacroAction.UpgradeWarFleet] && shipRatio >= 0.99f && (needWarship || needRapid))
             return (int)MacroAction.UpgradeWarFleet;
 
         int remainingRegions = 0;
         for (int r = 0; r < 7; r++)
             if (mask[r]) remainingRegions++;
 
-        // 6. 停滯偵測：還有多個未完海域時，同一主攻大海域超過 550 天未增霸證 → 暫時冷卻 150 天並輪換下一區
+        // 6. 停滯偵測：還有多個未完海域時，同一主攻大海域超過 450 天未增霸證 → 暫時冷卻 100 天並輪換下一區
         if (_activeRegion >= 0)
         {
             if (state.Certs > _regionStartCerts || !mask[_activeRegion])
             {
                 _activeRegion = -1;
             }
-            else if (remainingRegions > 1 && state.Days - _regionStartDay >= 550)
+            else if (remainingRegions > 1 && state.Days - _regionStartDay >= 450)
             {
-                _regionCooldownUntil[_activeRegion] = state.Days + 150;
+                _regionCooldownUntil[_activeRegion] = state.Days + 100;
                 _activeRegion = -1;
             }
         }
@@ -124,18 +124,19 @@ public sealed class WoodinGuideTeacher
             TrackRegion(nextRegion, state);
 
             bool inTargetRegion = obs[35 + nextRegion] > 0.5f;
-            // 硬仗區（地中海 1 巴夏、新大陸 6 埃斯康特／瑪爾德納德）：必須連射砲 #5 ≥ 3 艘且戰力足才主動壓上 AttackFocusForce，避免未成形硬撞巴夏送頭
+            // 硬仗區（地中海 1 巴夏、新大陸 6 埃斯康特／瑪爾德納德，或東亞 5／非洲 2 勢力值仍不足且已配連射砲）：主動壓上 AttackFocusForce 攻城＋單趟買斷 100%！
             float myPower = obs[52] * 5000f;
             float myInf = obs[14 + nextRegion] * 3000f;
             bool rapidReady = rapidRatio >= 0.59f;
             bool hardWarRegion = (nextRegion == 1 && obs[58] > 0.5f && rapidReady)
-                || (nextRegion == 6 && (obs[59] > 0.5f || obs[60] > 0.5f) && rapidReady);
-            if (inTargetRegion && hardWarRegion && state.FocusRegion == nextRegion && myPower >= 2400f && mask[(int)MacroAction.AttackFocusForce])
+                || (nextRegion == 6 && (obs[59] > 0.5f || obs[60] > 0.5f) && rapidReady)
+                || (nextRegion is 2 or 5 && myInf < 2000f && rapidReady);
+            if (inTargetRegion && hardWarRegion && state.FocusRegion == nextRegion && myPower >= 2200f && mask[(int)MacroAction.AttackFocusForce])
                 return (int)MacroAction.AttackFocusForce;
 
-            // 人已在該區、勢力值未達 2000 且現金寬裕 → 每 45 天做一次單趟買滿投資加速（不在跨海半路插隊打斷中繼）
-            if (inTargetRegion && state.FocusRegion == nextRegion && myInf < 2000f && state.Gold >= 250000
-                && state.Days - _lastFullInvestDay >= 45 && mask[(int)MacroAction.FullInvestFocusRegion])
+            // 人已在該區、勢力值未達 2000 且現金寬裕 → 每 30 天做一次單趟買滿投資加速（不在跨海半路插隊打斷中繼）
+            if (inTargetRegion && state.FocusRegion == nextRegion && myInf < 2000f && state.Gold >= 200000
+                && state.Days - _lastFullInvestDay >= 30 && mask[(int)MacroAction.FullInvestFocusRegion])
             {
                 _lastFullInvestDay = state.Days;
                 return (int)MacroAction.FullInvestFocusRegion;

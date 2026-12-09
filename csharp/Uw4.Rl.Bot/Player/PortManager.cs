@@ -266,10 +266,10 @@ public sealed partial class PortManager : IYesNoPolicy
             WarFormVisits++;
             if (_log.Count < 20000) _log.Add($"[決戰形態] 第 {_bs.ElapsedDays} 天 {_bs.TownName(town)}：水手 {sailors} → 目標 {(int)(required * combatFactor)}（必要 {required}、容量 {capAll}、水糧 {R.Pier.SupplyCapacity()} 撐 {WarFormDays} 天），目前戰力 {_nav.MyPower():F0}");
         }
-        else if (!full && !heavyOceanTransit && CampaignPrep?.Invoke() == true && required > 0)
+        else if (!full && !rapidFleet && !heavyOceanTransit && CampaignPrep?.Invoke() == true && required > 0)
             combatFactor = Math.Clamp(R.Pier.SupplyCapacity() / 2.0 * 10 / 30 / required, 1.15, 1.6);
         bool lean = !full && combatFactor <= 0 && Environment.GetEnvironmentVariable("UW4BOT_NOLEAN") != "1"
-                    && (heavyOceanTransit || (!AtWarAny() && Endangered?.Invoke() != true && normalRange < 40));
+                    && (rapidFleet || heavyOceanTransit || (!AtWarAny() && Endangered?.Invoke() != true && normalRange < 40));
         _ui.LeanCrew = lean;
         _ui.FullCrew = full;
         _ui.CombatCrewFactor = combatFactor;
@@ -422,7 +422,7 @@ public sealed partial class PortManager : IYesNoPolicy
         {
             PortTask t = _tasks.Dequeue();
             // Phase 3.9/4.2b：怒氣港碼頭照常可出港（Core ba6747a），只在「解怒有用」（_angryInvest）且王宮／總督府沒被事件擋回時再多投幾次（最多 6 次）。
-            if (t == PortTask.Pier && _angryInvest && !_palaceBlockedHere && (W.Towns[Town].TownFlags & 4) != 0 && (FacilityOpen(Town, 6) || FacilityOpen(Town, 7)) && _angryTries < 6
+            if (t == PortTask.Pier && _angryInvest && !_palaceBlockedHere && (W.Towns[Town].TownFlags & 4) != 0 && (FacilityOpen(Town, 6) || FacilityOpen(Town, 7)) && _angryTries < 10
                 && AboveReserve >= R.Palace.MilitaryStep(Town) * 5L)
             {
                 _angryInvest = true;
@@ -692,7 +692,7 @@ public sealed partial class PortManager : IYesNoPolicy
                     _amountWhy = qs.Kind == QuestStepKind.Contract ? "主線合約" : "主線軍事投資";
                     if (_ui.ChooseByText(p, qs.Kind == QuestStepKind.Contract ? "合約" : "軍事投資")) return true;
                 }
-                if (_menuPicks < 6 && task == PortTask.Palace && _angryInvest && _angryTries < 12 && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
+                if (_menuPicks < 10 && task == PortTask.Palace && _angryInvest && _angryTries < 14 && (W.Towns[Town].TownFlags & 4) != 0 && UiDriver.FindOption(p, "軍事投資") != null)
                 {
                     _menuPicks++;
                     _angryTries++;

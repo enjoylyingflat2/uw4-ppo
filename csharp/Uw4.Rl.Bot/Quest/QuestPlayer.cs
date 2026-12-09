@@ -207,6 +207,14 @@ public sealed partial class QuestPlayer : ITacticalGoal
         long days = Math.Min(240, 30L * n);
         // Phase 4.1：座標已明朗的霸者之證海上探索失敗多半是暫時的（斷糧回港、停船點沒貼近），冷卻最多 20 天——4.0 拉斐爾 #151 冷卻累加到 240 天、前後空轉 2,500 天。
         if (!Phase41Flags.NoRadarFix && ProofSearchRegion(leaf) >= 0) days = Math.Min(days, 20);
+        // 追擊海上艦隊（如巴夏 E12、佐伯 E6）：對方只是暫時停港（找不到）時短冷卻 15 天；若是出海斷糧／追丟仍維持遞增避免早死連撞。
+        if (leaf.Kind == LeafKind.ChaseFleet && why.Contains("找不到"))
+            days = Math.Min(days, 15);
+        // 消滅敵勢力與衝勢力值：絕不可沉睡 150～240 天（s=10 新大陸曾因此空轉 3,013 天），封頂 25／30 天。
+        else if (leaf.Kind == LeafKind.DestroyForce)
+            days = Math.Min(days, 25);
+        else if (ForcedFocusRegion is int ff && leaf.Kind == LeafKind.GainShare && (InTree(leaf, ff) || leaf.Region == ff))
+            days = Math.Min(days, 30);
         _cooldown[key] = _bs.ElapsedDays + days;
         string line = $"第 {_bs.ElapsedDays} 天／第 {_bs.Steps} 步：{leaf.Text} → {why}（第 {n} 次，冷卻 {days} 天）";
         if (Diagnostics.Count < 400) Diagnostics.Add(line);
@@ -476,13 +484,23 @@ public sealed partial class QuestPlayer : ITacticalGoal
             case LeafKind.ChaseFleet:
                 {
                     Fleet? fl = FindFleet(leaf);
+                    Fleet? targetFl = fl ?? (!Phase43Flags.NoCombat43 ? FindFleet(leaf, includeDocked: true) : null);
+                    // 戰力檢查：若目標艦隊戰力明顯強於我方且我方尚未成形連射砲風箏艦隊，先別白追浪費數百天（讓位給跑商／換艦）。
+                    if (targetFl != null)
+                    {
+                        int tfForce = Nav.War.FleetForceOf(targetFl);
+                        double foeP = Nav.FleetPower(targetFl);
+                        double myP = tfForce >= 0 && tfForce < W.Forces.Length ? Nav.War.StrategicPower(tfForce) : Nav.MyPower();
+                        bool rapidReady = Nav.War.RapidGunShips() >= 3;
+                        if (!rapidReady && foeP > 400 && myP < foeP * 0.95)
+                            return null;
+                    }
                     // Phase 4.3（七主角通用）：目標艦隊在超過 25 天外或暫時停港中時，不再回 null（做不動），改開往該艦隊所在海域的最近港就近攔截
                     // （解開拉斐爾 E18 貝拉肯蘇／E16 朱里安、赫德拉姆 E11／E6／E12、伍丁 E29／E6／E12、蒂雅 E7／E6 等跨洲追艦死鎖）。
                     if (fl == null && !Phase43Flags.NoCombat43)
                     {
-                        Fleet? docked = FindFleet(leaf, includeDocked: true);
-                        if (docked != null && docked.CurrentTownId < Uw4Constants.TOWN_COUNT && docked.CurrentTownId != here)
-                            return TownTarget(docked.CurrentTownId);
+                        if (targetFl != null && targetFl.CurrentTownId < Uw4Constants.TOWN_COUNT && targetFl.CurrentTownId != here)
+                            return TownTarget(targetFl.CurrentTownId);
                         return null;
                     }
                     if (fl == null) return null;
@@ -534,9 +552,8 @@ public sealed partial class QuestPlayer : ITacticalGoal
         return (x, y);
     }
 
-    private Fleet? FindFleet(QuestLeaf leaf, bool includeDocked = false)
+    private int FindFleetIndex(QuestLeaf leaf, bool includeDocked = false)
     {
-        Fleet? best = null;
         for (int i = 0; i < W.Fleets.Length; i++)
         {
             if (i == W.PlayerFleetId) continue;
@@ -546,10 +563,15 @@ public sealed partial class QuestPlayer : ITacticalGoal
             if (leaf.Commander is int c && f.CommanderPersonId != c) continue;
             if (leaf.ForceId is int force && W.GetPerson(f.CommanderPersonId).ForceId != force) continue;
             if (leaf.Commander == null && leaf.ForceId == null) continue;
-            best = f;
-            break;
+            return i;
         }
-        return best;
+        return -1;
+    }
+
+    private Fleet? FindFleet(QuestLeaf leaf, bool includeDocked = false)
+    {
+        int idx = FindFleetIndex(leaf, includeDocked);
+        return idx >= 0 ? W.Fleets[idx] : null;
     }
 
     private bool AtWar(int force)
@@ -639,9 +661,9 @@ public sealed partial class QuestPlayer : ITacticalGoal
             }
             else if (_focus >= 0 && FocusActive)
             {
-                if (InTree(leaf, _focus))
+                if (InTree(leaf, _focus) || leaf.Region == _focus)
                 {
-                    cost -= 80;
+                    cost -= ForcedFocusRegion != null ? 150 : 80;
                     focusHad = true;
                 }
                 else if (leaf.Kind == LeafKind.GainShare && leaf.Region is int lr && lr != _focus) continue;
@@ -934,7 +956,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
     /// 主攻海域的限制何時生效：存款 ≥ 30 萬（有能力大額灌注、宣戰）。之前照一般挑法（近的順手做、跑商滾雪球）——
     /// Phase 3.7 第一、二版從第 2 天就鎖定主攻海域，早期大半時間在等「主攻海域的長程目標」而只跑商，資金成長只剩原本的三分之一。
     /// </summary>
-    private bool FocusActive => _bs.Gold >= 300000 && !NoFocus;
+    private bool FocusActive => (_bs.Gold >= 300000 || (ForcedFocusRegion != null && _bs.ShipCount >= 5 && _bs.Gold >= 150000)) && !NoFocus;
 
     private static readonly bool NoFocus = Environment.GetEnvironmentVariable("UW4BOT_NOFOCUS") == "1";
 
@@ -1116,6 +1138,9 @@ public sealed partial class QuestPlayer : ITacticalGoal
         // 已經在途中的長程目標（上一次就選它）：只要錢還夠補給就繼續，不要在好望角前一站被「存錢」拉回地中海。
         if (t.Leaf.Key == _committedKey) return _bs.Gold >= 10000;
         if (_gateSince is long since && _bs.ElapsedDays - since > 500) return true;
+        // 已滿編 5 艘船且已有地方艦隊穩定現金流時，不再被後期 40 萬門檻卡住長程任務。
+        if (ForcedFocusRegion != null && _bs.ShipCount >= 5 && Base.Port.ActiveProxyFleets() >= 1 && _bs.Gold >= 150000)
+            return true;
         // Phase 3.5：像人類一樣先把雪球滾起來——遠程主線（繞好望角、去東亞找女侍……）一趟動輒半年、船艙空著，
         // 第一版只要 3 艘船、4 萬金就出發，結果十年都在環遊世界、金錢在 3～6 萬打轉。改成艦隊滿編（≥4 艘）且存到經濟門檻才出遠門。
         return _bs.ShipCount >= 4 && _bs.Gold >= EconomyTarget;
@@ -1670,24 +1695,49 @@ public sealed partial class QuestPlayer : ITacticalGoal
                     break;
                 }
             case LeafKind.ChaseFleet:
-                if (--_replanCountdown <= 0)
                 {
-                    _replanCountdown = 40;
-                    Fleet? f = FindFleet(leaf);
-                    if (f == null || _bs.ElapsedDays - _activeSince > 40)
+                    int fIdx = FindFleetIndex(leaf);
+                    if (fIdx >= 0)
                     {
-                        Fail(leaf, f == null ? "找不到海上的目標艦隊" : "40 天追不到／沒觸發");
-                        _active = null;
-                        return Replan();
+                        Fleet cf = W.Fleets[fIdx];
+                        (int cfx, int cfy) = Nav.FleetPos();
+                        double dist = PassMap.PixelDistance(cfx, cfy, cf.PosX, cf.PosY);
+                        if (dist <= 90 && Nav.MinHullRatio() >= 0.6 && _bs.Steps - _chaseFiredStep > 40)
+                        {
+                            bool slotted = false;
+                            for (int p = 1; p < W.BattleParticipantSlots.Length; p++)
+                                if (W.BattleParticipantSlots[p].FleetId == fIdx) { slotted = true; break; }
+                            if (slotted)
+                            {
+                                int cfForce = Nav.War.FleetForceOf(cf);
+                                bool neutral = cfForce != Uw4Constants.NO_FORCE && cfForce < W.Forces.Length && !AtWar(cfForce);
+                                Combat.BeginHunt(fIdx, declare: neutral, "主線追艦開戰：" + leaf.Text);
+                                _chaseFiredStep = _bs.Steps;
+                                if (Log.Count < 20000) Log.Add($"[主線追艦] 第 {_bs.ElapsedDays} 天 ({cfx},{cfy}) 主動迎擊艦隊 #{fIdx}（{leaf.Text}）");
+                                return new SelectBattleTarget("npc_fleet", fIdx);
+                            }
+                        }
                     }
-                    Nav.SetDestination(new SeaDestination(null, f.PosX, f.PosY, "主線追艦隊"));
+                    if (--_replanCountdown <= 0)
+                    {
+                        _replanCountdown = 20;
+                        Fleet? f = fIdx >= 0 ? W.Fleets[fIdx] : null;
+                        if (f == null || _bs.ElapsedDays - _activeSince > 40)
+                        {
+                            Fail(leaf, f == null ? "找不到海上的目標艦隊" : "40 天追不到／沒觸發");
+                            _active = null;
+                            return Replan();
+                        }
+                        Nav.SetDestination(new SeaDestination(null, f.PosX, f.PosY, "主線追艦隊"));
+                    }
+                    break;
                 }
-                break;
         }
         return null;
     }
 
     private long _activeSince;
+    private int _chaseFiredStep = -999;
 
     /// <summary>海上換目標：下一個葉子是海面目標就直接去；是港就去那港（太遠時讓導航的緊急改道與港內分段補給處理）；都沒有就回最近已知港。</summary>
     private PlayerAction? Replan()
@@ -2167,7 +2217,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
         int limit = Phase43Flags.NoCommit43 ? 10 : (curDist > 2000 ? 16 : 12);
         if (c.N < limit) return;
         // Phase 3.7/4.4：撿霸者之證與 7/7 終局必經返航永遠不硬冷卻（修拉斐爾 S4 返里斯本途中被冷卻轉向朋沙科拉）。
-        if (ProofSearchRegion(leaf) >= 0 || IsEndingChain(leaf))
+        if (ProofSearchRegion(leaf) >= 0 || IsEndingChain(leaf) || (ForcedFocusRegion != null && leaf.Kind == LeafKind.DestroyForce))
         {
             _commits[leaf.Key] = (0, _bs.ElapsedDays, inf);
             return;
@@ -2179,7 +2229,7 @@ public sealed partial class QuestPlayer : ITacticalGoal
         }
         _commits.Remove(leaf.Key);
         if (!Phase43Flags.NoCommit43) _commitBest.Remove(leaf.Key);
-        int hardDays = Phase43Flags.NoCommit43 ? 300 : 120;
+        int hardDays = ForcedFocusRegion != null ? 45 : (Phase43Flags.NoCommit43 ? 300 : 120);
         _hardCooldown[leaf.Key] = _bs.ElapsedDays + hardDays;
         LoopBreaks++;
         string line = $"第 {_bs.ElapsedDays} 天：{leaf.Text} → {_bs.ElapsedDays - c.Since} 天內選了 {c.N} 次仍沒完成（打轉），硬冷卻 {hardDays} 天";

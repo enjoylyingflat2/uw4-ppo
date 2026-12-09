@@ -44,18 +44,64 @@ switch (command)
             double minutes = double.Parse(Arg("--minutes", "15"));
             string recordPath = Arg("--record", "");
             bool diag = HasFlag("--diag");
+            bool profile = HasFlag("--profile");
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var env = new Uw4.Bot.Rl.RlMacroEnv(root, fastMode, maxDays, maxSteps, TimeSpan.FromMinutes(minutes));
             var teacher = new Uw4.Bot.Rl.WoodinGuideTeacher(variant);
             var st = env.Reset(hero, seed, recordPath);
             int macroSteps = 0;
             int[] actCounts = new int[Uw4.Bot.Rl.MacroSpace.ActionCount];
+            long[] actDays = new long[Uw4.Bot.Rl.MacroSpace.ActionCount];
+            long[] regDays = new long[8];
+            var phaseLog = new List<string>();
+            int prevCerts = st.Certs;
+            long phaseStartDay = st.Days;
+            long[] phaseActDays = new long[Uw4.Bot.Rl.MacroSpace.ActionCount];
+            var phaseGoals = new Dictionary<string, long>();
             while (!env.IsDone)
             {
                 int act = teacher.ChooseAction(st);
+                long d0 = st.Days;
+                int reg0 = st.FocusRegion;
                 if (act >= 0 && act < actCounts.Length) actCounts[act]++;
                 st = env.StepMacro(act);
+                long dd = Math.Max(0, st.Days - d0);
+                if (act >= 0 && act < actDays.Length) { actDays[act] += dd; phaseActDays[act] += dd; }
+                int rIdx = reg0 is >= 0 and < 7 ? reg0 : 7;
+                regDays[rIdx] += dd;
+                if (profile && env.Quest != null)
+                {
+                    string g = env.Quest.CurrentGoal;
+                    int colon = g.IndexOf('：');
+                    string gKey = colon > 0 ? g[..Math.Min(g.Length, colon + 18)] : g[..Math.Min(g.Length, 24)];
+                    phaseGoals[gKey] = phaseGoals.GetValueOrDefault(gKey) + dd;
+                    if (st.Certs > prevCerts || env.IsDone)
+                    {
+                        var topActs = string.Join(", ", phaseActDays.Select((v, i) => (v, i)).Where(x => x.v > 0).OrderByDescending(x => x.v).Take(4).Select(x => $"A{x.i}:{x.v}d"));
+                        var topGoals = string.Join(" | ", phaseGoals.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key}={kv.Value}d"));
+                        phaseLog.Add($"  Cert {prevCerts}->{st.Certs} (d{phaseStartDay}..d{st.Days} = +{st.Days - phaseStartDay}d) [{topActs}] TopGoals: {topGoals}");
+                        prevCerts = st.Certs;
+                        phaseStartDay = st.Days;
+                        Array.Clear(phaseActDays);
+                        phaseGoals.Clear();
+                    }
+                }
                 macroSteps++;
+            }
+            if (profile && env.Session != null && env.Quest != null)
+            {
+                var nav = env.Quest.Base.Navigator;
+                var port = env.Quest.Base.Port;
+                Console.Error.WriteLine($"=== DAY PROFILE seed={seed} v={variant} days={st.Days} certs={st.Certs}/7 clear={st.EndingReached} ===");
+                Console.Error.WriteLine("ActionDays: " + string.Join(", ", actDays.Select((d, i) => $"A{i}:{d}d({actCounts[i]}x)").Where(s => !s.Contains(":0d("))));
+                Console.Error.WriteLine("NavStats: " + $"voyages={nav.Voyages} px/d={nav.PixelsPerDay:F0}/{nav.LongPixelsPerDay:F0} autoSail={nav.AutoSailSteps} autoAbort={nav.AutoSailAborts} emerg={nav.EmergencyDiversions} fatDiv={nav.FatigueDiversions} otDiv={nav.OvertimeDiversions} bailout={nav.SupplyBailouts} stuck={nav.StuckReplans} unfreeze={nav.Unfreezes} tackLegs={nav.TackLegs}");
+                Console.Error.WriteLine("PortStats: " + $"depart={port.Departures} refits={port.Refits} cargoRefits={port.CargoRefits} sailRefits={port.SailRefits} warForm={port.WarFormVisits} threatWait={port.ThreatWaits} leanRetry={port.LeanRetries} angryInv={port.AngryInvests}");
+                Console.Error.WriteLine("PhaseBreakdown:\n" + string.Join("\n", phaseLog));
+                Console.Error.WriteLine("ProofDays: " + string.Join(", ", env.Quest.ProofDays.Select(kv => $"#{kv.Key}@d{kv.Value}")));
+                Console.Error.WriteLine("TopCooldownDiags: " + env.Quest.Diagnostics.Count + " total; top reasons:");
+                foreach (var grp in env.Quest.Diagnostics.Select(l => l.Contains("→") ? l[(l.IndexOf('→') + 1)..].Trim() : l)
+                    .Select(s => s.Length > 36 ? s[..36] : s).GroupBy(x => x).OrderByDescending(g => g.Count()).Take(8))
+                    Console.Error.WriteLine($"  {grp.Count()}x {grp.Key}");
             }
             if (diag && env.Session != null && env.Quest != null)
             {

@@ -241,17 +241,25 @@ public sealed class RlMacroEnv
                 break;
             }
         }
+        int warships3g = bs.PlayerShips.Count(s => s.RoomTypes.Count(r => r == 8) >= 3);
+        int rapidShips = _qp!.Base.Navigator.War.RapidGunShips();
+        bool onlyNeedRapid = warships3g >= 4 && rapidShips < 3;
         for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < w.Towns.Length; t++)
         {
             if (!ctx.Planner.HasShipyard(t)) continue;
             if ((w.Towns[t].TownFlags & 4) != 0) continue;
             int mil = w.Towns[t].MilitaryDev;
-            if (mil < 2500) continue;
+            if (onlyNeedRapid)
+            {
+                if (hasRapidPort && mil < 7000) continue;
+                if (!hasRapidPort && mil < 4500) continue;
+            }
+            else if (mil < 2500) continue;
             double days = t == here ? 0 : ctx.Planner.Days(here, t);
-            double maxDays = mil >= 7000 ? 60 : 40;
+            double maxDays = mil >= 7000 ? 100 : 40;
             if (days > maxDays) continue;
-            double bonus = mil >= 7000 ? 5000.0 : (!hasRapidPort && mil >= 4500 && bs.Gold >= 550000 ? 2000.0 : 0.0);
-            double score = mil + bonus - days * 110.0;
+            double bonus = mil >= 7000 ? 6000.0 : (!hasRapidPort && mil >= 4500 && bs.Gold >= 550000 ? 2000.0 : 0.0);
+            double score = mil + bonus - days * 95.0;
             if (score > bestScore)
             {
                 bestScore = score;
@@ -293,7 +301,7 @@ public sealed class RlMacroEnv
             int step = Math.Max(1, ctx.Planner.InvestStep(t));
             if (bs.Gold < _qp.Base.Port.SafetyReserve + step * 5L) continue;
             double days = t == here ? 0 : ctx.Planner.Days(here, t);
-            if (days > 25) continue;
+            if (days > 35) continue;
             double score = obt * 60.0 - days * 50.0 - (angry ? 100.0 : 0.0);
             if (score > bestScore)
             {
@@ -323,7 +331,7 @@ public sealed class RlMacroEnv
             int step = Math.Max(1, ctx.Planner.InvestStep(t));
             if (bs.Gold < _qp.Base.Port.SafetyReserve + step * 5L) continue;
             double days = t == here ? 0 : ctx.Planner.Days(here, t);
-            if (days > 18) continue;
+            if (days > 25) continue;
             double score = obt * 50.0 - step * 0.05 - days * 45.0;
             if (score > bestScore)
             {
@@ -446,16 +454,21 @@ public sealed class RlMacroEnv
 
     private float ComputeReward(long deltaDays, int deltaCerts, int deltaMust)
     {
-        float r = -0.002f * Math.Max(0, deltaDays);
-        if (deltaCerts > 0) r += 10.0f * deltaCerts;
+        // 強化速度導向獎勵：每日時間壓力 + 早拿霸證速度加權 + 全區間通關速度獎金（特別重賞 ≤ 3,650 天 10 年內通關！）
+        float r = -0.004f * Math.Max(0, deltaDays);
+        if (deltaCerts > 0)
+        {
+            float earlyCertBonus = Math.Max(0f, (6000f - _bs!.ElapsedDays) / 1000f);
+            r += (10.0f + earlyCertBonus) * deltaCerts;
+        }
         if (deltaMust > 0) r += 1.0f * deltaMust;
         if (_done)
         {
             if (_qp!.EndingReached)
             {
-                // 越早通關越高分（10 年內額外大獎）
-                float speedBonus = Math.Max(0f, (5000f - _bs!.ElapsedDays) / 100f);
-                r += 100.0f + speedBonus;
+                float speedBonus = Math.Max(0f, (10000f - _bs!.ElapsedDays) / 80f);
+                float sub10yrJackpot = Math.Max(0f, (3650f - _bs.ElapsedDays) / 30f);
+                r += 100.0f + speedBonus + sub10yrJackpot;
             }
             else if (_qp.Base.StopReason.Contains("GameOver") || _qp.Base.StopReason.Contains("標題"))
             {

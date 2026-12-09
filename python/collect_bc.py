@@ -67,8 +67,8 @@ def episode_weight(summary: dict[str, Any], min_certs: int) -> float:
     bad_stop = any(tok in stop for tok in ("標題", "GameOver", "停止"))
     if clear:
         days = max(1, int(summary.get("days", 10000)))
-        # Faster clears get substantially higher BC weight
-        return 3.0 + max(0.0, (10000.0 - days) / 2000.0)
+        # Faster clears get substantially higher BC weight (strong speed preference)
+        return 3.0 + max(0.0, (10000.0 - days) / 1000.0)
     if bad_stop:
         return 0.0
     if certs >= min_certs:
@@ -108,7 +108,9 @@ def main() -> None:
     mask_list: list[np.ndarray] = []
     act_list: list[int] = []
     weight_list: list[float] = []
+    ret_list: list[float] = []
     meta_rows: list[dict[str, Any]] = []
+    gamma = 0.995
 
     with tempfile.TemporaryDirectory(prefix="uw4_bc_") as td:
         tmp_dir = Path(td)
@@ -133,17 +135,26 @@ def main() -> None:
                 with path.open("r", encoding="utf-8") as fh:
                     for line in fh:
                         recs.append(json.loads(line))
+                # Compute discounted Monte-Carlo returns on the full episode before trimming tail
+                full_rets = [0.0] * len(recs)
+                g = 0.0
+                for idx in range(len(recs) - 1, -1, -1):
+                    g = float(recs[idx].get("reward", 0.0)) + gamma * g
+                    full_rets[idx] = g
                 # For non-clear high-cert episodes, trim trailing idle tail after the last cert gain (+15 steps)
                 if not summary.get("clear", False) and recs:
                     max_c = max(int(r.get("certs", 0)) for r in recs)
                     if max_c > 0:
                         first_max_idx = next(i for i, r in enumerate(recs) if int(r.get("certs", 0)) >= max_c)
-                        recs = recs[: min(len(recs), first_max_idx + 15)]
-                for rec in recs:
+                        keep_n = min(len(recs), first_max_idx + 15)
+                        recs = recs[:keep_n]
+                        full_rets = full_rets[:keep_n]
+                for rec, ret_v in zip(recs, full_rets):
                     obs_list.append(np.asarray(rec["obs"], dtype=np.float32))
                     mask_list.append(np.asarray(rec["mask"], dtype=bool))
                     act_list.append(int(rec["action"]))
                     weight_list.append(w)
+                    ret_list.append(ret_v)
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -154,8 +165,9 @@ def main() -> None:
     mask_arr = np.stack(mask_list, axis=0)
     act_arr = np.asarray(act_list, dtype=np.int64)
     w_arr = np.asarray(weight_list, dtype=np.float32)
+    ret_arr = np.asarray(ret_list, dtype=np.float32)
 
-    np.savez_compressed(out_path, obs=obs_arr, mask=mask_arr, actions=act_arr, weights=w_arr)
+    np.savez_compressed(out_path, obs=obs_arr, mask=mask_arr, actions=act_arr, weights=w_arr, returns=ret_arr)
     meta_path = out_path.with_suffix(".meta.json")
     meta_rows.sort(key=lambda r: (r["seed"], r["variant"]))
     meta_path.write_text(
