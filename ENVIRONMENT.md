@@ -15,6 +15,7 @@
 ## 1. 本機
 
 - i3-12100（4 核 8 執行緒）、16 GB RAM、**沒有獨立顯卡**、Windows 10，沒有 WSL。
+- Python：系統 3.14.7；miniconda 在 `C:\ProgramData\miniconda3`。RL 用 conda 環境 `uw4-ppo`（Python 3.13，對齊 Colab 的 3.13.18）。不要動既有的 `uw4-re` 環境。
 - 沒有 `gh` 指令；git 推送用 Git Credential Manager，已能推 `enjoylyingflat2` 的倉庫。
 - 本機只做單局除錯、重播查證、小型測試。多種子比較、訓練一律上 Colab。
 
@@ -74,6 +75,7 @@
   - 旁邊有 `tools\prefer_api` 這個檔，所以**先走 API**，API 回「credit balance is too low」才改走 Max。
   - 主人要求先把 API 額度用完，**不要刪 `prefer_api`**。
   - `-Check` 可以看兩邊的登入狀態，`-ApiOnly` 只走 API。
+- **額度順序（主人 12/09 定）**：這週 Max 消耗太快，**12/11（週五）前一律加 `-ApiOnly`**；之後恢復預設（先 API、沒錢再 Max）。API 和 Max 都不能用時，Neon 自己做（吃 agy 額度）；agy 額度低就用 `aisw` 切到剩最多的帳號。
 - **API 金鑰在使用者層環境變數 `NEON_OPUS_API_KEY`，不要印出來。** 12/09 主人看到約剩 **US$26**。
 - 坑：桌面 App 會把 `CLAUDE*`、`ANTHROPIC*` 變數傳給所有子程序，API 請求會被記到 Max 組織、回「Credit balance is too low」。走 API 要先清光這些變數，再用獨立的 `CLAUDE_CONFIG_DIR`。`opus.ps1` 已經處理好。
 - 費用參考：Neon 一輪大型審查曾花約 60 美元 API，大量呼叫前先估。
