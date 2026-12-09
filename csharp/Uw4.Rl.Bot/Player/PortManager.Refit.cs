@@ -293,20 +293,22 @@ public sealed partial class PortManager
                 Ship ship = W.Ships[id];
                 byte[] cur = ship.RoomTypes;
                 // Auto 模式下，已經改裝成戰艦的船（≥3 砲台、大型船已加裝甲、或已做過戰艦改造）絕不降級改回商船。
-                // 方案 B 開局時檢查 SizeClass == 2，避免伍丁 Day-0 3 號中型船 #25 (eq=212) 被誤判為戰艦而無法免費改 5 貨艙！
-                bool armorWarship = PreferSchemeBOpening
+                // 方案 B / V5.8 融合開局時檢查 SizeClass == 2，避免伍丁 Day-0 3 號中型船 #25 (eq=212) 被誤判為戰艦而無法免費改 5 貨艙！
+                bool fastOpen = PreferSchemeBOpening || FastOpeningV58;
+                bool armorWarship = fastOpen
                     ? (r.Ships.SizeClass(ship) == 2 && (ship.EquipmentFlags & 0b1100) != 0)
                     : (ship.EquipmentFlags & 0b1100) != 0;
                 bool isWarship = CountOf(cur, 8) >= 3 || armorWarship || _refitDay.ContainsKey(id);
                 if (!allowDowngradeWarship && isWarship) continue;
                 int curK = CountOf(cur, 10);
-                bool earlyStripGuns = PreferSchemeBOpening && !AtWarAny() && _bs.ElapsedDays < 450 && ship.CannonId <= 3;
+                bool earlyStripGuns = (PreferSchemeBOpening && !AtWarAny() && _bs.ElapsedDays < 450 && ship.CannonId <= 3)
+                    || (FastOpeningV58 && !AtWarAny() && _bs.ElapsedDays < 360 && ship.CannonId <= 2);
                 if (curK >= 5 && !(earlyStripGuns && CountOf(cur, 8) > 0)) continue;
 
                 bool figure = ShipyardRules.FigureheadOf(ship) != null;
                 byte[] target = (byte[])cur.Clone();
                 int k = curK;
-                int minMerchantSup = PreferSchemeBOpening ? (r.Ships.SizeClass(ship) >= 1 ? 3 : 2) : 0;
+                int minMerchantSup = fastOpen ? (r.Ships.SizeClass(ship) >= 1 ? 3 : 2) : 0;
 
                 // 若原本精簡續航低於 22 天（例如 2 物資倉小船 t25/t26），優先把空餘兵員室／萬用艙（方案 B 和平前期含低階砲台 8）改成物資倉庫（9）救回續航，再擴充貨艙（10）！
                 for (int i = 0; i < target.Length; i++)

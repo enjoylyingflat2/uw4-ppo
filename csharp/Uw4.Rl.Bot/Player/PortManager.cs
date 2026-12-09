@@ -326,8 +326,15 @@ public sealed partial class PortManager : IYesNoPolicy
     /// <summary>買船條件：艦隊未滿 5 艘、錢夠買一艘並留下募兵與跑商週轉金。實際買哪艘在選船視窗看價格決定。</summary>
     private bool WantShip() => _planner.WantShip();
 
-    /// <summary>簽合約：錢夠至少 3 袋並留下週轉金。</summary>
-    private bool WantContract(int town) => _planner.WantContract(town);
+    /// <summary>簽合約：錢夠至少 3 袋並留下週轉金；開啟開局節流時，已有 ≥4 個交易港且前 360 天存款 < 35 萬不對經濟 < 2500 的過路小港被動簽約。</summary>
+    private bool WantContract(int town)
+    {
+        if (!_planner.WantContract(town)) return false;
+        if (OpeningContractThrottle && _bs.ElapsedDays < 360 && _bs.Gold < 350000
+            && _planner.TradeTownCount >= 4 && W.Towns[town].EconomyDev < 2500)
+            return false;
+        return true;
+    }
 
     /// <summary>本港目前透過商業投資實際買得到的佔有率點數：空額＋交戰中敵對勢力超出本據地保底的份額（照 Core TownShareRules）。</summary>
     internal int ObtainableSharePoints(int town)
@@ -389,6 +396,12 @@ public sealed partial class PortManager : IYesNoPolicy
     /// <summary>方案 B 開局開關（僅供單變因對照：Day-0 買滿 5 艘中型 5 貨艙 #25＋免費拆砲擴滿 25 貨艙＋240k 汰換大船）。</summary>
     public bool PreferSchemeBOpening { get; set; }
 
+    /// <summary>開局過路港簽約與被動投資節流（單變因開關：前 450 天過路小港只簽 1 袋開交易所，避免抽乾 7.7 萬滾雪球本金）。</summary>
+    public bool OpeningContractThrottle { get; set; }
+
+    /// <summary>V5.8 融合加速開關：保留 v0 強大船隊，但把免費滿貨艙（含 3 號船 eq=212）＋和平開局拆低階砲台省水手＋解除 WantInvest/Ready 左右手互卡移植過來！</summary>
+    public bool FastOpeningV58 { get; set; }
+
     private bool IsHangzhouMonopolyTarget(int town)
         => W.ProtagonistId == 5 && town == 54 && _bs.Gold >= 260000
         && !_planner.KnownTowns().Any(t => _planner.HasShipyard(t) && W.Towns[t].MilitaryDev >= 7000);
@@ -401,6 +414,9 @@ public sealed partial class PortManager : IYesNoPolicy
         int share = _planner.Share(town);
         if (share <= 0 || _bs.Gold < InvestFloor + 20000) return false;
         if (IsFullInvestTown(town)) return share < 100 && ObtainableSharePoints(town) > 0;
+        // V5.8 解除左右手互卡：前 500 天存款介於 9 萬～20 萬（正衝刺 QuestPlayer.Ready 出遠門門檻 16.5 萬）且本港已有 ≥15% 佔有率時，
+        // 不讓被動投資每次把錢抽回 9 萬，白白卡死 150 天進不了東南亞！
+        if (FastOpeningV58 && _bs.ElapsedDays < 500 && _bs.Gold < 200000 && share >= 15) return false;
         return share < 80 && _planner.FreeSharePoints(town) > 0;
     }
 
@@ -2174,14 +2190,19 @@ public sealed partial class PortManager : IYesNoPolicy
             {
                 ShipChoice best = choices.OrderByDescending(c => TypePrice(c.ShipTypeId)).First();
                 long bestP = TypePrice(best.ShipTypeId);
+                int bestSize = r.Ships.SizeClass(new Ship { ShipTypeId = (byte)best.ShipTypeId });
                 long weakest = ids.Min(id => TypePrice(W.Ships[id].ShipTypeId));
                 // Phase 4.0：頂級大型船（戰列艦、大型西班牙方帆、北海大船、鐵甲船）在資金充裕時放寬到 1.15 倍、而且耐久要比被換掉的船高——
                 // Phase 3.9 的 1.8 倍讓艦隊永遠停在寬身船（戰列艦價格不到它的 1.8 倍），戰力上限鎖死。
                 bool top = !Phase40Flags.NoTopShip && TopShipTypes.Contains(best.ShipTypeId) && _bs.Gold >= (danger ? 500000 : 800000);
-                double mult = top ? 1.15 : 1.8;
+                // V5.7c 根治中型船鎖死（s=113 到 d10000 仍卡 3 艘 t4 中型船、rapid=2）：
+                // 若有非旗艦中型船且本港買得起大型船（SizeClass == 2），放寬價差枷鎖至 1.1 倍直上大型船；
+                // 反之絕不在方案 B 汰換期把中型船換成另一艘中型船（#25 → t4）！
+                bool mediumToLarge = bestSize == 2 && ids.Skip(1).Any(id => r.Ships.SizeClass(W.Ships[id]) < 2);
+                double mult = top ? 1.15 : mediumToLarge ? 1.1 : 1.8;
                 int bestDur = TypeDurability(best.ShipTypeId);
                 if (top && ids.All(id => TypeDurability(W.Ships[id].ShipTypeId) >= bestDur)) top = false;
-                if (!top) mult = 1.8;
+                if (!top && !mediumToLarge) mult = 1.8;
                 if (bestP >= weakest * mult && bestP >= 20000)
                 {
                     if (ids.Count < 5)
@@ -2191,13 +2212,17 @@ public sealed partial class PortManager : IYesNoPolicy
                     }
                     else
                     {
-                        int victim = top ? ids.Skip(1).OrderBy(id => TypeDurability(W.Ships[id].ShipTypeId)).ThenBy(id => TypePrice(W.Ships[id].ShipTypeId)).First()
+                        int victim = mediumToLarge
+                            ? ids.Skip(1).Where(id => r.Ships.SizeClass(W.Ships[id]) < 2).OrderBy(id => TypePrice(W.Ships[id].ShipTypeId)).First()
+                            : top ? ids.Skip(1).OrderBy(id => TypeDurability(W.Ships[id].ShipTypeId)).ThenBy(id => TypePrice(W.Ships[id].ShipTypeId)).First()
                             : ids.Skip(1).OrderBy(id => TypePrice(W.Ships[id].ShipTypeId)).First();
-                        if (bestP >= TypePrice(W.Ships[victim].ShipTypeId) * mult && (!top || TypeDurability(W.Ships[victim].ShipTypeId) < bestDur))
+                        bool avoidMediumToMedium = r.Ships.SizeClass(W.Ships[victim]) < 2 && bestSize < 2 && (PreferSchemeBOpening || _bs.Gold >= 200000);
+                        if (!avoidMediumToMedium && bestP >= TypePrice(W.Ships[victim].ShipTypeId) * mult && (!top || TypeDurability(W.Ships[victim].ShipTypeId) < bestDur))
                         {
                             _upgSellShipId = victim;
                             _upgBuy = true;
                             _upgBuyMinPrice = TypePrice(W.Ships[victim].ShipTypeId);
+                            if (mediumToLarge) _upgBuyType = best.ShipTypeId;
                         }
                     }
                 }

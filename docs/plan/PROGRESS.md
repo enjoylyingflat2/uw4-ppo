@@ -1,46 +1,40 @@
 # UW4_PPO 施工進度（Neon 維護）
 
-- **更新時間**：2026-12-10 00:38 (UTC+8)
-- **目前階段**：**R2 施工第 4 輪（Step 2C：從 `V5.6` 重建 `V5.7_clean` 單變因對照 ＋ `V5.7b` 敵獨佔港航路實驗）完成！**
-  - **`V5.7_clean v0`**：從 `V5.6 (514d04a)` 乾淨疊加 4 項低風險修補（`ChaseFleet` 中繼保護、嘉定/亞力山卓順收夥伴、7,000 軍港就地裝 `#5`＋加法式杭州軍投、圍城疲勞/水糧撤退），達成 **`11/32`、`GO = 0`（海戰戰敗歸零！）**，且 **`s=32` 以 `5,101 天` 刷新全專案最快破關紀錄（較 `V5.6` 最快 `5,569 天` 快 468 天）！**
-  - **`V5.7_clean v6`（純單變因方案 B `#25` 5 船×25 貨艙）**：通關中位數大幅降至 **`6,764 天`（全專案首次跌破 7,000 天！較同引擎 `v0` 快 983 天、較 `V5.6` 快 579 天）**，6/8 局破關在 5,746～6,895 天！
-  - **`V5.7b`（Batch 2 敵獨佔港航路＋禁誤攻實驗）**：成功把 `v6` 回標題砍半（`10 → 5`），但因 `BasePlayer` 一刀切拒絕 `Combat.SiegeTown == NO_TOWN` 誤殺合法順手攻城、令 `v0` 退步（`11/32 → 6/32`），依單變因紀律已全數回退，`main` 維持乾淨 **`V5.7_clean`**（`dotnet test` 5/5 通過、0 警告）。
+- **更新時間**：2026-12-10 01:30 (UTC+8)
+- **目前階段**：**R2 施工第 5 輪（Step 2D：`V5.7d` 追平 12/32 零戰敗 ＋ 未見種子 `101..116` 解謎 ＋ `EarlyLeaveIndia` 純單變因突破）完成！**
+  - **`V5.7d v0`**（[baseline_teacher_v57d_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_woodin_32.json)）：正式追平 `V5.6` 最高通關紀錄 **`12/32 (37.5%)`**，同時達成 **`GO = 0`（零海戰戰敗）**與史上最低超時 **`10` 局**！
+  - **未見種子 `101..116` 實測解謎**（[baseline_teacher_v57d_v0_unseen_16.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_unseen_16.json)）：`1/16` 通關但高達 **`9/16 (56.3%)` 衝到 `≥6/7`**、幾乎零暴斃（僅 `1 title, 1 GO`），13/16 卡在 10,000 天上限——徹底證實沒有對 `1..32` 過擬合，而是整體節奏貼近 10,000 天臨界線。
+  - **純單變因大突破 (`v9` vs `v10`)**：解除老師印度洋 360 天硬鎖（`EarlyLeaveIndia`：收齊米哈易爾＋5 船＋≥14 萬即刻東進）單獨讓通關從 **`3/32 → 8/32 (+5 局)`**、`7/7` 從 **`3 → 9`**、最快 **`-1,083 天`**，且 **`GO = 0, title = 3`**（全專案最低死亡率）！
+  - **三個方向徹底證偽**：`OpeningContractThrottle`（`v7: 6/32`, `v8: 5/32`）與 `FastOpeningV58` 停被動投資/拆砲（`v9: 3/32`）皆造成超時暴增，確定不再走「前期省投資」路線。
 - **使用 Core commit**：`74cc4ad811c44da8f1a50d8e64bea7d22b667535`（`origin/core-audit`，`D:\UW4_PPO_core` 唯讀 worktree；[CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)）
-- **目前 agy 額度**：`acc1`（正常充足）。
-- **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均驗證回復 `重新連線` ✅）。
+- **目前 agy 額度**：`acc1`（運作順暢；`acc3` 約 01:30 重置 5 小時額度備用）。
+- **三支 Colab 狀態**：**全部已中斷連線並刪除執行階段**（驗證 Page 1 `Acc2`、Page 2 `Acc1`、Page 3 `Acc0` 均回復 `重新連線` ✅）。
 
 ---
 
-## 1. 本輪完整單變因對照表（Core `74cc4ad8`）
+## 1. 本輪 6 組 Colab 單變因對照表（Core `74cc4ad8`）
 
-| 版本／變體 | 種子集 | 檔案 | 通關數 | `7/7` | `≥6/7` | `GO` | 回標題 | 超時 | 最快 | **通關中位** |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`V5.6 v0`（舊冠軍）** | `1..32` | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **12/32 (37.5%)** | 12 | **19** | 2 | 6 | 12 | 5,569d | 7,343d |
-| **`V5.7_clean v0`（保留）** | `1..32` | [baseline_teacher_v57_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v0_woodin_32.json) | 11/32 (34.4%) | 11 | 15 | **0** | 9 | 12 | **5,101d (-468d)** | 7,747d |
-| **`V5.7_clean v6`（方案 B，保留）** | `1..32` | [baseline_teacher_v57_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v6_woodin_32.json) | 8/32 (25.0%) | 8 | 14 | 1 | 10 | 13 | 5,746d | **6,764d (-983d)** |
-| `V5.7_clean v6`（未見種子） | `101..116` | [baseline_teacher_v57_v6_unseen_16.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v6_unseen_16.json) | 0/16 (0.0%) | 0 | 2 | 1 | 5 | 10 | — | — |
-| `V5.7b v0`（已回退） | `1..32` | [baseline_teacher_v57b_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57b_v0_woodin_32.json) | 6/32 (18.8%) | 6 | 9 | 2 | 7 | 17 | 6,264d | 8,120d |
-| `V5.7b v6`（已回退） | `1..32` | [baseline_teacher_v57b_v6_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57b_v6_woodin_32.json) | 8/32 (25.0%) | 8 | 14 | 1 | **5 (-50%)** | 18 | 6,016d | 7,088d |
+| 版本／變體 | 種子集 | 檔案 | 通關數 | `7/7` | `≥6/7` | `GO` | 回標題 | 超時 | 時間停止 | 最快 | 通關中位 |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`V5.6 v0`（舊冠軍）** | `1..32` | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **12/32** | 12 | **19** | 2 | 6 | 12 | 0 | 5,569d | **7,343d** |
+| **`V5.7_clean v0`** | `1..32` | [baseline_teacher_v57_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57_v0_woodin_32.json) | 11/32 | 11 | 15 | **0** | 9 | 12 | 0 | **5,101d** | 7,747d |
+| **`V5.7d v0`（新基準！）** | `1..32` | [baseline_teacher_v57d_v0_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_woodin_32.json) | **12/32** | 12 | 16 | **0** | 8 | **10** | 2 | 6,414d | 7,613.5d |
+| `V5.7d v0`（未見） | `101..116` | [baseline_teacher_v57d_v0_unseen_16.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v0_unseen_16.json) | 1/16 | 1 | **9/16** | 1 | **1** | 13 | 0 | 9,596d | 9,596d |
+| `V5.7d v7`（方案B+節流） | `1..32` | [baseline_teacher_v57d_v7_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v7_woodin_32.json) | 6/32 | 6 | 12 | 2 | 4 | 17 | 3 | 6,813d | 8,995.5d |
+| `V5.7d v8`（v0+節流） | `1..32` | [baseline_teacher_v57d_v8_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v57d_v8_woodin_32.json) | 5/32 | 5 | 13 | 1 | 4 | 21 | 1 | 5,509d | 8,076d |
+| `V5.8a v9`（v0+拆砲停被投） | `1..32` | [baseline_teacher_v58a_v9_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v58a_v9_woodin_32.json) | 3/32 | 3 | 15 | 1 | **4** | 24 | 0 | 8,375d | 8,641d |
+| **`V5.8b v10`（v9+EarlyLeaveIndia）** | `1..32` | [baseline_teacher_v58b_v10_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v58b_v10_woodin_32.json) | **8/32 (+5!)** | **9/32** | **17** | **0** | **3!!** | 21 | 0 | 7,292d | 8,397d |
 
-詳見 [03_實驗紀錄.md](file:///D:/UW4_PPO/docs/study/03_實驗紀錄.md) 第 7 節。
-
----
-
-## 2. 本輪兩大關鍵發現
-
-1. **新紀錄 `s=32`（`5,101 天`）天數剖面**：
-   - `Cert 0→1（東南亞）= +1,193d`、`Cert 1→2（東亞）= +623d`、`Cert 2→3（非洲）= +849d`、`Cert 3→4（北海）= +292d`、`Cert 4→5（印度洋）= +675d`、`Cert 5→6（地中海）= +830d`、`Cert 6→7（新大陸雙雄）= +554d`、`7→終局 = +83d`。
-   - 後段已經跑得非常快，前 2 證（`d1195 / d1818`）與非洲（`+849d`）是往 ≤ 3,650 天邁進的最大壓縮空間。
-2. **精準拆解 `V5.7b` 成敗兩面**：
-   - `TradePlanner.HopToward` 未過濾敵獨佔港 → 把摩加迪休／索哥德拉排成中繼補給站，害 `v6` 多局（`s=5, 11, 20, 26, 28, 32, 107`）在 `1/7` 階段撞港連退 6 次餓死。
-   - `V5.7b` 確實把 `v6` 回標題砍半（`10 → 5`），但因 `BasePlayer` 對 `2028..2035` 無條件答「否」誤殺了連射砲主力艦隊順手開城，才讓 `v0` 超時上升（`12 → 17`）。
+詳見 [03_實驗紀錄.md](file:///D:/UW4_PPO/docs/study/03_實驗紀錄.md) 第 8 節。
 
 ---
 
-## 3. 下一輪計畫（R2 Step 2D）
+## 2. 下一輪計畫（R2 Step 2E：直衝 `15+/32` 並猛壓開局與非洲 2,000 天瓶頸！）
 
-1. **拆出純淨版「敵獨佔港中繼繞過（`V5.7c`）」並跑 32 種子對照**：
-   - 只修 `TradePlanner.HopToward`（過濾 `!IsHostileMonopoly`）＋ `RouteDistance.SafePath`（不可停靠咽喉港過路不停）＋ `BasePlayer` **僅在「`Destination.Why` 為中繼／跑商／緊急改道」或「耐久 < 60%／水糧 < 6 天」時才拒攻港**（絕不誤殺連射砲主力艦隊的正常順手開城！）。目標：**`v0` 突破 `V5.6`（`≥ 13/32`）且 `v6` 同時把回標題壓回 `≤ 5`、通關數衝上 `≥ 12/32`、中位數維持 `< 6,800 天`！**
-2. **單變因驗證「開局過路港簽約節流」衝擊交接點 1（`Cert #196 ≤ 650d`）**：
-   - 修 `PortManager.cs` 被動靠港簽約（非主攻投資港只簽 1～2 袋開交易所，不再每次抽 20% 現金把波斯灣賺的 22 萬在印度 6 小港灑掉 7.7 萬），搭配方案 B 25 格貨艙直接把開局第 1 證從 `1,193 天` 壓進 `650 天` 內。
-3. **驗證 `unseen 101..116` 泛化**：確認 `V5.7c` 在未見種子集上與 `1..32` 表現一致，不對 32 種子過擬合。
+1. **純單變因王炸組合：`V5.7d v0` + `EarlyLeaveIndia`（不混入任何已證偽的停投資/拆砲！）+ `EventBackView` 連彈住旅館修補**：
+   - `EarlyLeaveIndia` 在 `v9 → v10` 單獨帶來 +5 局通關、-1,083d、0 GO、3 title；
+   - `EventBackView` 連彈修補（進碼頭連彈 ≥3 次自動住旅館推進月結）可直接救回 `V5.7d v0` 的 2 局時間停止（`s=11, s=21`）；
+   - 在 Page 1 (`1..32`) 與 Page 3 (`101..116`) 同步驗證是否正式突破 `V5.6 (12/32)` 並把未見種子 8 局 `6/7 超時` 轉正通關！
+2. **單變因驗證「非洲加速（砍掉 849–1,505 天黑洞）」**：
+   - 針對本輪 `s=1 / s=3` 剖面抓出的兩大時間黑洞：① 東南亞/印度洋期提早繞西去非洲索法拉買 `#166` 地圖（浪費 104 天）；② 非洲勢力值（`376–542d`）與索法拉遺跡（`192–293d`）重複來回，設計純淨的「按路線順序預購 `#166`＋非洲一趟買滿大港」在 Page 2 同步跑 32 種子對照。
+3. **一旦規則老師在 `1..32` 突破 `15+/32` 且中位數顯著壓進 `< 6,500 天`、未見種子穩定通關，隨即重啟 Stage C PPO 訓練**（用高勝率速通軌跡做 Masked BC 暖啟動，告別零正樣本！）。

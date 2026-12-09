@@ -16,24 +16,35 @@ public sealed class WoodinGuideTeacher
         long EarlyTradeMaxDay,
         long WarRefitGoldTarget,
         bool UseNagapurAccel,
-        bool UseSchemeB = false);
+        bool UseSchemeB = false,
+        bool UseContractThrottle = false,
+        bool UseFastOpeningV58 = false,
+        bool EarlyLeaveIndia = false);
 
     public static readonly VariantConfig[] Variants =
     [
-        // V0：V5.7_clean 基準（同 V5.6 v0，純驗證 Fixes 1-4 的淨效果）
-        new("world_loop_nw_early", [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true),
+        // V0：V5.7d 基準（12/32, GO=0）
+        new("world_loop_nw_early",  [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true),
         // V1：原環球線（先北海再新大陸）
-        new("world_loop_ns_first", [4, 5, 2, 1, 0, 6, 3], 120000, 180, 500000, true),
+        new("world_loop_ns_first",  [4, 5, 2, 1, 0, 6, 3], 120000, 180, 500000, true),
         // V2：速攻環球線（前期少純跑商、直推東南亞→東亞）
-        new("fast_loop",           [4, 5, 2, 1, 6, 0, 3],  80000,  90, 480000, true),
+        new("fast_loop",            [4, 5, 2, 1, 6, 0, 3],  80000,  90, 480000, true),
         // V3：先北海再地中海（先湊滿戰力與資金再碰巴夏）
-        new("north_before_med",    [4, 5, 2, 0, 1, 6, 3], 120000, 180, 520000, true),
+        new("north_before_med",     [4, 5, 2, 0, 1, 6, 3], 120000, 180, 520000, true),
         // V4：無納哥普爾合約變體
-        new("loop_noaccel",        [4, 5, 2, 1, 6, 0, 3], 150000, 220, 520000, false),
+        new("loop_noaccel",         [4, 5, 2, 1, 6, 0, 3], 150000, 220, 520000, false),
         // V5：西進非洲優先（先非洲→地中海→新大陸→北海→東南亞→東亞→印度洋）
-        new("west_loop",           [2, 1, 6, 0, 4, 5, 3], 150000, 220, 500000, true),
-        // V6：純單變因方案 B（與 V0 完全相同，唯獨開啟 Day-0 5 艘 #25 × 25 貨艙＋240k 汰換大船）
-        new("v57_scheme_b",        [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true),
+        new("west_loop",            [2, 1, 6, 0, 4, 5, 3], 150000, 220, 500000, true),
+        // V6：純單變因方案 B（Day-0 5 艘 #25 × 25 貨艙＋240k 汰換大船）
+        new("v57c_scheme_b",        [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true),
+        // V7：方案 B ＋ 開局小港節流
+        new("v57c_scheme_b_throt",  [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true, UseContractThrottle: true),
+        // V8：V0 ＋ 開局小港節流
+        new("v57c_v0_throt",        [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, UseContractThrottle: true),
+        // V9：V5.8a 融合（保留 V0 強大船隊＋免費滿貨艙拆低階砲台省水手＋解除 WantInvest/Ready 左右手互卡）
+        new("v58a_hybrid",          [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseFastOpeningV58: true),
+        // V10：V5.8b 融合＋解除印度洋 360 天硬鎖（收完米哈易爾＋5 船＋≥14 萬即刻東進東南亞衝第 1 證！）
+        new("v58b_hybrid_early_sea",[4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseFastOpeningV58: true, EarlyLeaveIndia: true),
     ];
 
     private readonly VariantConfig _cfg;
@@ -51,6 +62,8 @@ public sealed class WoodinGuideTeacher
 
     public string VariantName => _cfg.Name;
     public bool UseSchemeB => _cfg.UseSchemeB;
+    public bool UseContractThrottle => _cfg.UseContractThrottle;
+    public bool UseFastOpeningV58 => _cfg.UseFastOpeningV58;
 
     public int ChooseAction(MacroStepResult state)
     {
@@ -64,8 +77,12 @@ public sealed class WoodinGuideTeacher
 
         bool hasMikhail = obs[61] > 0.5f;
 
-        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機，固定至第 360 天再轉進東南亞
-        if (state.Days < 360 && mask[(int)MacroAction.FocusRegion3])
+        // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機：
+        // 預設固定至第 360 天；EarlyLeaveIndia 模式一旦收齊米哈易爾＋5 船＋≥14 萬金（或滿 300 天）立刻東進東南亞衝第 1 證！
+        bool stayIndia = _cfg.EarlyLeaveIndia
+            ? (state.Days < 300 && (!hasMikhail || obs[50] < 0.99f || state.Gold < 140000))
+            : (state.Days < 360);
+        if (stayIndia && mask[(int)MacroAction.FocusRegion3])
         {
             if (state.Gold < 40000 && state.Days < 120) return (int)MacroAction.TradeMerchant;
             TrackRegion(3, state);

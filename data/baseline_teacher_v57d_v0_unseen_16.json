@@ -1,0 +1,31 @@
+{
+  "tag": "v57d_v0_unseen16",
+  "variant": 0,
+  "seeds": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116],
+  "elapsed_sec": 1460.2,
+  "clear_count": 1,
+  "total": 16,
+  "certs_7_7": 1,
+  "certs_ge_6": 9,
+  "min_clear_days": 9596,
+  "med_clear_days": 9596.0,
+  "stops": {"daylim": 13, "clear": 1, "title": 1, "GO": 1},
+  "rows": [
+    {"seed": 101, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 290737, "macro_steps": 1040, "certs": "6/7", "gold": 313458, "stop": "", "sec": 165.2},
+    {"seed": 102, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 320669, "macro_steps": 1027, "certs": "5/7", "gold": 2618694, "stop": "", "sec": 175.4},
+    {"seed": 103, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": true, "days": 9596, "steps": 310992, "macro_steps": 1106, "certs": "7/7", "gold": 9240782, "stop": "達成官方結局（E114，第 9596 天）", "sec": 265.2},
+    {"seed": 104, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 282403, "macro_steps": 965, "certs": "5/7", "gold": 135050, "stop": "", "sec": 193.1},
+    {"seed": 105, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 296055, "macro_steps": 968, "certs": "6/7", "gold": 93318, "stop": "", "sec": 174.4},
+    {"seed": 106, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 294699, "macro_steps": 994, "certs": "6/7", "gold": 110660, "stop": "", "sec": 181.0},
+    {"seed": 107, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 266292, "macro_steps": 1023, "certs": "6/7", "gold": 8500823, "stop": "", "sec": 176.4},
+    {"seed": 108, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 293097, "macro_steps": 1061, "certs": "5/7", "gold": 320062, "stop": "", "sec": 205.4},
+    {"seed": 109, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 230645, "macro_steps": 1172, "certs": "6/7", "gold": 11759515, "stop": "", "sec": 163.2},
+    {"seed": 110, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 269134, "macro_steps": 1051, "certs": "4/7", "gold": 232430, "stop": "", "sec": 168.4},
+    {"seed": 111, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 250156, "macro_steps": 1194, "certs": "5/7", "gold": 8587264, "stop": "", "sec": 209.1},
+    {"seed": 112, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 322430, "macro_steps": 974, "certs": "6/7", "gold": 112759, "stop": "", "sec": 191.4},
+    {"seed": 113, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 304271, "macro_steps": 893, "certs": "5/7", "gold": 164099, "stop": "", "sec": 198.2},
+    {"seed": 114, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 10000, "steps": 274306, "macro_steps": 993, "certs": "6/7", "gold": 48876, "stop": "", "sec": 177.1},
+    {"seed": 115, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 3526, "steps": 93609, "macro_steps": 314, "certs": "1/7", "gold": 543127, "stop": "回到標題畫面（第 3526 天）", "sec": 80.2},
+    {"seed": 116, "hero": 5, "variant": 0, "variant_name": "world_loop_nw_early", "clear": false, "days": 8880, "steps": 249795, "macro_steps": 892, "certs": "6/7", "gold": 332445, "stop": "GameOver（第 8880 天，海戰戰敗）", "sec": 101.8}
+  ]
+}

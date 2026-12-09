@@ -372,6 +372,27 @@ public sealed class BasePlayer : IYesNoPolicy
                 break;
         }
         if (Log.Count < 20000) Log.Add($"[海戰] 結束（{_battle.Stance}）：{_lastBattlePhase}，旗艦耐久 {_nav.MinHullRatio():P0}");
+        // V5.7d 外科手術修補：攻港戰撤退（RetreatSilent）後，若目的地仍是敵方 100% 獨佔港且非健康主力顯式攻城（或船傷／疲勞高／水糧低），
+        // 立刻標記該港失敗並改道最近非敵獨佔已知友港，根治在摩加迪休／索哥德拉門口連撞 6 次活活餓死（零影響正常航線與正常開城！）。
+        if (_lastBattlePhase == BattleAudioPhase.RetreatSilent
+            && _nav.Destination?.TownId is int retTown && retTown < Uw4Constants.TOWN_COUNT
+            && _nav.IsHostileMonopoly(retTown))
+        {
+            bool danger = _nav.MinHullRatio() < 0.7 || _nav.SailableDays() < 8 || _bs.PlayerFleet.Fatigue >= 65;
+            bool notExplicitSiege = Combat.SiegeTown != retTown;
+            if (notExplicitSiege || danger)
+            {
+                _planner.MarkFailed(retTown);
+                _planner.MarkFailed(retTown); // 直接進 120 天避開清單，避免 3 天後再次重排撞港
+                (int fx, int fy) = _nav.FleetPos();
+                int alt = _nav.NearestKnownTown(fx, fy, exclude: retTown);
+                if (alt >= 0)
+                {
+                    if (Log.Count < 20000) Log.Add($"[撤退避敵港] 第 {_bs.ElapsedDays} 天 從 {_bs.TownName(retTown)} 撤退後改道最近友港 {_bs.TownName(alt)}（耐久 {_nav.MinHullRatio():P0}、可航 {_nav.SailableDays()} 天、疲勞 {_bs.PlayerFleet.Fatigue}）");
+                    _nav.SetDestination(SeaDestination.Town(_bs.World, alt, $"撤退避敵港（繞開 {_bs.TownName(retTown)}）"));
+                }
+            }
+        }
     }
 
     private void TrackArrivalAndInvariants(PendingInput p)
@@ -401,9 +422,36 @@ public sealed class BasePlayer : IYesNoPolicy
             int? town = MatchTown(a.Text);
             return _nav.ShouldDock(town, isVillage: town == null);
         }
-        // Phase 3.8 主動作戰：副官問「攻打○○嗎？」（2028..2035）只對主線選定的港答是；對中立艦隊宣戰（1730..1744）只在獵艦意圖允許時答是。
-        if (a.MsgId is >= 2028 and <= 2035 && Combat.SiegeTown != Uw4Constants.NO_TOWN)
-            return MatchTown(a.Text) is not int st || st == Combat.SiegeTown;
+        // Phase 3.8 + V5.7c 精準攻港安全閥：
+        // - 若主線已顯式指定攻港目標（Combat.SiegeTown != NO_TOWN），只對該港答是；
+        // - 若未指定攻港目標（Combat.SiegeTown == NO_TOWN）：
+        //   僅在「中繼／跑商／修船／緊急改道」或「船況／水糧危險／尚無連射砲主力戰艦」時才拒絕誤攻並改道最近友港，
+        //   絕不誤殺成型主力艦隊（RapidGunShips >= 2 且健康）的順手開城！
+        if (a.MsgId is >= 2028 and <= 2035)
+        {
+            int? st = MatchTown(a.Text);
+            if (Combat.SiegeTown != Uw4Constants.NO_TOWN)
+                return st is not int stId || stId == Combat.SiegeTown;
+            string why = _nav.Destination?.Why ?? "";
+            bool transitTask = why.Contains("中繼") || why.Contains("跑商") || why.Contains("緊急")
+                || why.Contains("修船") || why.Contains("回據點") || why.Contains("避敵港");
+            bool unsafeFleet = _nav.MinHullRatio() < 0.6 || _nav.SailableDays() < 6 || _nav.War.RapidGunShips() < 2;
+            if (transitTask || unsafeFleet)
+            {
+                if (st is int denied && _nav.Destination?.TownId == denied)
+                {
+                    _planner.MarkFailed(denied);
+                    (int fx, int fy) = _nav.FleetPos();
+                    int alt = _nav.NearestKnownTown(fx, fy, exclude: denied);
+                    if (alt >= 0)
+                    {
+                        if (Log.Count < 20000) Log.Add($"[避敵港] 第 {_bs.ElapsedDays} 天 拒絕誤攻 {_bs.TownName(denied)}（{why}），改道最近可停港 {_bs.TownName(alt)}");
+                        _nav.SetDestination(SeaDestination.Town(_bs.World, alt, $"避敵港改道（繞開 {_bs.TownName(denied)}）"));
+                    }
+                }
+                return false;
+            }
+        }
         if (a.MsgId is >= 1730 and <= 1744 && Combat.HuntFleet >= 0 && Combat.AllowDeclareWar)
         {
             Combat.SeaDeclarations++;
