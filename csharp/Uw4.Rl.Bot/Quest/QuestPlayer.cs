@@ -207,10 +207,10 @@ public sealed partial class QuestPlayer : ITacticalGoal
         long days = Math.Min(240, 30L * n);
         // Phase 4.1：座標已明朗的霸者之證海上探索失敗多半是暫時的（斷糧回港、停船點沒貼近），冷卻最多 20 天——4.0 拉斐爾 #151 冷卻累加到 240 天、前後空轉 2,500 天。
         if (!Phase41Flags.NoRadarFix && ProofSearchRegion(leaf) >= 0) days = Math.Min(days, 20);
-        // 追擊海上艦隊（如巴夏 E12、佐伯 E6）：對方只是暫時停港（找不到）時短冷卻 15 天；
-        // 出海斷糧／40 天追丟也封頂 25 天，避免冷卻滾到 240 天卡死數百天。
+        // 追擊海上艦隊（如巴夏 E12、佐伯 E6）：前 2 次短冷卻 15/25 天；V5.10 第 3 次起拉長至 90 天，
+        // 避免目標停港或找不到時連續空追 8 次浪費 350–500 天把東亞卡爆 450 天強制換區。
         if (leaf.Kind == LeafKind.ChaseFleet)
-            days = Math.Min(days, why.Contains("找不到") ? 15 : 25);
+            days = n <= 2 ? Math.Min(days, why.Contains("找不到") ? 15 : 25) : Math.Min(days, 90);
         // 消滅敵勢力與衝勢力值：絕不可沉睡 150～240 天（s=10 新大陸曾因此空轉 3,013 天），封頂 25／30 天。
         else if (leaf.Kind == LeafKind.DestroyForce)
             days = Math.Min(days, 25);

@@ -722,8 +722,9 @@ public sealed class RlMacroEnv
 
         int warships = bs.PlayerShips.Count(s => s.RoomTypes.Count(rt => rt == 8) >= 3);
         int rapid = qp.Base.Navigator.War.RapidGunShips();
+        bool flagNotRapid = bs.PlayerShips.FirstOrDefault() is Ship fs0 && !(fs0.CannonId == 5 && fs0.RoomTypes.Count(rt => rt == 8) >= 3);
         mask[(int)MacroAction.UpgradeWarFleet] = bs.Gold >= 350000
-            && (warships < 4 || rapid < 3)
+            && (warships < 4 || rapid < 3 || flagNotRapid)
             && bs.ElapsedDays - _lastWarUpgradeDay >= 90;
 
         int foc = CurrentOrFocusRegion();

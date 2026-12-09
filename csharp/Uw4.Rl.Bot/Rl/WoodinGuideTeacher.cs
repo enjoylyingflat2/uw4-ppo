@@ -113,7 +113,7 @@ public sealed class WoodinGuideTeacher
         if (mask[(int)MacroAction.FormProxyFleet] && obs[54] < 0.59f && state.Certs < 5 && obs[70] < 0.5f)
             return (int)MacroAction.FormProxyFleet;
 
-        // 8. 戰艦升級：第 600 天後已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘 → 前往高武裝軍港改滿
+        // 8. 戰艦升級：第 600 天後已有 5 艘船且存款達標，主力戰艦不足 4 艘或連射砲 #5 不足 3 艘（或旗艦漏裝 #5）→ 前往高武裝軍港改滿
         float shipRatio = obs[50];
         float rapidRatio = obs[55];
         float warshipRatio = obs[56];

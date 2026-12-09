@@ -199,9 +199,12 @@ public sealed partial class PortManager
         // Phase 3.9 的「貨艙留 3、續航 ≥ Min(28, 改造前)、倉庫只增不減」把 11 格可改艙室的大船鎖死在砲台 1→1（加一間砲台多 20 名必要水手，續航就掉到 28 天以下）。
         bool warCfg = WarConfig;
         int keepCargo = warCfg ? 2 : KeepCargo;
-        // 有穩定地方艦隊收入時，僚艦可只留下主線所需的貨艙。
+        // 有穩定地方艦隊收入時，僚艦可只留下主線所需的貨艙，把空位全轉物資倉庫（續航 25→40 天、斷糧砍半）：
+        // 實測（V5.10b）v0 大船線在 80 萬+1 地方艦隊即降 0 貨艙讓通關衝回 12/32、>=6/7=19、GO=0、title 砍半；
+        // 但方案 B 前期現金較薄，需等資金 ≥ 200 萬＋≥2 地方艦隊才將僚艦降至 0 貨艙，避免經濟乾涸。
+        bool v0EarlySupply = !PreferSchemeBOpening && ((_bs.Gold >= 800000 && ActiveProxyFleets() >= 1) || _bs.Gold >= 1500000 || ActiveProxyFleets() >= 2);
         if (warCfg && !Phase41Flags.NoFleet && shipId != _bs.PlayerFleet.ShipInstanceIds[0]
-            && ((_bs.Gold >= 2000000 && ActiveProxyFleets() >= 2) || (!Phase42Flags.NoRapid42 && _bs.Gold >= 1200000 && ActiveProxyFleets() >= 3)))
+            && (v0EarlySupply || (_bs.Gold >= 2000000 && ActiveProxyFleets() >= 2) || (!Phase42Flags.NoRapid42 && _bs.Gold >= 1200000 && ActiveProxyFleets() >= 3)))
             keepCargo = 0;
         keepCargo = Math.Max(keepCargo, reserve);
         // 物資倉庫仍只增不減（v3 試過允許減到 4 間：配合決戰形態，3 局撤退後斷糧回標題）。

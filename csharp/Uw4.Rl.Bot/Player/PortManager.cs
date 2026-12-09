@@ -2097,24 +2097,48 @@ public sealed partial class PortManager : IYesNoPolicy
         catch { return 0; }
     }
 
-    /// <summary>艦隊裡比旗艦大很多（基準價 ≥ 1.5 倍）的船：主角換乘它當旗艦（船塢「任命艦長」選主角）。</summary>
+    /// <summary>艦隊裡比旗艦大很多（基準價 ≥ 1.5 倍）的船：主角換乘它當旗艦（船塢「任命艦長」選主角）。
+    /// V5.10 手術 #1：嚴格保護 3 砲台連射砲 #5 大型旗艦不被剛買來的 can<5 新大船降級換乘；
+    /// 反之若目前旗艦未裝連射砲 #5 而僚艦已有 3 砲台連射砲 #5 大船，立刻將耐久最高者換回旗艦，避免 rapidFleet=false 鎖死 6,000 城防上限！</summary>
     private int? StrongerThanFlagship()
     {
         var ids = _bs.PlayerFleet.ShipInstanceIds.Where(id => id != Uw4Constants.NO_SHIP).Select(id => (int)id).ToList();
         if (ids.Count < 2) return null;
-        long flag = TypePrice(W.Ships[ids[0]].ShipTypeId);
+        bool IsRapidWar(Ship s) => R.Ships.SizeClass(s) == 2 && s.CannonId == 5 && s.RoomTypes.Count(r => r == 8) >= 3;
+
+        Ship curFlag = W.Ships[ids[0]];
+        bool flagIsRapid = IsRapidWar(curFlag);
+
+        // 若目前旗艦尚未裝滿 3 砲台連射砲 #5，但僚艦中已有成型 3 砲台連射砲 #5 大船 → 優先換回旗艦！
+        if (!flagIsRapid)
+        {
+            int bestRapid = -1;
+            int bestRapidDur = -1;
+            foreach (int id in ids.Skip(1))
+            {
+                Ship sh = W.Ships[id];
+                if (sh.SailorCount == 0 || !IsRapidWar(sh)) continue;
+                int dur = TypeDurability(sh.ShipTypeId);
+                if (dur > bestRapidDur) { bestRapidDur = dur; bestRapid = id; }
+            }
+            if (bestRapid >= 0) return bestRapid;
+        }
+
+        long flag = TypePrice(curFlag.ShipTypeId);
         int best = -1;
         long bestP = (long)(flag * 1.5);
         foreach (int id in ids.Skip(1))
         {
             Ship sh = W.Ships[id];
             if (sh.SailorCount == 0) continue;
+            // 已裝 3 砲台連射砲 #5 的旗艦絕不降級換乘給尚未裝 #5 的船！
+            if (flagIsRapid && !IsRapidWar(sh)) continue;
             long pr = TypePrice(sh.ShipTypeId);
             // Phase 4.0：頂級大船（耐久比旗艦高 15 以上、不比旗艦便宜）也換乘——旗艦沉＝GameOver，耐久最高的船當旗艦。
             // Phase 4.1：門檻 +15 → +8（大型西班牙方帆 80 對旗艦巨型阿拉伯船 70 也要換乘，否則舊旗艦永遠汰換不掉）；頂級船不看價格。
             int durGap = Phase41Flags.NoFleet ? 15 : 8;
             bool topSh = !Phase41Flags.NoFleet && TopShipTypes.Contains(sh.ShipTypeId);
-            if (!Phase40Flags.NoTopShip && best < 0 && (pr >= flag || topSh) && TypeDurability(sh.ShipTypeId) >= TypeDurability(W.Ships[ids[0]].ShipTypeId) + durGap && (pr <= bestP || topSh))
+            if (!Phase40Flags.NoTopShip && best < 0 && (pr >= flag || topSh) && TypeDurability(sh.ShipTypeId) >= TypeDurability(curFlag.ShipTypeId) + durGap && (pr <= bestP || topSh))
             {
                 best = id;
                 continue;
