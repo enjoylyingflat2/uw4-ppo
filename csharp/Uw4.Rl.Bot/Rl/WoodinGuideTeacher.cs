@@ -19,7 +19,9 @@ public sealed class WoodinGuideTeacher
         bool UseSchemeB = false,
         bool UseContractThrottle = false,
         bool UseFastOpeningV58 = false,
-        bool EarlyLeaveIndia = false);
+        bool EarlyLeaveIndia = false,
+        int RegionStallDays = 450,
+        bool FastEarlyIndia = false);
 
     public static readonly VariantConfig[] Variants =
     [
@@ -49,6 +51,10 @@ public sealed class WoodinGuideTeacher
         new("v59_v0_early_india",   [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, EarlyLeaveIndia: true),
         // V12：V5.9 王炸單變因 2（純方案 B 6,764d 最佳中位數底＋EarlyLeaveIndia！）
         new("v59_scheme_b_early_india", [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true, EarlyLeaveIndia: true),
+        // V13：V5.11 實驗變體（已證偽 RegionStallDays=900，改回 450 與 V0 對齊）
+        new("v511_v0_singleloop",       [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: false, EarlyLeaveIndia: false, RegionStallDays: 450),
+        // V14：V5.11 方案 B ＋ 修正版 160d 提早進東南亞（第 1 證史低 med=1,063d, min=766d！回退 900→450）
+        new("v511_schemeb_fastloop",    [4, 5, 2, 1, 6, 0, 3], 120000, 180, 520000, true, UseSchemeB: true, EarlyLeaveIndia: true, RegionStallDays: 450, FastEarlyIndia: true),
     ];
 
     private readonly VariantConfig _cfg;
@@ -82,10 +88,14 @@ public sealed class WoodinGuideTeacher
         bool hasMikhail = obs[61] > 0.5f;
 
         // 2. 開局先在印度洋跑商、收米哈易爾（E243）與初期湊船暖機：
-        // 預設固定至第 360 天；EarlyLeaveIndia 模式一旦收齊米哈易爾＋5 船＋≥14 萬金（或滿 300 天）立刻東進東南亞衝第 1 證！
-        bool stayIndia = _cfg.EarlyLeaveIndia
-            ? (state.Days < 300 && (!hasMikhail || obs[50] < 0.99f || state.Gold < 140000))
-            : (state.Days < 360);
+        // - 預設固定至第 360 天；
+        // - EarlyLeaveIndia：收齊米哈易爾＋5 船＋≥14 萬金（或滿 300 天）東進東南亞；
+        // - FastEarlyIndia (V5.11 手術 C)：修復買滿 25 格貨艙後現金短暫 <14 萬漏判，收齊米哈易爾＋5 船＋(現金 ≥8 萬或滿 155 天)（最晚 210 天）即刻用 45 天長續航商船隊東進東南亞！
+        bool stayIndia = _cfg.FastEarlyIndia
+            ? (state.Days < 210 && (!hasMikhail || obs[50] < 0.99f || (state.Gold < 80000 && state.Days < 155)))
+            : _cfg.EarlyLeaveIndia
+                ? (state.Days < 300 && (!hasMikhail || obs[50] < 0.99f || state.Gold < 140000))
+                : (state.Days < 360);
         if (stayIndia && mask[(int)MacroAction.FocusRegion3])
         {
             if (state.Gold < 40000 && state.Days < 120) return (int)MacroAction.TradeMerchant;
@@ -133,7 +143,7 @@ public sealed class WoodinGuideTeacher
             {
                 _activeRegion = -1;
             }
-            else if (remainingRegions > 1 && state.Days - _regionStartDay >= 450)
+            else if (remainingRegions > 1 && state.Days - _regionStartDay >= _cfg.RegionStallDays)
             {
                 _regionCooldownUntil[_activeRegion] = state.Days + 100;
                 _activeRegion = -1;

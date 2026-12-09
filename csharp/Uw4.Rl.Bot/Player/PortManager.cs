@@ -2174,8 +2174,9 @@ public sealed partial class PortManager : IYesNoPolicy
         // 「想宣戰但戰力不夠」只在 30 萬以上才提早換船：拉斐爾第 693 天為此用 17 萬換了大型方帆船，逆風南下開普敦再也過不去（0 次靠港）。
         bool danger = atWar || Endangered?.Invoke() == true || (WantPower?.Invoke() == true && _bs.Gold >= 300000) || CampaignPrep?.Invoke() == true;
         _upgradeReserve = atWar ? 60000 : danger ? 80000 : 100000;
-        // Phase 4.1：存款 ≥ 100 萬時解除 45 天冷卻（頂級戰艦一次換滿 5 艘）；方案 B 在 24 萬以上允許無冷卻將中型 #25 汰換為大型船。
-        bool schemeBSwap = PreferSchemeBOpening && _bs.Gold >= 240000 && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) < 2);
+        // Phase 4.1：存款 ≥ 100 萬時解除 45 天冷卻（頂級戰艦一次換滿 5 艘）；
+        // V5.11 手術 C：方案 B 進入東南亞前（d<450 且存款<45 萬）保留 5 艘 #25 的 45 天長續航，不在 d273 急著換成 18 天短續航巨型阿拉伯船！
+        bool schemeBSwap = PreferSchemeBOpening && ((_bs.ElapsedDays >= 450 && _bs.Gold >= 260000) || _bs.Gold >= 450000) && _bs.PlayerShips.Any(s => R.Ships.SizeClass(s) < 2);
         bool rich41 = (!Phase41Flags.NoFleet && _bs.Gold >= 1000000) || schemeBSwap;
         long entryGold = atWar ? 80000 : danger ? 150000 : schemeBSwap ? 240000 : 400000;
         if (!FacilityOpen(town, FacilityShipyard) || _bs.Gold < entryGold || (_bs.ElapsedDays - _lastUpgradeDay < 45 && !rich41)) return;
