@@ -696,7 +696,7 @@ public sealed partial class WoodinSpeedrunRunner
         return PickNorthSeaTradePort(curTown);
     }
 
-    private int PickNorthSeaTradePort(int curTown)
+    private int PickNorthSeaTradePort(int curTown, int[]? poolOverride = null)
     {
         TownStatic cur = W.TownStatics[curTown];
         var held = _planner.HeldCargo();
@@ -705,7 +705,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool canBuyHere = _planner.Share(curTown) > 0;
 
         // 同時納入已持股之北海港＋近鄰伊比利港（#11/#13/#12），不跨入地中海 #27/#28 避免 s04 遠航阿爾及爾！
-        int[] tradePool = NorthSeaTowns.Concat(new[] { 11, 13, 12 }).ToArray();
+        int[] tradePool = poolOverride ?? NorthSeaTowns.Concat(new[] { 11, 13, 12 }).ToArray();
         var owned = tradePool.Where(t => TownQueries.IsActive(W, t) && _planner.Share(t) > 0 && !IsHostileExclusiveTown(t)).Distinct().ToList();
 
         int best = -1;

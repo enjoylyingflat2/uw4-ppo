@@ -36,6 +36,10 @@ public sealed class NavalBattleController
     /// <summary>進入連射砲 #5 風箏壓制所需的最少連射艦數（預設 3，保持舊架構與 Gate 1B 100% 不變；Gate 2 主動追擊巴夏可降至 1）。</summary>
     public int MinRapidKiteShips { get; set; } = 3;
 
+    /// <summary>Wipe mode (speedrun Gate 4): sinking the enemy flagship ends the battle at once (NavalBattleRules.Retreat.cs:93),
+    /// so a fleet is only wiped if its escorts go down first. When on, the rapid-gun kite orbits the nearest escort and leaves the flagship for last.</summary>
+    public bool WipeFleetMode { get; set; }
+
     public NavalBattleController(BotSession bs, SeaNavigator nav, List<string> log, CombatIntent combat)
     {
         _bs = bs;
@@ -245,10 +249,14 @@ public sealed class NavalBattleController
             // Phase 4.1b/e：連射砲 #5 放風箏時不衝上去接舷，優先鎖定真正的敵旗艦（砲沉即勝）；若有敵艦逼近 68 像素內先拉開距離。
             bool kiteSnipe = !Phase41Flags.NoRapidKite && !Phase40Flags.NoKite && !board && CannonIdOf(me.ShipSlot) == 5
                              && trueEnemyFlag != null && !DangerousLongRange(trueEnemyFlag.ShipSlot);
+            BattleShipView? wipeEscort = WipeFleetMode && kiteSnipe
+                ? enemies.Where(e => e.MobileSlot % 5 != 0 && e.Side == trueEnemyFlag!.Side && !DangerousLongRange(e.ShipSlot))
+                    .OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).FirstOrDefault()
+                : null;
             BattleShipView target = board
                 ? enemyFlag
                 : kiteSnipe
-                    ? trueEnemyFlag!
+                    ? wipeEscort ?? trueEnemyFlag!
                     : enemies.OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).First();
             int toward = sail.DirectionTo(mx, my2, (int)target.FineX, (int)target.FineY);
             bool escortFar = false;
