@@ -33,6 +33,9 @@ public sealed partial class WoodinSpeedrunRunner
     private int _nwHuntFailTown = -1;
     private int _nwHuntFails;
     private int _nwLastHuntEngaged = -1;
+    private int _nwTradeOrigin = -1;
+    private int _nwTradeHop = -1;
+    private int _nwTradeReturns;
 
     private bool EndingReached()
     {
@@ -600,12 +603,29 @@ public sealed partial class WoodinSpeedrunRunner
                 next = staging.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t)).DefaultIfEmpty(-1).First();
             }
         }
-        if (next < 0) next = PickNorthSeaTradePort(town, CaribbeanTowns);
+        bool tradeFallback = next < 0;
+        if (tradeFallback) next = PickNorthSeaTradePort(town, CaribbeanTowns);
         if (next < 0 || next == town) next = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).DefaultIfEmpty(town).ToArray());
         next = RouteNewWorldStep(town, next);
+        bool autoSail = true;
+        if (SpeedrunFlags.NewWorldTradeBounce && tf == 19 && tradeFallback)
+        {
+            _nwTradeReturns = town == _nwTradeOrigin && next == _nwTradeHop ? _nwTradeReturns + 1 : 0;
+            _nwTradeOrigin = town;
+            _nwTradeHop = next;
+            autoSail = _nwTradeReturns == 0;
+            if (_nwTradeReturns >= 2)
+            {
+                int[] options = CaribbeanTowns.Where(t => t != town && t != next && !_nav.AngryBlocked(t)
+                    && RouteNewWorldStep(town, t) == t).ToArray();
+                int alt = PickNorthSeaTradePort(town, options);
+                if (alt >= 0) next = alt;
+            }
+        }
+        else _nwTradeOrigin = -1;
         if (_planner.Share(town) > 0 && (_planner.Share(next) > 0 || _planner.HeldCargo().Count > 0))
             orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P8 trade -> {_bs.TownName(next)}", destinationTownId: next, reserveGold: willInvest ? 0 : Math.Min(15000, _bs.Gold / 4)));
-        orders.Add(NewOrder(town, OrderKind.Depart, $"P8 -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: true));
+        orders.Add(NewOrder(town, OrderKind.Depart, $"P8 -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: autoSail));
         LogPort(town, "P8", next, orders, $"tf={tf} strike={_nwStrike} cost={squeezeCost} towns={tfTowns} total={tfTotal} rapid={rapid} {NwStatus()}");
     }
 

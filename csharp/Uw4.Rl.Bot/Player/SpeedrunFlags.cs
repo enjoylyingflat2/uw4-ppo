@@ -22,6 +22,9 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_P8_RECOVERY=0 restores v10d's Atlantic cargo floor and trade fallback.</summary>
     public static readonly bool NewWorldRecovery = Env("UW4SR_P8_RECOVERY") is "" or "1";
 
+    /// <summary>UW4SR_P8_TRADE_BOUNCE=0 restores v10e's Caribbean trade departures.</summary>
+    public static readonly bool NewWorldTradeBounce = Env("UW4SR_P8_TRADE_BOUNCE") is "" or "1";
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
