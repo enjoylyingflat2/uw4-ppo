@@ -749,6 +749,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (t != curTown) return t;
         foreach (int t in tradePool)
             if (t != curTown && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && AvailableShareRoom(t) > 0) return t;
+        if (poolOverride != null && SpeedrunFlags.NewWorldRecovery) return -1;
         return curTown == 4 ? 11 : 4;
     }
 }

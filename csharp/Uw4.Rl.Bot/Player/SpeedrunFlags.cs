@@ -19,6 +19,9 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_WAF11=1 turns on v11b P5 West-Africa direct war on #11 (westAvailNow &lt; 15) and the reachable West-Africa pool when the Cape is blocked. Default off (= v10d).</summary>
     public static readonly bool WestAfrica11 = Env("UW4SR_WAF11") == "1";
 
+    /// <summary>UW4SR_P8_RECOVERY=0 restores v10d's Atlantic cargo floor and trade fallback.</summary>
+    public static readonly bool NewWorldRecovery = Env("UW4SR_P8_RECOVERY") is "" or "1";
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;

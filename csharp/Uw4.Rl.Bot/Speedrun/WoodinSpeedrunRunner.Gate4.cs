@@ -184,7 +184,7 @@ public sealed partial class WoodinSpeedrunRunner
                 clearedCargo = true;
             }
             // Before crossing the Atlantic, ensure fleet supply capacity gives >= 24 sailable days at minimum crew
-            // while preserving >= 12 cargo rooms for fast Caribbean trade (s11 5,122d).
+            // while preserving cargo rooms for Caribbean trade.
             if (_p8SupplyRefitCount < 1 && (W.Towns[town].FacilityBitmask & (1u << 2)) != 0 && _bs.Gold >= 15000
                 && (clearedCargo || _planner.HeldCargo().Count == 0))
             {
@@ -197,6 +197,7 @@ public sealed partial class WoodinSpeedrunRunner
                     int needRooms = (int)Math.Ceiling((25.0 * reqCrew / 10.0 * 2.0 - supCap) / 100.0);
                     needRooms = Math.Clamp(needRooms, 2, 8);
                     int totalCargo = _bs.PlayerShips.Sum(s => s.RoomTypes.Count(r => r == 10));
+                    int cargoFloor = SpeedrunFlags.NewWorldRecovery && maxDays < 20 ? 4 : 12;
                     int added = 0;
                     foreach (byte sid in _bs.PlayerFleet.ShipInstanceIds)
                     {
@@ -204,7 +205,7 @@ public sealed partial class WoodinSpeedrunRunner
                         Ship sh = W.Ships[sid];
                         byte[] cabins = (byte[])sh.RoomTypes.Clone();
                         int changed = 0;
-                        // Prefer converting 21/22 misc rooms first, then tail cargo rooms (10) while keeping >= 12 fleet cargo
+                        // Prefer converting 21/22 misc rooms first, then tail cargo rooms (10).
                         for (int i = 0; i < cabins.Length && added < needRooms; i++)
                         {
                             if (cabins[i] is 21 or 22)
@@ -214,7 +215,7 @@ public sealed partial class WoodinSpeedrunRunner
                                 added++;
                             }
                         }
-                        for (int i = cabins.Length - 1; i >= 0 && added < needRooms && totalCargo > 12; i--)
+                        for (int i = cabins.Length - 1; i >= 0 && added < needRooms && totalCargo > cargoFloor; i--)
                         {
                             if (cabins[i] == 10)
                             {
@@ -367,8 +368,8 @@ public sealed partial class WoodinSpeedrunRunner
             if (ownedInf < 2)
                 nextInf = CaribbeanTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && _planner.Share(t) <= 0 && AvailableShareRoom(t) > 0).DefaultIfEmpty(-1).First();
             if (nextInf < 0) nextInf = PickNorthSeaTradePort(town, CaribbeanTowns);
-            if (nextInf < 0 || nextInf == town) nextInf = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && _planner.Share(t) > 0).ToArray());
-            if (nextInf < 0 || nextInf == town) nextInf = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray());
+            if (nextInf < 0 || nextInf == town) nextInf = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && _planner.Share(t) > 0).DefaultIfEmpty(town).ToArray());
+            if (nextInf < 0 || nextInf == town) nextInf = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).DefaultIfEmpty(town).ToArray());
             nextInf = RouteNewWorldStep(town, nextInf);
             if (_planner.Share(town) > 0 && (_planner.Share(nextInf) > 0 || _planner.HeldCargo().Count > 0))
                 orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"pre-19 trade -> {_bs.TownName(nextInf)}", destinationTownId: nextInf, reserveGold: Math.Min(15000, _bs.Gold / 4)));
@@ -600,7 +601,7 @@ public sealed partial class WoodinSpeedrunRunner
             }
         }
         if (next < 0) next = PickNorthSeaTradePort(town, CaribbeanTowns);
-        if (next < 0 || next == town) next = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray());
+        if (next < 0 || next == town) next = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).DefaultIfEmpty(town).ToArray());
         next = RouteNewWorldStep(town, next);
         if (_planner.Share(town) > 0 && (_planner.Share(next) > 0 || _planner.HeldCargo().Count > 0))
             orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P8 trade -> {_bs.TownName(next)}", destinationTownId: next, reserveGold: willInvest ? 0 : Math.Min(15000, _bs.Gold / 4)));
