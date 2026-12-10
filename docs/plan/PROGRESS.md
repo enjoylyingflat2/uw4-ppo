@@ -16,6 +16,12 @@
 >   - 包要重打：`python scripts/build_colab_pkg.py`，只換 DLL 也行（`publish_linux_x64/Uw4.Rl.Bot.dll`）。旗標是環境變數，同一個包三組都能用，Colab 指令前面加 `env UW4SR_KITE=6 ... python uw4/python/run_speedrun_batch.py ...`。
 >   - 判定：通關數不減、最快或中位變快、GO＋回標題不增 → 把該組旗標的預設值改成開、收緊測試、寫實驗紀錄第 25 節；否則維持預設關閉，記錄原因。
 > - **已驗證（commit `685391f`）**：旗標全關時本機 s11 = 4,649 天（與 v10d 逐日相同），`dotnet test` 12/12。
+> - **【22:37 Colab 已開跑 A／B／C 三組 × 32 種子＝96 局】**
+>   - 帳號：`authuser=1`「躺平」（enjoylyingflat），CPU＋大量 RAM（51 GB），筆記本 `Untitled2.ipynb`（Drive 根目錄的 Colab Notebooks）。驅動程式是 [r25_colab.py](file:///D:/UW4_PPO/python/r25_colab.py)，用 `nohup` 在背景跑。
+>   - **結果即時寫到 Google Drive（躺平帳號）`MyDrive/uw4_r25/`**：`A.jsonl`／`B.jsonl`／`C.jsonl`（每跑完一局追加一行 SPEEDRUN_JSON，含 `Variant`）、`progress.log`（一局一行摘要）、`run.log`（stderr）、全部跑完會出現 `ALL_DONE`。`pkg/` 是封包＋腳本的備份。
+>   - **怎麼收**：在 Colab 或 Drive 網頁看有沒有 `ALL_DONE`；把三個 jsonl 下載到 `D:\UW4_PPO\artifacts\r25\`，用 `run_speedrun_batch.py` 的 `summarize()` 統計（`python -c "import json,sys; sys.path.insert(0,'python'); import run_speedrun_batch as b; print(b.summarize([json.loads(l) for l in open('artifacts/r25/A.jsonl',encoding='utf-8')]))"`）。
+>   - **執行階段被回收也不怕**：重新連線後執行 `from google.colab import drive; drive.mount('/content/drive')`，再 `cd /content && cp /content/drive/MyDrive/uw4_r25/pkg/* . && cat part0* | tar xJ && chmod +x uw4/bot/Uw4.Rl.Bot && nohup python3 r25_colab.py > /content/drive/MyDrive/uw4_r25/run2.log 2>&1 &`。腳本會略過 jsonl 裡已經跑完的種子。
+>   - **跑完一定要到 Colab「執行階段 → 中斷連線並刪除執行階段」**。預估時間：本機一局約 30～50 秒；8 vCPU 跑 96 局約 10～20 分鐘。
 > - **本機單種子試跑 A（s11，只當參考）**：P6 修好了，d2,618 那場打沉巴夏，`#193 d2,650`（v11b 同種子 GO）；但 `#192 d3,409`（v10d 是 2,959），只剩 3 船、2 艘連射艦，最後在 P8 撞 8,000 天上限。可能是 P6 純風箏多打的幾場磨損了船隊，或時序蝴蝶效應。看 32 種子結果時要特別看 `#192` 中位和 `RapidGunShips`。日誌在 `C:\Users\Pinchia\.gemini\antigravity-cli\brain\34ab2c26-4f3b-4594-88f4-4fb7c247f7cd\scratch\A_s11.log`。
 
 - **更新時間**：2026-12-10 22:02 (UTC+8)
