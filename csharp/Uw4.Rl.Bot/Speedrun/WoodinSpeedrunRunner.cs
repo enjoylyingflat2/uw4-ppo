@@ -65,7 +65,11 @@ public sealed record Gate1AResult(
     long Proof193Day = -1,
     bool Gate2Ok = false,
     long Proof192Day = -1,
-    bool Gate3Ok = false);
+    bool Gate3Ok = false,
+    long Proof198Day = -1,
+    long Proof195Day = -1,
+    bool Ending = false,
+    bool Gate4Ok = false);
 
 /// <summary>
 /// 伍丁專用單圈分段速通引擎（07 v2 實作，獨立於 QuestPlayer／PortManager.NewVisit）。
@@ -234,6 +238,12 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                     break;
                 }
 
+                if (_cfg.Gate == "4" && EndingReached())
+                {
+                    stop = $"Gate 4 done: official ending on day {_bs.ElapsedDays} (#198=d{_proof198Day} #195=d{_proof195Day})";
+                    break;
+                }
+
                 PendingInput p = _bs.Pending;
                 if (p.Kind == PendingKind.GameOver) { gameOver = true; stop = $"GameOver（第 {_bs.ElapsedDays} 天）"; failCode = "GameOver"; break; }
 
@@ -286,6 +296,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         bool gate2Ok = _proof196Day >= 0 && _proof197Day >= 0 && _item184Day >= 0 && _e224Day >= 0
             && _proof194Day >= 0 && _sher37Day >= 0 && _proof193Day >= 0 && !gameOver && !returnedTitle;
         bool gate3Ok = gate2Ok && _proof192Day >= 0 && rapidShips >= 4;
+        bool ending = EndingReached();
+        bool gate4Ok = ending && !gameOver && !returnedTitle;
 
         return new Gate1AResult(
             Seed: _cfg.Seed,
@@ -325,7 +337,11 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             Proof193Day: _proof193Day,
             Gate2Ok: gate2Ok,
             Proof192Day: _proof192Day,
-            Gate3Ok: gate3Ok);
+            Gate3Ok: gate3Ok,
+            Proof198Day: _proof198Day,
+            Proof195Day: _proof195Day,
+            Ending: ending,
+            Gate4Ok: gate4Ok);
     }
 
     private void HookVideoTape(GameSession s)
@@ -467,7 +483,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                         if (_phase == 0) PlanOrdersForCurrentPort();
                         else if (_phase <= 3) PlanOrdersForGate1B();
                         else if (_phase <= 6) PlanOrdersForGate2();
-                        else PlanOrdersForGate3();
+                        else if (_phase <= 7) PlanOrdersForGate3();
+                        else PlanOrdersForGate4();
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);
                     return;

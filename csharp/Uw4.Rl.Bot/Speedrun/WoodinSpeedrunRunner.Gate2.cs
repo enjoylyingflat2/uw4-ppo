@@ -36,6 +36,8 @@ public sealed partial class WoodinSpeedrunRunner
         5 => AfricaTowns.Concat(new[] { 31, 12, 13, 76 }).ToArray(),
         6 => MedTowns.Concat(AfricaWestTowns).ToArray(),
         7 => NorthSeaTowns,
+        8 => NewWorldTowns.Concat(new[] { 31, 32, 11 }).ToArray(),
+        9 => IndiaTowns.Concat(AfricaTowns).ToArray(),
         _ => EaTowns.Concat(SeaTowns).ToArray(),
     };
 

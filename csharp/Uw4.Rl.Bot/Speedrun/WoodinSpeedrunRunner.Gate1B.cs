@@ -151,6 +151,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
         if (_cfg.Gate != "1b") UpdatePhaseGate2();
         if (_cfg.Gate != "1b" && _cfg.Gate != "2") UpdatePhaseGate3();
+        if (_cfg.Gate == "4") UpdatePhaseGate4();
     }
 
     // ───────────────────────── 海上迴圈（探索取寶＋追艦開戰＋求生） ─────────────────────────
@@ -235,6 +236,8 @@ public sealed partial class WoodinSpeedrunRunner
                     5 => 37,
                     6 => doneItem == 194 ? 32 : 28,
                     7 => doneItem == 193 ? (!IsHostileExclusiveTown(12) ? 12 : 28) : PickNorthSeaShipyard(),
+                    8 => NearestOwnedOrAnyTown(NewWorldTowns),
+                    9 => doneItem == 198 ? NearestOwnedOrAnyTown(NewWorldTowns) : 79,
                     _ => 54,
                 };
                 _nav.SetDestination(SeaDestination.Town(W, hub, $"取得#{doneItem}後往下一區"));
@@ -272,6 +275,7 @@ public sealed partial class WoodinSpeedrunRunner
                 5 => AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[2] >= 2000,
                 6 => OwnsItem(182) || (Played(31) && _activeHuntFleet < W.Fleets.Length && W.Fleets[_activeHuntFleet].CommanderPersonId != 44),
                 7 => _battle.Engaged > _huntStartEngaged || W.Forces[W.PlayerForceId].SeaAreaInfluence[0] >= 2000,
+                8 => _battle.Engaged > _huntStartEngaged || !ForceAlive(targetForce),
                 _ => true,
             };
             if (huntDone || _activeHuntFleet >= W.Fleets.Length)
@@ -286,6 +290,7 @@ public sealed partial class WoodinSpeedrunRunner
                     5 => NearestOwnedOrAnyTown(AfricaTowns),
                     6 => NearestOwnedOrAnyTown(MedSafeHubTowns),
                     7 => NearestOwnedOrAnyTown(NorthSeaTowns),
+                    8 => NearestOwnedOrAnyTown(NewWorldTowns),
                     _ => 54,
                 };
                 _nav.SetDestination(SeaDestination.Town(W, retPort, "追艦達標回港"));
