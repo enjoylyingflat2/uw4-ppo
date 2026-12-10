@@ -564,9 +564,24 @@ public sealed class SpeedrunPortExecutor
             if (s.ForceId == Uw4Constants.NO_FORCE || s.ForceId == me || s.SharePercent == 0) continue;
             int lo = Math.Min(me, (int)s.ForceId), hi = Math.Max(me, (int)s.ForceId);
             if (hi < W.Forces[lo].DiplomaticStates.Length && W.Forces[lo].DiplomaticStates[hi] == 2)
-                squeezable += s.SharePercent;
+            {
+                int floor = (s.ForceId < W.Forces.Length && W.Forces[s.ForceId].CapitalTownId == town)
+                    ? CountActiveForceFleets(s.ForceId) : 0;
+                squeezable += Math.Max(0, s.SharePercent - floor);
+            }
         }
         return Math.Min(100 - _planner.Share(town), unocc + squeezable);
+    }
+
+    private int CountActiveForceFleets(int forceId)
+    {
+        int n = 0;
+        for (int i = 0; i < W.Fleets.Length; i++)
+        {
+            Fleet f = W.Fleets[i];
+            if ((f.NavigationFlags & 1) == 0 && f.CommanderPersonId != Uw4Constants.NO_PERSON && _nav.War.FleetForceOf(f) == forceId) n++;
+        }
+        return n;
     }
 
     private bool HasSurveyor()

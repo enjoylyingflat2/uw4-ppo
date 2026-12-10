@@ -64,7 +64,9 @@ public sealed partial class WoodinSpeedrunRunner
             if (s.ForceId == Uw4Constants.NO_FORCE || s.ForceId == W.PlayerForceId || s.SharePercent == 0) continue;
             if (AtWar(s.ForceId))
             {
-                int floor = (s.ForceId < W.Forces.Length && W.Forces[s.ForceId].CapitalTownId == town) ? 1 : 0;
+                // Core TownShareRules.cs:275：對方本據地保底＝在世現役艦隊數，精準扣掉杜絕幻影額度卡死！
+                int floor = (s.ForceId < W.Forces.Length && W.Forces[s.ForceId].CapitalTownId == town)
+                    ? CountActiveForceFleets(s.ForceId) : 0;
                 squeezable += Math.Max(0, s.SharePercent - floor);
             }
         }
@@ -79,6 +81,14 @@ public sealed partial class WoodinSpeedrunRunner
     }
 
     private int TotalAvailableShare(int[] towns) => towns.Sum(AvailableShareRoom);
+
+    private int CountActiveForceFleets(int forceId)
+    {
+        int n = 0;
+        for (int i = 0; i < W.Fleets.Length; i++)
+            if (IsNpcFleetAlive(W.Fleets[i]) && _nav.War.FleetForceOf(W.Fleets[i]) == forceId) n++;
+        return n;
+    }
 
     private static bool IsNpcFleetAlive(Fleet f)
         => (f.NavigationFlags & 1) == 0 && f.CommanderPersonId != Uw4Constants.NO_PERSON;
@@ -126,10 +136,10 @@ public sealed partial class WoodinSpeedrunRunner
         }
         if (_phase == 2 && OwnsItem(197) && CountRapidGunShips() >= 3 && !OwnsItem(196))
         {
-            // 在東亞黃金商路（杭州⇄澳門，10 萬/趟！）湊滿 26 萬現鈔立刻南下東南亞收尾 #196（省 25 天且本金綽綽有餘！）
-            if (_bs.Gold >= 260000 || _bs.ElapsedDays >= 1150)
+            // 在東亞黃金商路（杭州⇄澳門，10 萬/趟！）湊滿 32 萬現鈔立刻南下東南亞收尾 #196（杜絕進東南亞後中途沒錢拖 100 天！）
+            if (_bs.Gold >= 320000 || _bs.ElapsedDays >= 1150)
             {
-                _phase = 3; // SEA2：帶著 3 艘連射砲風箏戰艦＋≥26 萬現鈔南下東南亞全掃收 #196！
+                _phase = 3; // SEA2：帶著 3 艘連射砲風箏戰艦＋≥32 萬現鈔南下東南亞全掃收 #196！
                 if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 東亞#197＋3連射砲＋{_bs.Gold:N0}金完成 → 進入P3(SEA2)收尾#196！");
             }
         }
@@ -261,7 +271,7 @@ public sealed partial class WoodinSpeedrunRunner
     {
         int town = _bs.CurrentTown;
         var orders = new List<PortOrder>();
-        // 追殺佐伯 #4 時用 1.32× 戰鬥水手；P3 與東南亞勢力交戰時維持 1.25× 護航水手避免連射戰艦被擊沉；和平期用 1.05× 高續航！
+        // 追殺佐伯 #4 用 1.32× 戰鬥水手；P3 東南亞交戰維持 1.25× 兼顧長續航（30d+）與零戰敗，搭配 96% 修船門檻防戰損！
         bool combatMode = _phase == 2 && CountRapidGunShips() >= 3 && !OwnsItem(188);
         bool seaWarMode = _phase == 3 && (AtWar(15) || AtWar(16));
         double wantCrewFactor = combatMode ? 1.32 : (seaWarMode ? 1.25 : 1.05);
@@ -278,8 +288,8 @@ public sealed partial class WoodinSpeedrunRunner
         if (_bs.PlayerFleet.Fatigue >= fatigueLimit && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
             orders.Add(NewOrder(town, OrderKind.RestAtInn, $"疲勞{_bs.PlayerFleet.Fatigue}旅館睡1天"));
 
-        // 1. 僅在有造船廠的港口修船（海戰期間門檻拉高至 0.93，杜絕半血戰艦被 #15 擊沉！）
-        double repairThr = (combatMode || seaWarMode) ? 0.93 : 0.88;
+        // 1. 僅在有造船廠的港口修船（海戰期間門檻拉高至 0.96，杜絕半血戰艦被 #15 擊沉！）
+        double repairThr = (combatMode || seaWarMode) ? 0.96 : 0.88;
         if ((W.Towns[town].FacilityBitmask & (1u << 2)) != 0
             && _bs.PlayerShips.Any(s => s.MaxDurability > 0 && s.Durability < s.MaxDurability * repairThr))
             orders.Add(NewOrder(town, OrderKind.RepairAll, "修船"));
@@ -391,13 +401,14 @@ public sealed partial class WoodinSpeedrunRunner
         if (inSea && willHave178 && willHave185 && !OwnsItem(159) && !OwnsItem(196))
             orders.Add(NewOrder(town, OrderKind.EnterFacility, "東南亞碼頭E259合成#159地圖", facilityId: 3));
 
-        // 3.5 P3 (SEA2)：先和平吃光免費大港（零海戰！），待免費大港吃乾（avail < 60 或最大單港 < 12）才經公會 0 天宣戰弱勢力 #15 普雷依拉；
-        //     即使中途沉了 1 艘（r>=2）照樣能宣戰收尾 #196，絕不陷入 r<3 互鎖！
+        // 3.5 P3 (SEA2)：待免費大港吃乾（avail < 60 或最大單港 < 12），或已站上麻六甲 #47 且 seaInf >= 900（順手單趟榨乾麻六甲 80%！），
+        //     經公會 0 天宣戰弱勢力 #15 普雷依拉；即使中途沉了 1 艘（r>=2）照樣能宣戰收尾 #196！
         int availSeaNow = TotalAvailableShare(SeaTowns);
         int maxSeaPortAvail = SeaTowns.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();
         bool p15HasSea = SeaTowns.Any(t => W.Towns[t].ForceShares.Any(s => s.ForceId == 15 && s.SharePercent > 0));
+        bool readyWar15Here = availSeaNow < 60 || maxSeaPortAvail < 12 || (town is 47 or 80 or 81 && seaInf >= 900);
         bool declaredWarHere = false;
-        if (_phase == 3 && inSea && seaInf < 2050 && CountRapidGunShips() >= 2 && (availSeaNow < 60 || maxSeaPortAvail < 12))
+        if (_phase == 3 && inSea && seaInf < 2050 && CountRapidGunShips() >= 2 && readyWar15Here)
         {
             int[] seaRivals = RankRegionRivals(SeaTowns);
             if (!AtWar(15) && seaRivals.Contains(15))
@@ -406,10 +417,11 @@ public sealed partial class WoodinSpeedrunRunner
                 declaredWarHere = TryQueueGuildDeclareWar(town, orders, seaRivals);
         }
 
-        // 4. 東南亞投資衝勢力（P1A 階段只簽麻六甲20袋+吉阿丁保留東亞本金；P3 階段單趟 0%→100% 連簽帶投不重複進港！）
-        if (_phase == 3 && inSea && (AvailableShareRoom(town) > 0 || declaredWarHere) && seaInf < 2050)
+        // 4. 東南亞投資衝勢力（P1A 只簽麻六甲20袋+吉阿丁保留東亞本金；P3 單趟 0%→100% 連簽帶投！）
+        int roomHere = AvailableShareRoom(town);
+        if (_phase == 3 && inSea && (roomHere >= 3 || declaredWarHere) && seaInf < 2050)
         {
-            if (_planner.Share(town) <= 0 && !contractedHere && _bs.Gold >= 25000 && AvailableShareRoom(town) > 0)
+            if (_planner.Share(town) <= 0 && !contractedHere && _bs.Gold >= 25000 && roomHere > 0)
             {
                 contractedHere = true;
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"東南亞簽約({_bs.TownName(town)})", maxBags: 20, reserveGold: 20000));
@@ -422,19 +434,22 @@ public sealed partial class WoodinSpeedrunRunner
             if (town != 81 && R.Ruins.IsDiscovered(81) && !Played(229) && (W.Towns[town].FacilityBitmask & (1u << 4)) != 0)
                 orders.Add(NewOrder(town, OrderKind.EnterFacility, "投完順手酒館觸發E229", facilityId: 4));
         }
-        else if (_phase == 3 && inSea && seaInf < 2050
-            && (maxSeaPortAvail < 12 || availSeaNow < 35 || (seaInf >= 1600 && _bs.Gold >= 280000))
-            && (AtWar(15) || !p15HasSea || seaInf >= 1650)
-            && _planner.Share(town) >= 85 && W.Towns[town].MilitaryDev < 9800
-            && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && _bs.Gold >= 100000)
-        {
-            // 和平收尾絕殺：#15 已開戰/滅亡且無大港可投資（或已 ≥1600 且手握 ≥28 萬現鈔）時，直接在 85%+ 高持股港用軍投 1 趟衝破 2,050（3–5 天達標、永不打地鼠！）
-            orders.Add(NewOrder(town, OrderKind.InvestMil, $"東南亞軍投收尾衝SEA勢力({_bs.TownName(town)})", maxBags: 100, reserveGold: 45000));
-        }
-        else if (_phase == 3 && inSea && _planner.Share(town) <= 0 && !contractedHere && _bs.Gold >= 20000 && AvailableShareRoom(town) > 0)
+        else if (_phase == 3 && inSea && _planner.Share(town) <= 0 && !contractedHere && _bs.Gold >= 20000 && roomHere > 0)
         {
             contractedHere = true;
             orders.Add(NewOrder(town, OrderKind.ContractTown, $"1袋開通{_bs.TownName(town)}", maxBags: 1, reserveGold: 15000));
+        }
+
+        // 4.5 獨立和平收尾軍投（絕不掛在 else if 下被小殘渣擋死！）：#15 已開戰/滅亡且無大港可投（或已 ≥1450 且手握 ≥20 萬）→ 高持股未滿港 1 趟軍投衝破 2,050！
+        if (_phase == 3 && inSea && seaInf < 2050 && roomHere < 10 && !declaredWarHere
+            && (maxSeaPortAvail < 12 || availSeaNow < 35 || (seaInf >= 1450 && _bs.Gold >= 200000))
+            && (AtWar(15) || !p15HasSea || seaInf >= 1650)
+            && _planner.Share(town) >= 85 && W.Towns[town].MilitaryDev < 9700
+            && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && _bs.Gold >= 95000)
+        {
+            orders.Add(NewOrder(town, OrderKind.InvestMil, $"東南亞軍投收尾衝SEA勢力({_bs.TownName(town)})", maxBags: 100, reserveGold: 45000));
+            if (town != 81 && R.Ruins.IsDiscovered(81) && !Played(229) && (W.Towns[town].FacilityBitmask & (1u << 4)) != 0)
+                orders.Add(NewOrder(town, OrderKind.EnterFacility, "軍投完順手酒館觸發E229", facilityId: 4));
         }
 
         // 5. 若已持 #159 且在離 #196 最近的非敵對獨佔港（安勃那 #53 / 德爾納特 #52 / 馬納多 #93）→ 直接出海探索 #196！
@@ -451,11 +466,12 @@ public sealed partial class WoodinSpeedrunRunner
             return;
         }
 
-        // 6. P3 (SEA2) 待和平免費大港吃乾（availSea < 30 或最大單港 < 12）後攔截弱勢力 #15 普雷依拉開戰（絕不提早引戰、也絕不誤觸 #16 庫恩！）
-        if (_phase == 3 && !declaredWarHere && seaInf < 2000 && CountRapidGunShips() >= 2 && (availSeaNow < 30 || maxSeaPortAvail < 12))
+        // 6. P3 (SEA2) 攔截弱勢力 #15 普雷依拉開戰：待免費大港吃乾，或已站在麻六甲 #47/阿鎮 #80 且 seaInf >= 900 時就近(≤1000px)順手攔截開戰！
+        bool nearMalaccaIntercept = town is 47 or 80 && seaInf >= 900 && !AtWar(15) && p15HasSea;
+        if (_phase == 3 && !declaredWarHere && seaInf < 2000 && CountRapidGunShips() >= 2 && (availSeaNow < 30 || maxSeaPortAvail < 12 || nearMalaccaIntercept))
         {
             int targetFleet = -1;
-            double maxInterceptDist = 2000;
+            double maxInterceptDist = (availSeaNow < 30 || maxSeaPortAvail < 12) ? 2000 : 1000;
             if (!AtWar(15) && p15HasSea)
                 targetFleet = FindSeaRivalFleet(15); // 鎖定只打弱勢力 #15，絕不滑落到 #16 庫恩！
             else if (!p15HasSea && seaInf < 1650 && (availSeaNow < 20 || maxSeaPortAvail < 10))
@@ -471,7 +487,8 @@ public sealed partial class WoodinSpeedrunRunner
                 double distHere = PassMap.PixelDistance(curSt.MapX, curSt.MapY, rf.PosX, rf.PosY);
                 int bestLaunch = NearestOwnedTownToPos(rf.PosX, rf.PosY, SeaTowns);
                 double distBest = bestLaunch >= 0 ? PassMap.PixelDistance(W.TownStatics[bestLaunch].MapX, W.TownStatics[bestLaunch].MapY, rf.PosX, rf.PosY) : distHere;
-                if (distHere <= maxInterceptDist || bestLaunch == town || distBest > distHere * 0.75)
+                bool urgent = availSeaNow < 30 || maxSeaPortAvail < 12;
+                if (distHere <= maxInterceptDist || (urgent && (bestLaunch == town || distBest > distHere * 0.75)))
                 {
                     if (_planner.Share(town) > 0 && _planner.HeldCargo().Count > 0)
                         orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, "出戰前清貨", destinationTownId: 50, reserveGold: 15000, sellOnly: true));
@@ -483,7 +500,7 @@ public sealed partial class WoodinSpeedrunRunner
                     LogPort(town, pTag, -1, orders, $"seaInf={seaInf} HUNT_SEA_RIVAL#{targetFleet}(f={rForce}) dist={distHere:F0}");
                     return;
                 }
-                else if (bestLaunch >= 0 && bestLaunch != town)
+                else if (urgent && bestLaunch >= 0 && bestLaunch != town)
                 {
                     if (_planner.Share(town) > 0)
                         orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"先跳{_bs.TownName(bestLaunch)}攔截開戰", destinationTownId: bestLaunch, reserveGold: Math.Min(15000, (int)(_bs.Gold / 4))));
@@ -504,19 +521,23 @@ public sealed partial class WoodinSpeedrunRunner
 
     private int ChooseNextSea(int town, int seaInf, bool readySearch196, bool inSea)
     {
-        // 從東亞南下 P3 東南亞：先經澳門 #56 接力直飛麻六甲 #47（有公會 0 天宣戰＋高發展度核心大港！）
+        // 從東亞南下 P3 東南亞：先經澳門 #56，若馬尼拉 #49 有免費大額度先就近 6 天吃掉馬尼拉→汶萊順時針單掃（省一趟橫跨群島 80 天！），否則直飛麻六甲 #47！
         if (!inSea)
         {
             if (town != 56 && Array.IndexOf(EaTowns, town) >= 0) return 56;
+            if (AvailableShareRoom(49) >= 20 && !IsHostileExclusiveTown(49)) return 49;
             return 47;
         }
 
         int target;
         if (readySearch196)
         {
-            // 從西東南亞（吉阿丁/麻六甲/阿鎮/巴鄰旁/雅加達）去安勃那/德爾納特/馬納多 > 2,600px，先經汶萊 #48 / 漢傑魯馬辰 #82 中繼一跳直達，絕不超距折返＋不進 GuardBounce！
+            // 從西東南亞（吉阿丁/麻六甲/阿鎮/巴鄰旁/雅加達）→ 先中繼汶萊 #48 / 漢傑魯馬辰 #82；
+            // 從汶萊 #48 / 馬尼拉 #49 去安勃那 #53 會繞婆羅洲超距折返（修掉 s32 卡 60 天！），改直跳馬納多 #93（僅 900px＝7 天，進港即直接出海搜 #196！）
             if (town is 47 or 80 or 81 or 51 or 50)
                 return !IsHostileExclusiveTown(48) ? 48 : 82;
+            if (town is 48 or 49 && !IsHostileExclusiveTown(93))
+                return 93;
             target = !IsHostileExclusiveTown(53) ? 53 : (!IsHostileExclusiveTown(52) ? 52 : 93);
             return target;
         }
@@ -530,6 +551,21 @@ public sealed partial class WoodinSpeedrunRunner
             target = town == 47 ? 48 : 47; // 異港酒館觸發 E229
         else if (seaInf >= 1000 && !Played(163) && town == 47)
             target = !IsHostileExclusiveTown(80) ? 80 : 48; // 異港碼頭觸發 E163（避開敵獨佔港！）
+        else if (_phase == 3 && seaInf < 2050 && (AtWar(15) || !SeaTowns.Any(t => W.Towns[t].ForceShares.Any(s => s.ForceId == 15 && s.SharePercent > 0)))
+            && (SeaTowns.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max() < 12
+                || (seaInf >= 1500 && _bs.Gold >= 200000 && SeaTowns.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max() < 25))
+            && _bs.Gold >= 150000)
+        {
+            // 無大港可搶時，直飛最近且武裝未滿 9,600 的高持股港（≥85%）做軍投收尾（杜絕 s13 在兩個滿武裝港間抱 80 萬金空轉！）
+            TownStatic cur = W.TownStatics[town];
+            int milPort = SeaTowns
+                .Where(t => t != town && !IsHostileExclusiveTown(t) && !SpeedrunGuards.IsMilitaryInvestForbidden(t)
+                    && _planner.Share(t) >= 85 && W.Towns[t].MilitaryDev < 9600)
+                .OrderBy(t => PassMap.PixelDistance(cur.MapX, cur.MapY, W.TownStatics[t].MapX, W.TownStatics[t].MapY))
+                .DefaultIfEmpty(-1)
+                .First();
+            target = milPort >= 0 ? milPort : PickNextInvestOrTradePort(town, SeaTowns, needInfluence: true, preferredHub: 47);
+        }
         else if (_phase == 3 && seaInf < 2050 && TotalAvailableShare(SeaTowns) < 60 && town != 47 && !IsHostileExclusiveTown(47))
             target = 47; // 進麻六甲公會 0 天宣戰打開大港！
         else
@@ -895,9 +931,10 @@ public sealed partial class WoodinSpeedrunRunner
                 if (avail < 5) continue;
                 double d = PassMap.PixelDistance(cur.MapX, cur.MapY, W.TownStatics[t].MapX, W.TownStatics[t].MapY);
                 int k = W.Towns[t].EconomyDev + W.Towns[t].MilitaryDev + 1000;
-                // 優先「每趟可賺勢力值高（大港 × 可投資額）」且航程短、必在單程續航內的港口（禁 3,000px 跨群島空跳！）
+                // 優先「每趟可賺勢力值高（大港 × 可投資額）」且航程短、必在單程續航內的港口（禁 >1,700px 與繞島海峽空跳：馬尼拉不直飛德爾納特/安勃那！）
                 double estGain = k * avail / 2000.0;
-                double score = estGain * 10.0 - d * 1.6 - (d > 2200 ? 3000.0 : 0.0) + (_planner.Share(t) > 0 ? 250.0 : 0.0);
+                bool islandBlocked = (curTown == 49 && t is 52 or 53 or 83) || (curTown == 48 && t is 53 or 52);
+                double score = estGain * 10.0 - d * 1.6 - (d > 1700 || islandBlocked ? 3000.0 : 0.0) + (_planner.Share(t) > 0 ? 250.0 : 0.0);
                 if (score > bestScore) { bestScore = score; best = t; }
             }
             if (best >= 0) return best;

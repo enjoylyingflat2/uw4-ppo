@@ -24,8 +24,14 @@ public sealed class NavalBattleController
     private int _battleSteps;
     private int _trims;
 
-    /// <summary>Phase 4.2d 迎戰僵持上限步數（預設 1200 不動舊 Bot；速通模式可提高至 2600 讓一場點殺佐伯艦隊）。</summary>
+    /// <summary>Phase 4.2d 迎戰僵持上限步數（預設 1200 不動舊 Bot）。</summary>
     public int StalemateSteps { get; set; } = 1200;
+
+    /// <summary>連射砲 #5 放風箏繞行半徑（預設 84 不動舊 Bot；Core gunnerAb≤100 時 #5 實效射程=86，速通設 72 確保全隊連射開火！）。</summary>
+    public int KiteOrbitDist { get; set; } = 84;
+
+    /// <summary>連射砲放風箏時敵艦逼近拉距門檻（預設 68 不動舊 Bot；速通配合 72 半徑設 58 防無限外逃斷射！）。</summary>
+    public int KiteThreatDist { get; set; } = 68;
 
     public NavalBattleController(BotSession bs, SeaNavigator nav, List<string> log, CombatIntent combat)
     {
@@ -275,10 +281,10 @@ public sealed class NavalBattleController
                 BattleShipView? threat = null;
                 if (!Phase40Flags.NoKite && CannonRange(me.ShipSlot) >= 98 && (kiteSnipe || CannonRange(target.ShipSlot) < 90))
                 {
-                    orbit = kiteSnipe ? 84 : 80;
+                    orbit = kiteSnipe ? KiteOrbitDist : 80;
                     _bs.P40.Add("kite.steps");
                     if (kiteSnipe)
-                        threat = enemies.Where(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY) < 68)
+                        threat = enemies.Where(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY) < KiteThreatDist)
                             .OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).FirstOrDefault();
                 }
                 heading = threat != null
