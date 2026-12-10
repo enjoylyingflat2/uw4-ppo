@@ -24,6 +24,9 @@ public sealed class NavalBattleController
     private int _battleSteps;
     private int _trims;
 
+    /// <summary>Phase 4.2d 迎戰僵持上限步數（預設 1200 不動舊 Bot；速通模式可提高至 2600 讓一場點殺佐伯艦隊）。</summary>
+    public int StalemateSteps { get; set; } = 1200;
+
     public NavalBattleController(BotSession bs, SeaNavigator nav, List<string> log, CombatIntent combat)
     {
         _bs = bs;
@@ -170,7 +173,7 @@ public sealed class NavalBattleController
         bool soloOutnumbered = !Phase42Flags.NoEscape42 && _battleSteps > 600 && mine.Count == 1 && enemies.Count >= 2 && HullRatio(me) < 0.8;
         // Phase 4.2d：迎戰僵持破局——打了 1,200 步敵旗艦耐久仍在 50% 以上（華梅種子 1 打 2,200 步把疲勞燒到 100 斷糧），
         // 水手占優就改接舷快結，否則撤退保糧。
-        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > 1200 && HullRatio(enemyFlag0) > 0.5)
+        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > StalemateSteps && HullRatio(enemyFlag0) > 0.5)
         {
             if (me.SailorCount >= enemyFlag0.SailorCount * 1.25 && me.SailorCount >= 80 && HullRatio(me) >= 0.5 && enemyFlag0.ShipTypeId is < 34 or > 37)
                 _boardFlag = true;

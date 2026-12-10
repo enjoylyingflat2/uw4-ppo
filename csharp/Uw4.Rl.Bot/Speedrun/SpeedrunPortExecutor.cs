@@ -41,6 +41,7 @@ public sealed class SpeedrunPortExecutor
     private int _remodelSternClicks;
     private int _remodelArmorClicks;
     private bool _remodelCannonOpened;
+    private bool _remodelAborted;
 
     private bool _customMenuEntered;
     private int _customShipCountBefore;
@@ -123,6 +124,7 @@ public sealed class SpeedrunPortExecutor
         _remodelSternClicks = 0;
         _remodelArmorClicks = 0;
         _remodelCannonOpened = false;
+        _remodelAborted = false;
         _customMenuEntered = false;
         _customShipCountBefore = _bs.ShipCount;
         _tradeConfirmSent = false;
@@ -164,6 +166,7 @@ public sealed class SpeedrunPortExecutor
         _current = null;
         _entered = false;
         _retries = 0;
+        ResetOrderState();
     }
 
     private bool FacilityOpen(int town, int f)
@@ -196,6 +199,7 @@ public sealed class SpeedrunPortExecutor
                 Receipts.Add(new OrderReceipt(next.OrderId, next.Kind, false, 0, 0, $"港不符（在 {Town}）"));
                 continue;
             }
+            ResetOrderState();
             if (IsOrderSatisfied(next))
             {
                 Receipts.Add(new OrderReceipt(next.OrderId, next.Kind, true, 0, 0, "已滿足跳過"));
@@ -205,7 +209,6 @@ public sealed class SpeedrunPortExecutor
             _retries = 0;
             _orderStartDay = _bs.ElapsedDays;
             _orderStartGold = _bs.Gold;
-            ResetOrderState();
         }
 
         if (_current == null) return false;
@@ -214,9 +217,10 @@ public sealed class SpeedrunPortExecutor
         if (o.Kind == OrderKind.CrewAlloc)
         {
             _entered = true;
-            _ui.LeanCrew = false;
+            _ui.LeanCrew = o.CrewFactor <= 1.12;
             _ui.FullCrew = false;
-            _ui.CombatCrewFactor = 0;
+            _ui.SkipFlagshipCrewBonus = true;
+            _ui.CombatCrewFactor = o.CrewFactor > 1.12 ? o.CrewFactor : 0;
             return _ui.Do(new OpenCrewAlloc(), o.Why);
         }
         if (o.Kind == OrderKind.ApplyDeck)
@@ -238,11 +242,12 @@ public sealed class SpeedrunPortExecutor
 
     private int FacilityFor(PortOrder o) => o.Kind switch
     {
-        OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.RepairAll => 2,
+        OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.BuyNewShip or OrderKind.RepairAll => 2,
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
         OrderKind.RecruitSailors => 4,
-        OrderKind.ContractTown => FacilityOpen(Town, 6) ? 6 : 7,
-        OrderKind.GuildBuyItem => 5,
+        OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
+        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar => 5,
+        OrderKind.RestAtInn => 8,
         OrderKind.EnterFacility => o.FacilityId,
         OrderKind.Depart => 3,
         _ => -1,
@@ -253,9 +258,10 @@ public sealed class SpeedrunPortExecutor
         switch (o.Kind)
         {
             case OrderKind.BuyCustomShip:
+            case OrderKind.BuyNewShip:
                 return _bs.ShipCount >= 5 || (_entered && _bs.ShipCount > _customShipCountBefore);
             case OrderKind.RemodelShip:
-                if (o.TargetShipId < 0 || o.TargetShipId >= W.Ships.Length) return true;
+                if (_remodelAborted || o.TargetShipId < 0 || o.TargetShipId >= W.Ships.Length) return true;
                 Ship s = W.Ships[o.TargetShipId];
                 if (o.DesiredCabins != null && !s.RoomTypes.Take(o.DesiredCabins.Length).SequenceEqual(o.DesiredCabins)) return false;
                 if (o.DesiredSails != null && !s.SailConfig.Take(o.DesiredSails.Length).SequenceEqual(o.DesiredSails)) return false;
@@ -265,17 +271,23 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.ContractTown:
                 return _planner.Share(Town) > 0 || _investDone;
             case OrderKind.InvestEco:
-                return _investDone || _planner.FreeSharePoints(Town) <= 0;
+                return _investDone || _planner.Share(Town) <= 0 || (AvailableShareRoom(Town) <= 0 && (!o.Why.Contains("衝發展") || W.Towns[Town].EconomyDev >= 9900));
+            case OrderKind.InvestMil:
+                return _investDone || SpeedrunGuards.IsMilitaryInvestForbidden(Town) || W.Towns[Town].MilitaryDev >= 9900;
             case OrderKind.TradeSingleVisit:
                 return _tradeDone || _planner.Share(Town) <= 0;
             case OrderKind.RecruitSailors:
-                return _recruitPlanned && _recruitRounds <= 0;
+                return _entered && (!_recruitPlanned || _recruitRounds <= 0);
             case OrderKind.RepairAll:
                 return _bs.PlayerShips.All(sh => sh.MaxDurability == 0 || sh.Durability >= sh.MaxDurability * 0.95);
+            case OrderKind.RestAtInn:
+                return _facilityDone || _bs.PlayerFleet.Fatigue <= 15;
             case OrderKind.EnterFacility:
-                return _facilityDone;
+                return _entered || _facilityDone;
             case OrderKind.GuildBuyItem:
                 return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Items.Length && (W.Items[o.TargetItemId].Flags & 4) != 0);
+            case OrderKind.SendDeclareWar:
+                return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Forces.Length && IsAtWarWith(o.TargetItemId));
             case OrderKind.CrewAlloc:
                 return _entered;
             case OrderKind.ApplyDeck:
@@ -297,7 +309,7 @@ public sealed class SpeedrunPortExecutor
         switch (p.Screen)
         {
             case ScreenId.ShipyardMenu:
-                if (o.Kind == OrderKind.BuyCustomShip && _bs.ShipCount < 5 && !_customMenuEntered)
+                if (o.Kind is OrderKind.BuyCustomShip or OrderKind.BuyNewShip && _bs.ShipCount < 5 && !_customMenuEntered)
                 {
                     _customMenuEntered = true;
                     if (_ui.ChooseByText(p, "買船", "購買")) return true;
@@ -320,6 +332,11 @@ public sealed class SpeedrunPortExecutor
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "特別訂造")) return true;
                 }
+                if (o.Kind == OrderKind.BuyNewShip && _bs.ShipCount < 5 && _menuPicks == 0)
+                {
+                    _menuPicks++;
+                    if (_ui.ChooseByText(p, "標準")) return true;
+                }
                 return _ui.ChooseByText(p, "取消", "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.TradeMenu:
@@ -330,16 +347,19 @@ public sealed class SpeedrunPortExecutor
                 }
                 if (o.Kind == OrderKind.InvestEco && !_investDone)
                 {
-                    int free = _planner.FreeSharePoints(Town);
+                    bool devBoost = o.Why.Contains("衝發展") && _planner.Share(Town) >= 80 && W.Towns[Town].EconomyDev < 9900;
+                    int avail = devBoost ? 200 : AvailableShareRoom(Town);
                     int step = _planner.InvestStep(Town);
                     long budget = Math.Max(0, (long)_bs.Gold - o.ReserveGold);
                     if (o.MaxGold > 0) budget = Math.Min(budget, o.MaxGold);
-                    int bags = (int)Math.Min(Math.Min(free, o.MaxBags), Math.Min(20L, budget / Math.Max(1, step)));
-                    if (bags > 0 && _menuPicks == 0)
+                    int maxRounds = Math.Max(5, (o.MaxBags + 19) / 20);
+                    int remBags = Math.Max(0, o.MaxBags - _menuPicks * 20);
+                    int bags = (int)Math.Min(Math.Min(avail, Math.Min(remBags, 20)), budget / Math.Max(1, step));
+                    if (bags > 0 && _menuPicks < maxRounds)
                     {
                         _menuPicks++;
                         _investAmount = bags * step;
-                        _investDone = true;
+                        if (remBags - bags <= 0 || (!devBoost && avail - bags <= 0) || _menuPicks >= maxRounds) _investDone = true;
                         if (_ui.ChooseByText(p, "商業投資")) return true;
                     }
                     _investDone = true;
@@ -350,7 +370,7 @@ public sealed class SpeedrunPortExecutor
                 if (o.Kind == OrderKind.ContractTown && _planner.Share(Town) <= 0 && !_investDone && _menuPicks == 0)
                 {
                     int step = _planner.ContractFee(Town);
-                    int free = _planner.FreeSharePoints(Town);
+                    int free = AvailableShareRoom(Town);
                     long budget = Math.Max(0, (long)_bs.Gold - o.ReserveGold);
                     if (o.MaxGold > 0) budget = Math.Min(budget, o.MaxGold);
                     int bags = (int)Math.Min(Math.Min(free, o.MaxBags), Math.Min(20L, budget / Math.Max(1, step)));
@@ -364,12 +384,47 @@ public sealed class SpeedrunPortExecutor
                     _investDone = true;
                 }
                 // 亞丁 #39 / 索哥德拉 #76 單一硬規則保護：永不選軍事投資
+                if (o.Kind == OrderKind.InvestMil && !_investDone)
+                {
+                    if (SpeedrunGuards.IsMilitaryInvestForbidden(Town))
+                    {
+                        _investDone = true;
+                    }
+                    else if (_menuPicks < Math.Max(5, (o.MaxBags + 19) / 20))
+                    {
+                        if ((Town == 54 && o.Why.Contains("7000") && W.Towns[54].MilitaryDev >= 7000)
+                            || W.Towns[Town].MilitaryDev >= 9900
+                            || (o.Why.Contains("SEA勢力") && W.Forces[W.PlayerForceId].SeaAreaInfluence[4] >= 2050)
+                            || (o.Why.Contains("東亞勢力") && W.Forces[W.PlayerForceId].SeaAreaInfluence[5] >= 2050))
+                        {
+                            _investDone = true;
+                        }
+                        else
+                        {
+                            int step = Math.Max(1, R.Palace.MilitaryStep(Town));
+                            long budget = Math.Max(0, (long)_bs.Gold - o.ReserveGold);
+                            if (o.MaxGold > 0) budget = Math.Min(budget, o.MaxGold);
+                            int maxRounds = Math.Max(5, (o.MaxBags + 19) / 20);
+                            int remBags = Math.Max(0, o.MaxBags - _menuPicks * 20);
+                            int bags = (int)Math.Min(Math.Min(remBags, 20), budget / step);
+                            if (bags > 0 && UiDriver.FindOption(p, "軍事投資") != null)
+                            {
+                                _menuPicks++;
+                                _investAmount = bags * step;
+                                if (remBags - bags <= 0 || _menuPicks >= maxRounds) _investDone = true;
+                                if (_ui.ChooseByText(p, "軍事投資")) return true;
+                            }
+                            _investDone = true;
+                        }
+                    }
+                    else _investDone = true;
+                }
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.TavernMenu:
                 if (o.Kind == OrderKind.RecruitSailors && !_recruitPlanned)
                 {
-                    int roundsNoTreat = CalcRecruitRounds(treated: false);
+                    int roundsNoTreat = CalcRecruitRounds(treated: false, o.CrewFactor);
                     int treatCost = W.Towns[Town].EconomyDev / 25 + 100;
                     if (o.AllowTreatAll && !_treatedAllThisVisit && roundsNoTreat >= 2 && _bs.Gold >= treatCost + 2500)
                     {
@@ -379,7 +434,7 @@ public sealed class SpeedrunPortExecutor
                         _treatingAll = false;
                     }
                     _recruitPlanned = true;
-                    int rounds = CalcRecruitRounds(treated: _treatedAllThisVisit);
+                    int rounds = CalcRecruitRounds(treated: _treatedAllThisVisit, o.CrewFactor);
                     if (rounds > 0)
                     {
                         _recruitRounds = rounds;
@@ -395,6 +450,44 @@ public sealed class SpeedrunPortExecutor
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "買", "購買") || _ui.Do(UiDriver.MenuAction(p.Screen, 0), "公會買物")) return true;
                 }
+                if (o.Kind == OrderKind.SendDeclareWar && !_guildBought && _menuPicks == 0)
+                {
+                    _menuPicks++;
+                    if (_ui.ChooseByText(p, "發送交涉文書")) return true;
+                    _guildBought = true;
+                }
+                return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+
+            case ScreenId.LetterMenu:
+                if (o.Kind == OrderKind.SendDeclareWar && !_guildBought && _ui.ChooseByText(p, "宣戰布告")) return true;
+                _guildBought = true;
+                return _ui.ChooseByText(p, "取消", "離開") || _ui.LeaveMenu(p);
+
+            case ScreenId.SelectForceView:
+                if (o.Kind == OrderKind.SendDeclareWar && !_guildBought)
+                {
+                    int idx = -1;
+                    if (p.Panel is SelectListPanel sl)
+                    {
+                        for (int k = 0; k < sl.Ids.Count; k++)
+                            if (sl.Ids[k] == o.TargetItemId) { idx = k; break; }
+                    }
+                    if (idx >= 0 && p.MenuOptions?.FirstOrDefault(m => m.Index == idx && m.Enabled) is MenuChoice mc)
+                    {
+                        _guildBought = true;
+                        return _ui.Do(new ChooseMenuItem(mc.Index), $"公會宣戰勢力 #{o.TargetItemId}");
+                    }
+                }
+                _guildBought = true;
+                return _ui.LeaveMenu(p);
+
+            case ScreenId.InnMenu:
+                if (o.Kind == OrderKind.RestAtInn && _bs.PlayerFleet.Fatigue > 15 && _menuPicks < 6 && _bs.Gold >= 200)
+                {
+                    _menuPicks++;
+                    return _ui.Do(new SelectInnMenu(0), $"旅館住1天清疲勞(現{_bs.PlayerFleet.Fatigue})");
+                }
+                if (o.Kind is OrderKind.RestAtInn or OrderKind.EnterFacility) _facilityDone = true;
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.PierMenu:
@@ -417,19 +510,27 @@ public sealed class SpeedrunPortExecutor
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.DepartMenu:
-                if (o.Kind == OrderKind.Depart && o.DestinationTownId >= 0)
+                if (o.Kind == OrderKind.Depart)
                 {
-                    int dest = o.DestinationTownId;
-                    bool canAuto = o.AllowAutoSail && !_autoSailTried
-                        && _planner.Share(Town) > 0 && _planner.Share(dest) > 0
-                        && HasSurveyor();
-                    if (canAuto)
+                    if (o.DestX >= 0 && o.DestY >= 0)
                     {
-                        _autoSailTried = true;
-                        if (_ui.ChooseByText(p, "自動移動")) return true;
+                        _nav.SetDestination(new SeaDestination(null, o.DestX, o.DestY, o.Why));
+                        if (_ui.ChooseByText(p, "出海", "手動")) return true;
                     }
-                    _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
-                    if (_ui.ChooseByText(p, "出海", "手動")) return true;
+                    else if (o.DestinationTownId >= 0)
+                    {
+                        int dest = o.DestinationTownId;
+                        bool canAuto = o.AllowAutoSail && !_autoSailTried
+                            && _planner.Share(Town) > 0 && _planner.Share(dest) > 0
+                            && HasSurveyor();
+                        if (canAuto)
+                        {
+                            _autoSailTried = true;
+                            if (_ui.ChooseByText(p, "自動移動")) return true;
+                        }
+                        _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
+                        if (_ui.ChooseByText(p, "出海", "手動")) return true;
+                    }
                 }
                 return _ui.ChooseByText(p, "出海", "手動") || _ui.LeaveMenu(p);
 
@@ -437,6 +538,35 @@ public sealed class SpeedrunPortExecutor
                 if (o.Kind == OrderKind.EnterFacility) _facilityDone = true;
                 return _ui.ChooseByText(p, "離開", "取消", "返回") || _ui.LeaveMenu(p);
         }
+    }
+
+    private bool IsAtWarWith(int forceId)
+    {
+        if (forceId < 0 || forceId >= W.Forces.Length || forceId == W.PlayerForceId) return false;
+        int lo = Math.Min(W.PlayerForceId, forceId), hi = Math.Max(W.PlayerForceId, forceId);
+        return hi < W.Forces[lo].DiplomaticStates.Length && W.Forces[lo].DiplomaticStates[hi] == 2;
+    }
+
+    private int AvailableShareRoom(int town)
+    {
+        int occ = 0;
+        foreach (TownForceShare s in W.Towns[town].ForceShares)
+            if (s.ForceId != Uw4Constants.NO_FORCE) occ += s.SharePercent;
+        int unocc = Math.Max(0, 100 - occ);
+        // Core 鐵律（PalaceRules.cs:87-96）：持股 0% 時（簽訂合約）只能吃真正未佔領份額 unocc 且必須有空槽！
+        // 注意 _planner.FreeSharePoints 會把交戰敵佔也算進去，0% 港絕不可拿來當可用空間！
+        if (_planner.Share(town) <= 0)
+            return W.Towns[town].ForceShares.Any(s => s.ForceId == Uw4Constants.NO_FORCE) ? unocc : 0;
+        int squeezable = 0;
+        int me = W.PlayerForceId;
+        foreach (TownForceShare s in W.Towns[town].ForceShares)
+        {
+            if (s.ForceId == Uw4Constants.NO_FORCE || s.ForceId == me || s.SharePercent == 0) continue;
+            int lo = Math.Min(me, (int)s.ForceId), hi = Math.Max(me, (int)s.ForceId);
+            if (hi < W.Forces[lo].DiplomaticStates.Length && W.Forces[lo].DiplomaticStates[hi] == 2)
+                squeezable += s.SharePercent;
+        }
+        return Math.Min(100 - _planner.Share(town), unocc + squeezable);
     }
 
     private bool HasSurveyor()
@@ -449,12 +579,12 @@ public sealed class SpeedrunPortExecutor
         return false;
     }
 
-    private int CalcRecruitRounds(bool treated)
+    private int CalcRecruitRounds(bool treated, double crewFactor)
     {
         int sailors = _bs.PlayerShips.Sum(s => (int)s.SailorCount);
         int req = _bs.PlayerShips.Sum(s => R.Ships.RequiredCrew(s));
         int cap = _bs.PlayerShips.Sum(s => R.Ships.MaxCrewCapacity(s));
-        int target = Math.Min(cap, (int)(req * 1.08) + 2);
+        int target = Math.Min(cap, (int)(req * Math.Max(1.05, crewFactor)) + 2);
         int deficit = target - sailors;
         if (deficit <= 0 && !_bs.PlayerShips.Any(s => s.SailorCount == 0)) return 0;
         int cost = W.Towns[Town].EconomyDev / 5 + 500;
@@ -484,6 +614,21 @@ public sealed class SpeedrunPortExecutor
                     if (idx >= 0 && list[idx].Price <= _bs.Gold - o.ReserveGold)
                         return _ui.Do(new SelectShipSlot(idx), $"特訂複製 {list[idx].Name}");
                     return _ui.Do(new SelectShipSlot(-1), "特訂取消");
+                }
+                if (p.ShipKind == ShipSelectKind.BuyStandard && o.Kind == OrderKind.BuyNewShip)
+                {
+                    long budget = Math.Max(0, (long)_bs.Gold - o.ReserveGold);
+                    int idx = list.ToList().FindIndex(c => c.Enabled && c.ShipTypeId == o.TargetShipId && c.Price <= budget);
+                    if (idx < 0)
+                    {
+                        idx = Enumerable.Range(0, list.Count)
+                            .Where(i => list[i].Enabled && list[i].Price <= budget)
+                            .OrderByDescending(i => list[i].Price)
+                            .DefaultIfEmpty(-1)
+                            .First();
+                    }
+                    if (idx >= 0) return _ui.Do(new SelectShipSlot(idx), $"購買標準船 {list[idx].Name}");
+                    return _ui.Do(new SelectShipSlot(-1), "買船取消");
                 }
                 if (p.ShipKind == ShipSelectKind.Remodel && o.Kind == OrderKind.RemodelShip)
                 {
@@ -587,7 +732,11 @@ public sealed class SpeedrunPortExecutor
 
     private bool HandleRemodel(PortOrder o, RemodelSession rs)
     {
-        if (++_remodelClicksTotal > 60) return _ui.Do(new CancelRemodel(), "改造步數上限");
+        if (++_remodelClicksTotal > 60)
+        {
+            _remodelAborted = true;
+            return _ui.Do(new CancelRemodel(), "改造步數上限");
+        }
 
         if (rs.CannonSelectOpen)
         {
@@ -607,7 +756,10 @@ public sealed class SpeedrunPortExecutor
             {
                 int slot = slots[0];
                 _remodelRoomClicks[slot]++;
-                return _ui.Do(new RemodelAction(slot), $"改艙 slot {slot}");
+                if (_bs.TrySubmit(new RemodelAction(slot))) return true;
+                // 該格被 Core 拒絕（例如貨艙裝著貨或不可改艙）：標記鎖死並直接試下一格，絕不原地空轉！
+                _remodelRoomClicks[slot] = 99;
+                return true;
             }
         }
 
@@ -660,13 +812,22 @@ public sealed class SpeedrunPortExecutor
         if (o.DesiredCannonId is int cid && cid != rs.CannonId && rs.CannonChoices.Contains(cid) && !_remodelCannonOpened)
         {
             _remodelCannonOpened = true;
-            return _ui.Do(new OpenCannonSelect(), "開大砲選單");
+            if (_bs.TrySubmit(new OpenCannonSelect())) return true;
+            // 若大砲選單被拒（例如船上沒砲台或武裝度不足），略過換砲直接確認其他改裝
         }
 
         Ship orig = W.Ships[o.TargetShipId];
         bool unchanged = rs.Rooms.SequenceEqual(orig.RoomTypes) && rs.Hull == orig.EquipmentFlags
             && rs.CannonId == orig.CannonId && rs.Sail.SequenceEqual(orig.SailConfig);
-        return unchanged ? _ui.Do(new CancelRemodel(), "無需改造") : _ui.Do(new ConfirmRemodel(), $"確定改造 #{o.TargetShipId}");
+        if (unchanged)
+        {
+            _remodelAborted = true;
+            return _ui.Do(new CancelRemodel(), "無需改造");
+        }
+        if (_bs.TrySubmit(new ConfirmRemodel())) return true;
+        // 確定改造被拒（最常見：金幣不足）→ 乾淨取消並結束此指令，絕不空轉耗步數！
+        _remodelAborted = true;
+        return _ui.Do(new CancelRemodel(), $"改造放棄({(_bs.LastReject ?? "金不足")})");
     }
 
     private static int CountOf(IReadOnlyList<byte> arr, byte val)
@@ -704,8 +865,8 @@ public sealed class SpeedrunPortExecutor
                     if (!c.IsRoom || c.CommodityId is not int cid || c.IsNewPurchase || _tradeSkipped.Contains((slot, c.CargoSlot))) continue;
                     uint price = c.UnitPrice ?? 0;
                     int cost = c.CostPrice ?? 0;
-                    // 賣出條件：本港非原買港且有正利潤（或已帶貨到目的地）
-                    bool sell = price > cost || _planner.ShouldSellHere(Town, cid, c.Grade ?? 1, cost, price, true, 1);
+                    // 賣出條件：SellOnly 模式無條件清倉（供改艙）；否則有利潤或到目的地即賣
+                    bool sell = o.SellOnly || price > cost || _planner.ShouldSellHere(Town, cid, c.Grade ?? 1, cost, price, true, 1);
                     if (sell) return _ui.Do(new MoveCargoToSell(slot, c.CargoSlot), $"賣 {c.Name}");
                     _tradeSkipped.Add((slot, c.CargoSlot));
                 }
@@ -715,7 +876,7 @@ public sealed class SpeedrunPortExecutor
             _tradeShipIdx = 0;
 
             // 交易籃投影：用「清空後的空艙數」與「現有金庫＋本趟賣出收入－保留金」計算本港買進清單！
-            if (o.DestinationTownId >= 0 && o.DestinationTownId != Town && _planner.Share(o.DestinationTownId) > 0)
+            if (!o.SellOnly && o.DestinationTownId >= 0 && o.DestinationTownId != Town && _planner.Share(o.DestinationTownId) > 0)
             {
                 int cap = _planner.CargoCapacity();
                 int remainingHeld = _tradeSkipped.Count;
@@ -773,10 +934,10 @@ public sealed class SpeedrunPortExecutor
         // 若兩者皆達標仍未滿 120（少數亂數點偏低種子），選海經／商經距離下一次升級較近者；一旦達 120 立即晉升測量室 (3)！
         int hashemRoom = DesiredHashemRoom();
         int[] roomOrder = mode == DeckTemplate.Combat
-            ? new[] { 3, 8, 7, 19, 15, 20, 4, 6, 0 }
+            ? new[] { 3, 8, 6, 20, 4, 15, 7, 19, 13, 0 }
             : hashemRoom == 4
-                ? new[] { 3, 4, 20, 15, 0, 6, 13, 19 }
-                : new[] { 3, 20, 4, 15, 0, 6, 13, 19 };
+                ? new[] { 3, 4, 20, 6, 15, 0, 13, 19 }
+                : new[] { 3, 20, 4, 6, 15, 0, 13, 19 };
 
         foreach (int rt in roomOrder)
         {
@@ -800,7 +961,8 @@ public sealed class SpeedrunPortExecutor
 
     private int DesiredHashemRoom()
     {
-        if (R.Deck.MeetsThreshold(35, 3)) return 3;
+        // 若已有任何人合格測量室（如查理 #21 或哈希姆達 120），不再為衝測量犧牲甲板最優排位
+        if (R.Deck.RankCandidates(3).Count > 0) return -1;
         Person h = W.GetPerson(35);
         if (h.SeaExp < 3630) return 4;   // 舵輪衝海 11 級（只差 130）
         if (h.TradeExp < 6750) return 20; // 主計衝商 15 級（只差 250）
@@ -891,6 +1053,10 @@ public sealed class SpeedrunPortExecutor
             return _recruitRounds > 0;
         }
         if (a.Has("募集水手")) return _recruitRounds > 0;
+        if (_current?.Kind == OrderKind.RestAtInn && (a.BaseScreen == ScreenId.InnMenu || a.Has("住宿") || a.Has("休息")))
+            return true;
+        if (_current?.Kind == OrderKind.SendDeclareWar && (a.Has("宣戰") || a.Has("文書") || a.MsgId is >= 1730 and <= 1744))
+            return true;
         if (a.BaseScreen == ScreenId.TradingView) return true;
         if (a.BaseScreen == ScreenId.DeckRemodelView) return true;
         return null;

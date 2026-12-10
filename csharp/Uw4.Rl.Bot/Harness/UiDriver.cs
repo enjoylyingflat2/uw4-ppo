@@ -44,6 +44,9 @@ public sealed class UiDriver
     /// <summary>Phase 3.8 戰鬥水手倍率（0＝不用）：每艘船帶必要人數 × 倍率（不超過容量）。</summary>
     public double CombatCrewFactor { get; set; }
 
+    /// <summary>速通模式專用：跳過 Phase 3.9 旗艦硬塞 +60 人（連射砲風箏不接舷，避免把 3 物資倉旗艦續航砍半成 15 天）。</summary>
+    public bool SkipFlagshipCrewBonus { get; set; }
+
     /// <summary>對照實驗：UW4BOT_NOFLAGCREW=1 關閉 Phase 3.9「旗艦多帶 60 人」。</summary>
     public static readonly bool FlagshipCrewOff = Environment.GetEnvironmentVariable("UW4BOT_NOFLAGCREW") == "1" || Uw4.Bot.Player.Phase39Flags.P39Off;
 
@@ -348,7 +351,7 @@ public sealed class UiDriver
         // Phase 3.9 第 1.5 輪：多出來的人旗艦（第 0 格，主角座艦）先拿，最多「必要 ＋ Min(60, 容量−必要)」——總人數不變、只改分配。
         // 旗艦水手歸 0＝GameOver／回標題；第一版旗艦只拿必要人數的倍數（87 人），全艦隊 459 人卻在一次接舷裡被打光（拉斐爾種子 5 第 7000 天）。
         // （試過「多募 60 人給旗艦」：必要水手少的艦隊等於多帶三成，續航大減，繞好望角的長航段過不去，拉斐爾 16 種子必經 222→182。）
-        if (n > 0 && remaining > 0 && !FlagshipCrewOff)
+        if (n > 0 && remaining > 0 && !FlagshipCrewOff && !SkipFlagshipCrewBonus)
         {
             int req0 = ships[0] < _bs.World.Ships.Length ? rb.Ships.RequiredCrew(_bs.World.Ships[ships[0]]) : 0;
             int t0 = Math.Min(caps[0], req0 + Math.Min(60, Math.Max(0, caps[0] - req0)));

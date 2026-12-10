@@ -64,4 +64,32 @@ public sealed class SpeedrunGate1ATests
             if (File.Exists(tapePath)) File.Delete(tapePath);
         }
     }
+
+    [Fact]
+    public void Gate1B_Seed31_CompletesSeaAndEastAsiaProofsAndRapidShips()
+    {
+        string root = FindCoreRoot();
+        var data = BotSession.GameData.Load(root);
+        var cfg = new SpeedrunConfig(
+            Hero: 5,
+            Seed: 31,
+            Gate: "1b",
+            OpeningMode: "B",
+            StripArmorOnCopy: true,
+            FromTitle: false,
+            MaxDays: 1800,
+            MaxSteps: 250000,
+            Minutes: 2.0);
+        var runner = new WoodinSpeedrunRunner(data, cfg);
+        Gate1AResult res = runner.Run();
+        _out.WriteLine($"Gate1B Seed 31: ok={res.Gate1BOk} d={res.Days} hz7k=d{res.HangzhouMil7kDay} r={res.RapidGunShips} s188=d{res.Saeki188Day} #197=d{res.Proof197Day} #196=d{res.Proof196Day} gold={res.Gold:N0} stop={res.Stop}");
+
+        Assert.True(res.Gate1BOk, $"Expected Gate 1B OK, got stop={res.Stop}");
+        Assert.True(res.Proof197Day > 0, "Expected East Asia proof #197");
+        Assert.True(res.Proof196Day > 0, "Expected Southeast Asia proof #196");
+        Assert.True(res.RapidGunShips >= 3, $"Expected >=3 rapid-fire ships, got {res.RapidGunShips}");
+        Assert.True(res.EvanActive, "Evan (#66) proxy fleet must stay active");
+        Assert.False(res.GameOver, "Must not GameOver in Gate 1B");
+        Assert.False(res.ReturnedTitle, "Must not return to title in Gate 1B");
+    }
 }

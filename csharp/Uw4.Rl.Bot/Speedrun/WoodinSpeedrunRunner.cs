@@ -50,14 +50,21 @@ public sealed record Gate1AResult(
     string Stop,
     string FailCode,
     double Sec,
-    string VideoPath);
+    string VideoPath,
+    long CharlieDay = -1,
+    long Proof196Day = -1,
+    long Saeki188Day = -1,
+    long HangzhouMil7kDay = -1,
+    int RapidGunShips = 0,
+    long Proof197Day = -1,
+    bool Gate1BOk = false);
 
 /// <summary>
 /// 伍丁專用單圈分段速通引擎（07 v2 實作，獨立於 QuestPlayer／PortManager.NewVisit）。
-/// 本輪實作 Gate 1A（P0：開局特訂複製 #25 → 波斯灣短迴圈＋哈希姆衝 120 解自航 → E243／#184 → 抵麻六甲）
+/// 支援 Gate 1A（P0：巴斯拉→麻六甲）與 Gate 1B（P1+P2：東南亞 #196＋東亞 #197＋杭州 7000 軍港連射砲戰艦），
 /// 並原生支援 TrialDriver.StartAtTitle → VideoTape 錄影與等價重播驗證！
 /// </summary>
-public sealed class WoodinSpeedrunRunner : IYesNoPolicy
+public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
 {
     private readonly BotSession.GameData _data;
     private readonly SpeedrunConfig _cfg;
@@ -67,6 +74,7 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
     private UiDriver _ui = null!;
     private SeaNavigator _nav = null!;
     private TradePlanner _planner = null!;
+    private CombatIntent _combat = null!;
     private NavalBattleController _battle = null!;
     private SpeedrunPortExecutor _port = null!;
 
@@ -75,6 +83,8 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
     private bool _sailsFlipped;
     private bool _inTitle;
     private bool _wasAtSea;
+    private bool _inBattle;
+    private bool _combatDeckApplied;
     private int _calicutRuinTries;
     private bool _e243PierVisited;
 
@@ -85,7 +95,21 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
     private long _item167Day = -1;
     private long _item184Day = -1;
     private long _malaccaDay = -1;
+    private long _charlieDay = -1;
+    private long _proof196Day = -1;
+    private long _saeki188Day = -1;
+    private long _hzMil7kDay = -1;
+    private long _proof197Day = -1;
     private int _docks;
+
+    // Gate 1B 海上探索與追艦狀態
+    private int _activeSearchItem = -1;
+    private int _searchTries;
+    private int _activeHuntFleet = -1;
+    private int _chaseFiredStep = -1000;
+    private long _chaseStartDay = -1;
+    private int _lastChaseUpdateStep = -1000;
+    private int _phase; // 0=P0印度洋, 1=P1東南亞(#196), 2=P2東亞(#197)
 
     // L2 單航段求生：上層分開保存原定目標與目前航段
     private int _goalTown = -1;
@@ -146,7 +170,8 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
         _ui = new UiDriver(_bs, _log);
         _nav = new SeaNavigator(_bs, _bs.Queries, _log);
         _planner = new TradePlanner(_bs, _nav, _cfg.Seed);
-        _battle = new NavalBattleController(_bs, _nav, _log, new CombatIntent());
+        _combat = new CombatIntent();
+        _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);
 
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromMinutes(_cfg.Minutes);
@@ -167,6 +192,11 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
                 if (_cfg.Gate == "1a" && _malaccaDay >= 0 && _e243Day >= 0 && (_item167Day >= 0 || _item184Day >= 0))
                 {
                     stop = $"Gate 1A 達標（第 {_bs.ElapsedDays} 天抵麻六甲，E243=d{_e243Day}、#167=d{_item167Day}）";
+                    break;
+                }
+                if (_cfg.Gate == "1b" && _proof196Day >= 0 && _proof197Day >= 0 && CountRapidGunShips() >= 3)
+                {
+                    stop = $"Gate 1B 達標（第 {_bs.ElapsedDays} 天完成 #196=d{_proof196Day}、#197=d{_proof197Day}、連射戰艦={CountRapidGunShips()}）";
                     break;
                 }
 
@@ -217,6 +247,8 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
         UpdateMilestones();
         bool evanActive = CheckEvanProxyActive();
         bool gate1aOk = _malaccaDay >= 0 && _e243Day >= 0 && (_item167Day >= 0 || _item184Day >= 0) && !gameOver && !returnedTitle;
+        int rapidShips = CountRapidGunShips();
+        bool gate1bOk = _proof196Day >= 0 && _proof197Day >= 0 && rapidShips >= 3 && !gameOver && !returnedTitle;
 
         return new Gate1AResult(
             Seed: _cfg.Seed,
@@ -241,7 +273,14 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
             Stop: stop,
             FailCode: failCode,
             Sec: Math.Round(sw.Elapsed.TotalSeconds, 2),
-            VideoPath: recordVideo ? _cfg.RecordVideoPath : "");
+            VideoPath: recordVideo ? _cfg.RecordVideoPath : "",
+            CharlieDay: _charlieDay,
+            Proof196Day: _proof196Day,
+            Saeki188Day: _saeki188Day,
+            HangzhouMil7kDay: _hzMil7kDay,
+            RapidGunShips: rapidShips,
+            Proof197Day: _proof197Day,
+            Gate1BOk: gate1bOk);
     }
 
     private void HookVideoTape(GameSession s)
@@ -350,8 +389,8 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
             case PendingKind.Menu:
                 if (p.Screen == ScreenId.EventChoiceMenu)
                 {
-                    // E197 加爾各答詩句三選一：選「無法釋懷的悔恨」→ 設 flag 72 → 馬德拉斯取 #167（最近、順路！）
-                    if (_ui.ChooseByText(p, "悔恨")) return;
+                    // 實測 Core 驗證之所有劇情問答正解（E197 / E93 / E164 / E169 / E162 / E222）：
+                    if (_ui.ChooseByText(p, "悔恨", "兩邊都不是", "青蛙", "戰", "人", "行", "靜", "周", "唐", "秦", "向右走")) return;
                     if (_ui.ChooseFirst(p)) return;
                 }
                 if (p.Screen == ScreenId.VillageMenu)
@@ -372,23 +411,28 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
             case PendingKind.Action:
                 if (p.Screen == ScreenId.TownSceneView)
                 {
-                    if (_wasAtSea) { _wasAtSea = false; _port.OnDeparted(); }
+                    _inBattle = false;
+                    if (_wasAtSea) { _wasAtSea = false; _port.OnDeparted(); _combat.Clear(); _activeSearchItem = -1; _searchTries = 0; _activeHuntFleet = -1; }
                     if (_port.VisitSerial != _bs.ArrivalSerial || !_port.HasOrders)
                     {
                         if (_port.VisitSerial != _bs.ArrivalSerial) _docks++;
-                        PlanOrdersForCurrentPort();
+                        UpdatePhase();
+                        if (_phase == 0) PlanOrdersForCurrentPort();
+                        else PlanOrdersForGate1B();
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);
                     return;
                 }
                 if (p.Screen == ScreenId.OceanSceneView)
                 {
+                    _inBattle = false;
                     if (!_wasAtSea) { _wasAtSea = true; _port.OnDeparted(); }
-                    _ui.Do(_nav.NextAction(), "航行");
+                    StepOceanGate1B();
                     return;
                 }
                 if (p.Screen == ScreenId.NavalBattleView)
                 {
+                    if (!_inBattle) { _inBattle = true; _battle.OnBattleStart(); }
                     _ui.Do(_battle.NextAction(_bs.Session.Screen.NavalBattle), "海戰");
                     return;
                 }
@@ -409,9 +453,22 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
     public bool? Decide(YesNoAsk ask)
     {
         if (_port.DecideYesNo(ask) is bool p) return p;
-        // 靠港詢問：只靠目標港或求生港（避免路上亂靠不相關小港浪費天數）
+        // 主動追擊目標艦隊（如佐伯艦隊 #4）時允許對該對象宣戰
+        if (_combat.Active && _combat.AllowDeclareWar && (ask.MsgId is >= 1730 and <= 1744 || ask.Has("宣戰")))
+            return true;
+        // 絕不主動打攻城戰（避免無謂撞敵獨佔港到水糧歸 0 回標題）
+        if (ask.BaseScreen == ScreenId.OceanSceneView && (ask.Has("攻打") || ask.Has("進攻") || ask.Has("砲擊城市")))
+            return false;
+        // 靠港詢問：絕不靠敵對 100% 獨佔港（杜絕 9 局撞雅加達/安勃那攻城餓死回標題！），只靠目標港或求生港
         if (ask.BaseScreen == ScreenId.OceanSceneView && ask.Has("入港"))
         {
+            for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < W.Towns.Length; t++)
+            {
+                if (!IsHostileExclusiveTown(t)) continue;
+                string hName = _bs.TownName(t);
+                if (!string.IsNullOrEmpty(hName) && ask.Text.Contains(hName, StringComparison.Ordinal))
+                    return false;
+            }
             if (_nav.Destination?.TownId is int dt && dt >= 0 && dt < W.TownStatics.Length)
             {
                 string destName = _bs.TownName(dt);
@@ -420,8 +477,11 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
             // 水糧不足或需要開沿岸跳板港時允許入港
             if (_nav.SailableDays() < 12 || _bs.PlayerFleet.Fatigue >= 40) return true;
             // 沿東進路線上的關鍵港（哥亞、卡利亥特、錫蘭、馬德拉斯、馬斯利巴丹、加爾各答、阿鎮、麻六甲）一律靠港開圖
-            foreach (int keyTown in new[] { 43, 42, 44, 78, 79, 45, 80, 47 })
-                if (ask.Text.Contains(_bs.TownName(keyTown), StringComparison.Ordinal)) return true;
+            if (_phase == 0)
+            {
+                foreach (int keyTown in new[] { 43, 42, 44, 78, 79, 45, 80, 47 })
+                    if (ask.Text.Contains(_bs.TownName(keyTown), StringComparison.Ordinal)) return true;
+            }
             return false;
         }
         return null;
@@ -739,6 +799,11 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
         if (_item167Day < 0 && 167 < W.Items.Length && (W.Items[167].Flags & 4) != 0) _item167Day = _bs.ElapsedDays;
         if (_item184Day < 0 && 184 < W.Items.Length && (W.Items[184].Flags & 4) != 0) _item184Day = _bs.ElapsedDays;
         if (_malaccaDay < 0 && _bs.CurrentTown == 47) _malaccaDay = _bs.ElapsedDays;
+        if (_charlieDay < 0 && HasCompanion(21)) _charlieDay = _bs.ElapsedDays;
+        if (_proof196Day < 0 && OwnsItem(196)) _proof196Day = _bs.ElapsedDays;
+        if (_saeki188Day < 0 && OwnsItem(188)) _saeki188Day = _bs.ElapsedDays;
+        if (_hzMil7kDay < 0 && 54 < W.Towns.Length && W.Towns[54].MilitaryDev >= 7000) _hzMil7kDay = _bs.ElapsedDays;
+        if (_proof197Day < 0 && OwnsItem(197)) _proof197Day = _bs.ElapsedDays;
     }
 
     private PortOrder NewOrder(
@@ -747,8 +812,9 @@ public sealed class WoodinSpeedrunRunner : IYesNoPolicy
         int? desiredHullFlags = null, int? desiredCannonId = null, int facilityId = -1, int targetItemId = -1,
         int maxBags = 20, long maxGold = 0, long reserveGold = 12000,
         bool allowTreatAll = true, int destinationTownId = -1,
-        DeckTemplate deckMode = DeckTemplate.SailTrade, int maxDays = 15, bool allowAutoSail = true)
+        DeckTemplate deckMode = DeckTemplate.SailTrade, int maxDays = 15, bool allowAutoSail = true,
+        int destX = -1, int destY = -1, double crewFactor = 1.08, bool sellOnly = false)
         => new(_nextOrderId++, townId, kind, why, targetShipId, desiredCabins, desiredSails,
             desiredHullFlags, desiredCannonId, facilityId, targetItemId, maxBags, maxGold, reserveGold,
-            allowTreatAll, destinationTownId, deckMode, maxDays, allowAutoSail);
+            allowTreatAll, destinationTownId, deckMode, maxDays, allowAutoSail, destX, destY, crewFactor, sellOnly);
 }

@@ -5,14 +5,18 @@ public enum OrderKind
 {
     RemodelShip,
     BuyCustomShip,
+    BuyNewShip,
     RepairAll,
     ContractTown,
     InvestEco,
+    InvestMil,
     TradeSingleVisit,
     RecruitSailors,
     CrewAlloc,
     ApplyDeck,
     GuildBuyItem,
+    SendDeclareWar,
+    RestAtInn,
     EnterFacility,
     Depart,
 }
@@ -45,7 +49,11 @@ public sealed record PortOrder(
     int DestinationTownId = -1,
     DeckTemplate DeckMode = DeckTemplate.SailTrade,
     int MaxDays = 15,
-    bool AllowAutoSail = true);
+    bool AllowAutoSail = true,
+    int DestX = -1,
+    int DestY = -1,
+    double CrewFactor = 1.08,
+    bool SellOnly = false);
 
 public sealed record OrderReceipt(
     int OrderId,
