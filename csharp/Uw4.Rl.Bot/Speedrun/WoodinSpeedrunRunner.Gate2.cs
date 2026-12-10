@@ -276,8 +276,11 @@ public sealed partial class WoodinSpeedrunRunner
         // 4. 非洲勢力值衝刺（未交 E196 前先衝到 ≥1,850 即可，因 E196 免費贈 +200 剛好破 2,050！）：
         int targetAfInf = (!OwnsItem(165) && !Played(196)) ? 1850 : 2050;
         bool needAfInf = afInf < targetAfInf && !Played(124) && !OwnsItem(183) && !OwnsItem(194);
-        int availAf = TotalAvailableShare(AfricaTowns);
-        int maxAfPortAvail = AfricaTowns.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();
+        bool inWestAf = Array.IndexOf(AfricaWestTowns, town) >= 0;
+        bool capeBlocked = SpeedrunFlags.WestAfrica11 && (IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35));
+        int[] activeAfPool = (inWestAf && capeBlocked) ? AfricaWestTowns : AfricaTowns;
+        int availAf = TotalAvailableShare(activeAfPool);
+        int maxAfPortAvail = activeAfPool.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();
         bool f11HasAf = AfricaTowns.Any(t => W.Towns[t].ForceShares.Any(s => s.ForceId == 11 && s.SharePercent > 0));
         bool declaredWarHere = false;
 
@@ -359,7 +362,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 6. 若無法在公會宣戰 #11 且非洲無空額 → 就近出海攔截 #11 弱艦開戰
-        if (inAf && needAfInf && !declaredWarHere && !AtWar(11) && f11HasAf && (availAf < 40 || maxAfPortAvail < 12))
+        if (inAf && needAfInf && !declaredWarHere && !AtWar(11) && f11HasAf && (availAf < 40 || maxAfPortAvail < 12 || (SpeedrunFlags.WestAfrica11 && inWestAf && westAvailNow < 15)))
         {
             int f11Fleet = FindSeaRivalFleet(11);
             if (f11Fleet >= 0)
@@ -543,10 +546,13 @@ public sealed partial class WoodinSpeedrunRunner
     {
         TownStatic cur = W.TownStatics[curTown];
         int afInf = W.Forces[W.PlayerForceId].SeaAreaInfluence[2];
-        int totalAvail = TotalAvailableShare(AfricaTowns);
-        int maxAvail = AfricaTowns.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();
+        bool inWestAf = Array.IndexOf(AfricaWestTowns, curTown) >= 0;
+        bool capeBlocked = SpeedrunFlags.WestAfrica11 && (IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35));
+        int[] pool = (inWestAf && capeBlocked) ? AfricaWestTowns : AfricaTowns;
+        int totalAvail = TotalAvailableShare(pool);
+        int maxAvail = pool.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();
         int westAvail = AfricaWestTowns.Where(t => !IsHostileExclusiveTown(t)).Sum(AvailableShareRoom);
-        bool hasHighShareMilPort = AfricaTowns.Any(t => !IsHostileExclusiveTown(t) && !SpeedrunGuards.IsMilitaryInvestForbidden(t)
+        bool hasHighShareMilPort = pool.Any(t => !IsHostileExclusiveTown(t) && !SpeedrunGuards.IsMilitaryInvestForbidden(t)
             && _planner.Share(t) >= 65 && W.Towns[t].MilitaryDev < 9700);
         int minMilShare = hasHighShareMilPort ? 65 : 35;
         bool allowMilPick = totalAvail < 30 || maxAvail < 5 || (westAvail < 5 && (afInf >= 1450 || _bs.Gold >= 300000));
@@ -555,7 +561,7 @@ public sealed partial class WoodinSpeedrunRunner
         {
             int best = -1;
             double bestScore = double.MinValue;
-            foreach (int t in AfricaTowns)
+            foreach (int t in pool)
             {
                 if (t == curTown || IsHostileExclusiveTown(t)) continue;
                 int avail = AvailableShareRoom(t);

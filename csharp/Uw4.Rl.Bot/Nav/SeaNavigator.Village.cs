@@ -17,8 +17,10 @@ public sealed partial class SeaNavigator
     private SeaDestination? _villageResume;
     private int _villageTarget = -1;
     private uint _villageSince;
+    private uint _villageNearSince;
     private bool _villageDocked;
     private readonly Dictionary<int, long> _villageVisited = new();
+    private readonly Dictionary<int, long> _villageFailed = new();
     private long _villageCheckDay = -1;
     private int _villageExtends;
     private double _villageEstDays;
@@ -53,37 +55,72 @@ public sealed partial class SeaNavigator
                 // 別人（緊急改道、主線）改了目的地：放棄順路，不恢復。
                 _villageTarget = -1;
                 _villageResume = null;
+                _villageNearSince = 0;
                 _villageDocked = false;
                 return;
             }
             double since = (W.WorldTick - _villageSince) / (double)BotSession.TicksPerDay;
-            bool near = PassMap.PixelDistance(x, y, Destination.X, Destination.Y) < 24;
+            double distSpot = PassMap.PixelDistance(x, y, Destination.X, Destination.Y);
+            bool fix = SpeedrunFlags.VillageFix;
+            // v11b（第 24 節）：23/24 座沿岸補給村的停靠海格距村心 25.3px（Core 停靠圈 32px）；舊的 dist<24 在距村心 33~49px 就成立，
+            // 再用「總繞行時間 since>1.5」判放棄 → 卡里比布 #9 停靠圈外 1.6px 放棄回開普敦餓死。改成真正到停靠海格（<10px）或進 Core 停靠圈才起算 1.5 天。
+            bool near;
+            double nearDays = 0;
+            if (fix)
+            {
+                SupplyVillage? tv = _q.For(W).Villages.Village(_villageTarget);
+                near = distSpot < 10 || (tv != null && _q.For(W).Villages.Distance2(tv) < SupplyVillageRules.DockDistance2);
+                if (!near) _villageNearSince = 0;
+                else if (_villageNearSince == 0) _villageNearSince = W.WorldTick;
+                if (_villageNearSince != 0) nearDays = (W.WorldTick - _villageNearSince) / (double)BotSession.TicksPerDay;
+            }
+            else
+            {
+                near = distSpot < 24;
+                nearDays = since;
+            }
             // Phase 4.1：逾時改成「估計航程 ×1.8＋2」（至少 12 天）；逾時時若村子比原目的地近、水糧撐得到村子就繼續去村子（最多延 2 次）——
             // 4.0 麗璐第 2265 天逆風南下往卡里比布，12 天沒到就放棄、掉頭回開普敦（還要 17 天、只剩 8 天水糧）→ 第 2315 天斷糧。
             double limit = Phase41Flags.NoStarveFix ? 12 : Math.Max(12, _villageEstDays * 1.8 + 2);
             if (!_villageDocked && since > limit && !near && !Phase41Flags.NoStarveFix && _villageExtends < 2 && _villageResume?.TownId is int rt)
             {
                 double spd = Math.Max(20, Math.Max(PixelsPerDay, LongPixelsPerDay * 0.8));
-                double toVillage = PassMap.PixelDistance(x, y, Destination.X, Destination.Y) * 1.3 / spd + 1;
-                if (toVillage < EstimateDays(x, y, rt) && SailableDays() >= toVillage * 1.15)
+                double toVillage = distSpot * 1.3 / spd + 1;
+                if ((fix && distSpot < 80 && SailableDays() >= 2) || (toVillage < EstimateDays(x, y, rt) && SailableDays() >= toVillage * 1.15))
                 {
                     _villageExtends++;
                     _villageSince = W.WorldTick;
-                    _villageEstDays = toVillage;
+                    _villageEstDays = fix ? Math.Max(2, toVillage) : toVillage;
                     _bs.P41.Add("village.extend");
                     if (_log.Count < 20000) _log.Add($"[補給村] 第 {_bs.ElapsedDays} 天 去村 #{_villageTarget} 逾時但村子較近（約 {toVillage:F0} 天、可航行 {SailableDays()} 天）→ 繼續去村子（第 {_villageExtends} 次延長）");
                     return;
                 }
             }
-            if (_villageDocked || since > limit || (near && since > 1.5 && VoyageDays() > 1))
+            if (_villageDocked || since > limit || (near && nearDays > 1.5 && VoyageDays() > 1))
             {
                 SeaDestination? back = _villageResume;
                 int id = _villageTarget;
                 _villageVisited[id] = _bs.ElapsedDays;
                 _villageTarget = -1;
                 _villageResume = null;
+                _villageNearSince = 0;
                 bool docked = _villageDocked;
                 _villageDocked = false;
+                if (fix && !docked)
+                {
+                    // 沒停成：這座村 180 天內不再選；剩餘水糧撐不到原目的港就改停最近港，不硬衝餓死。
+                    _villageFailed[id] = _bs.ElapsedDays + 180;
+                    if (back?.TownId is int bt0 && SailableDays() < EstimateDays(x, y, bt0) + 2)
+                    {
+                        int safeAlt = NearestKnownTown(x, y);
+                        if (safeAlt >= 0 && safeAlt != bt0 && EstimateDays(x, y, safeAlt) < EstimateDays(x, y, bt0))
+                        {
+                            if (_log.Count < 20000) _log.Add($"[補給村] 第 {_bs.ElapsedDays} 天 沒停成（冷卻180天）村 #{id}，可航行 {SailableDays()} 天不足到 {_bs.TownName(bt0)} → 改停最近港 {_bs.TownName(safeAlt)}");
+                            SetDestination(SeaDestination.Town(W, safeAlt, "緊急：補給村放棄改最近港"));
+                            return;
+                        }
+                    }
+                }
                 if (_log.Count < 20000) _log.Add($"[補給村] 第 {_bs.ElapsedDays} 天 {(docked ? "停靠完" : "沒停成（放棄）")} 村 #{id} → 回原目的地 {(back?.TownId is int bt ? _bs.TownName(bt) : "?")}（疲勞 {_bs.PlayerFleet.Fatigue}、可航行 {SailableDays()} 天）");
                 if (back != null) SetDestination(back);
             }
@@ -112,10 +149,13 @@ public sealed partial class SeaNavigator
         foreach (SupplyVillage v in _q.For(W).Villages.Villages)
         {
             if (_villageVisited.TryGetValue(v.Id, out long vd) && _bs.ElapsedDays - vd < 20) continue;
+            if (_villageFailed.TryGetValue(v.Id, out long failUntil) && _bs.ElapsedDays < failUntil) continue;
             int cx = v.X + 16, cy = v.Y + 16;
             if (villageQuest && PassMap.PixelDistance(cx, cy, tx0, ty0) < 80) continue;
             (int X, int Y) spot;
-            if (Map.LevelAtPixel(cx, cy) > 0) spot = (cx, cy);
+            if (Map.LevelAtPixel(cx, cy) > 0 && (!SpeedrunFlags.VillageFix
+                || !Sail.IsBlocked(cx * Uw4Constants.FINE_SCALE + Uw4Constants.FINE_SCALE / 2, cy * Uw4Constants.FINE_SCALE + Uw4Constants.FINE_SCALE / 2)))
+                spot = (cx, cy);
             else if (Map.NearestSea(cx, cy, 2) is (int tx, int ty))
             {
                 spot = (tx * PassMap.Tile + PassMap.Tile / 2, ty * PassMap.Tile + PassMap.Tile / 2);
@@ -139,6 +179,7 @@ public sealed partial class SeaNavigator
         _villageResume = Destination;
         _villageTarget = best;
         _villageSince = W.WorldTick;
+        _villageNearSince = 0;
         _villageExtends = 0;
         _villageEstDays = PassMap.PixelDistance(x, y, bestSpot.X, bestSpot.Y) * 1.4 / speed + 1;
         _villageDocked = false;

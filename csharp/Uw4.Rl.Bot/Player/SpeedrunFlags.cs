@@ -1,0 +1,31 @@
+namespace Uw4.Bot.Player;
+
+/// <summary>
+/// Woodin speedrun experiment switches (env vars), so one Colab package can run several variants side by side.
+/// Defaults reproduce the current champion; flip a default only after a 32-seed comparison.
+/// </summary>
+public static class SpeedrunFlags
+{
+    private static string Env(string name) => Environment.GetEnvironmentVariable(name) ?? "";
+
+    /// <summary>UW4SR_KITE: comma list of phases (besides 8/9, which always use it) that fight with the P8 pure rapid-fire kite
+    /// (PureRapidKite, orbit 74 / threat 60, 1,500-step stalemate retreat). Default: none (= v10d). Candidate: "6" (P6 Pasha #44 hunt).</summary>
+    public static readonly HashSet<int> KitePhases = ParsePhases(Env("UW4SR_KITE"), "none");
+
+    /// <summary>UW4SR_VILLAGE=1 turns on the v11b supply-village docking fix (start the give-up clock only inside the dock ring,
+    /// 180-day cooldown on failure, low-stores divert to nearest port, 6px heading probe near the village). Default off (= v10d).</summary>
+    public static readonly bool VillageFix = Env("UW4SR_VILLAGE") == "1";
+
+    /// <summary>UW4SR_WAF11=1 turns on v11b P5 West-Africa direct war on #11 (westAvailNow &lt; 15) and the reachable West-Africa pool when the Cape is blocked. Default off (= v10d).</summary>
+    public static readonly bool WestAfrica11 = Env("UW4SR_WAF11") == "1";
+
+    private static HashSet<int> ParsePhases(string spec, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
+        var set = new HashSet<int>();
+        if (spec.Trim() == "none") return set;
+        foreach (string part in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (int.TryParse(part, out int p)) set.Add(p);
+        return set;
+    }
+}

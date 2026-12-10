@@ -482,12 +482,12 @@ public sealed partial class SeaNavigator
     /// <summary>Phase 3.9：為了不撞岸改過航向的步數（報告用）。</summary>
     public int CollisionSteers { get; private set; }
 
-    /// <summary>沿航向 h 前進 3、6、9、12 像素都不會被 Core 判撞岸。</summary>
-    private bool HeadingClear(int x, int y, int h)
+    /// <summary>沿航向 h 前進 3..maxProbe 像素都不會被 Core 判撞岸。</summary>
+    private bool HeadingClear(int x, int y, int h, int maxProbe = 12)
     {
         SailingRules sail = Sail;
         int fx = Sail.Dir(h), fy = -Sail.Dir((h + 64) & 255);
-        for (int d = 3; d <= 12; d += 3)
+        for (int d = 3; d <= maxProbe; d += 3)
         {
             int px = x + fx * d / 256, py = y + fy * d / 256;
             if (sail.IsBlocked(px * Uw4Constants.FINE_SCALE + Uw4Constants.FINE_SCALE / 2, py * Uw4Constants.FINE_SCALE + Uw4Constants.FINE_SCALE / 2)) return false;
@@ -501,12 +501,15 @@ public sealed partial class SeaNavigator
     /// </summary>
     private int CollisionSafeHeading(int x, int y, int desired)
     {
-        if (HeadingClear(x, y, desired)) return desired;
+        // v11b: within 40px of a supply village probe only 6px, otherwise the 12px probe stops the ship 1px outside the 32px dock ring.
+        int probe = Uw4.Bot.Player.SpeedrunFlags.VillageFix && _villageTarget >= 0 && Destination is SeaDestination vd
+            && PassMap.PixelDistance(x, y, vd.X, vd.Y) < 40 ? 6 : 12;
+        if (HeadingClear(x, y, desired, probe)) return desired;
         for (int off = 8; off <= 96; off += 8)
             foreach (int sign in new[] { 1, -1 })
             {
                 int h = (desired + sign * off) & 255;
-                if (HeadingClear(x, y, h)) return h;
+                if (HeadingClear(x, y, h, probe)) return h;
             }
         return desired;
     }

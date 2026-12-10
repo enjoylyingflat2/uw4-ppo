@@ -96,6 +96,17 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     private bool _inTitle;
     private bool _wasAtSea;
     private bool _inBattle;
+
+    /// <summary>Round 25: phases in SpeedrunFlags.KitePhases (default P6 Pasha hunt) fight with the P8-proven pure rapid-fire kite
+    /// (orbit 74 keeps the whole line inside the #5 effective range 86; the old 84 orbit left trailing ships out of range,
+    /// so v11b s11 needed 1,200 steps to take Pasha's flagship 80->50 and retreated, chasing him for 4,200 days).</summary>
+    private void ApplyPhaseKite()
+    {
+        bool pure = _phase >= 8 || SpeedrunFlags.KitePhases.Contains(_phase);
+        _battle.PureRapidKite = pure;
+        _battle.KiteOrbitDist = pure ? 74 : 84;
+        _battle.KiteThreatDist = pure ? 60 : 68;
+    }
     private bool _combatDeckApplied;
     private int _calicutRuinTries;
     private bool _e243PierVisited;
@@ -499,7 +510,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 }
                 if (p.Screen == ScreenId.NavalBattleView)
                 {
-                    if (!_inBattle) { _inBattle = true; _battle.OnBattleStart(); }
+                    if (!_inBattle) { _inBattle = true; _battle.OnBattleStart(); ApplyPhaseKite(); }
                     if (W.UnderFireTownId != Uw4Constants.NO_TOWN && W.UnderFireTownId != _combat.SiegeTown)
                         _lastUnwantedSiegeTown = W.UnderFireTownId;
                     _ui.Do(_battle.NextAction(_bs.Session.Screen.NavalBattle), "海戰");

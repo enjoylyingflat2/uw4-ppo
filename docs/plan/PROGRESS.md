@@ -1,5 +1,21 @@
 # UW4_PPO 施工進度（Neon 維護）
 
+> **【交接 2026-12-10 22:30，第 25 輪進行中（agy Claude Opus 5.5，額度極小，隨時可能中斷）】**
+> - **做到哪**：
+>   - Core 升到 `7423cbdd`（B458；跟 `b4e50720` 比只多了 docs，Core/data/saves 零差異，`CORE_PIN.json` 已重簽）。
+>   - **P6 海戰根因**：v11b `s11` 追巴夏 4,200 天，其實風箏有開，但 P6 用的是預設半徑 84（#5 實效射程 86 的邊緣），後排艦打不到。1,200 步只把巴夏旗艦從 80 打到 50 就撤退，一直重複。P8 用的是半徑 74／威脅 60＋`PureRapidKite`＋1,500 步上限。
+>   - 已加入新檔 `Player/SpeedrunFlags.cs` 的三個環境變數旗標，**預設全關＝v10d 逐日相同**：
+>     - `UW4SR_KITE=6`：P6 改用 P8 純連射風箏（`WoodinSpeedrunRunner.ApplyPhaseKite`，在海戰開始時依階段套用）；`UW4SR_KITE=2,3,6`：P2/P3 也套用。
+>     - `UW4SR_VILLAGE=1`：v11b 的補給村停靠修正（`SeaNavigator.Village.cs`＋`HeadingClear` 改探 6px）。
+>     - `UW4SR_WAF11=1`：v11b 的 P5 西非直打 `#11`（`Gate2.cs`）。
+> - **下一步（Colab 三支帳號同時跑，各 32 種子 `--seeds 1-32 --max-days 8000 --max-steps 400000`）**：
+>   - A（候選）：`UW4SR_KITE=6 UW4SR_VILLAGE=1 UW4SR_WAF11=1`
+>   - B：A＋`UW4SR_KITE=2,3,6`
+>   - C（只加 P6 風箏）：`UW4SR_KITE=6`
+>   - 對照組是 v10d（10/32、s11 4,649、中位 6,194.5、GO 1／回標題 6），Colab 和本機逐日一致，不用重跑。
+>   - 包要重打：`python scripts/build_colab_pkg.py`，只換 DLL 也行（`publish_linux_x64/Uw4.Rl.Bot.dll`）。旗標是環境變數，同一個包三組都能用，Colab 指令前面加 `env UW4SR_KITE=6 ... python uw4/python/run_speedrun_batch.py ...`。
+>   - 判定：通關數不減、最快或中位變快、GO＋回標題不增 → 把該組旗標的預設值改成開、收緊測試、寫實驗紀錄第 25 節；否則維持預設關閉，記錄原因。
+
 - **更新時間**：2026-12-10 22:02 (UTC+8)
 - **目前階段**：**維持 Core `b4e50720`（B437）＋ Gate 4 `v10d` 定版冠軍（`10/32` 通關、`s11 = 4,649 天`）；本輪徹底破案卡里比布 `#9` 沿岸補給村停靠幾何 Bug，完成 `v11b`（補給村修復＋西非直打 `#11`）32 種子雲端對照並定位 `P6` 巴夏 `#44` 脆弱瓶頸後乾淨還原！**
   - **核心戰果（`seeds=1..32`, `max-days=8000`, `max-steps=400000`, `Core b4e50720`, Colab 雙 8 vCPU 實測）**：
