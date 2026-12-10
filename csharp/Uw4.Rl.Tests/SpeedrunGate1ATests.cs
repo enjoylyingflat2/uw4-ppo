@@ -174,7 +174,7 @@ public sealed class SpeedrunGate1ATests
         Assert.True(res.Ending, "Expected official ending E114");
         Assert.True(res.Proof198Day > 0, "Expected New World proof #198");
         Assert.True(res.Proof195Day > 0, "Expected India proof #195");
-        Assert.True(res.Days <= 5600, $"Expected fast clear <= 5600d, got {res.Days}");
+        Assert.True(res.Days <= 5000, $"Expected fast clear <= 5000d, got {res.Days}");
         Assert.False(res.GameOver, "Must not GameOver in Gate 4");
         Assert.False(res.ReturnedTitle, "Must not return to title in Gate 4");
     }

@@ -703,11 +703,12 @@ public sealed partial class WoodinSpeedrunRunner
         var held = _planner.HeldCargo();
         int free = Math.Max(0, _planner.CargoCapacity() - held.Count);
         long budget = Math.Max(0, _bs.Gold - Math.Min(15000, _bs.Gold / 4));
-        bool canBuyHere = _planner.Share(curTown) > 0;
+        bool filterAngry = poolOverride == null;
+        bool canBuyHere = _planner.Share(curTown) > 0 && (!filterAngry || (W.Towns[curTown].TownFlags & 4) == 0);
 
-        // 同時納入已持股之北海港＋近鄰伊比利港（#11/#13/#12），不跨入地中海 #27/#28 避免 s04 遠航阿爾及爾！
+        // 同時納入已持股之北海港＋近鄰伊比利港（#11/#13/#12），北海段嚴格排除怒港（交易所關閉，杜絕 s11 南特↔布魯日空跑 66 趟 400 天！）
         int[] tradePool = poolOverride ?? NorthSeaTowns.Concat(new[] { 11, 13, 12 }).ToArray();
-        var owned = tradePool.Where(t => TownQueries.IsActive(W, t) && _planner.Share(t) > 0 && !IsHostileExclusiveTown(t)).Distinct().ToList();
+        var owned = tradePool.Where(t => TownQueries.IsActive(W, t) && _planner.Share(t) > 0 && !IsHostileExclusiveTown(t) && (!filterAngry || (W.Towns[t].TownFlags & 4) == 0)).Distinct().ToList();
 
         int best = -1;
         double bestScore = 0;
