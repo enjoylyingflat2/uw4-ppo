@@ -137,7 +137,7 @@ public sealed partial class WoodinSpeedrunRunner
         if (_phase == 2 && OwnsItem(197) && CountRapidGunShips() >= 3 && !OwnsItem(196))
         {
             // 在東亞黃金商路（杭州⇄澳門，10 萬/趟！）湊滿 32 萬現鈔立刻南下東南亞收尾 #196（杜絕進東南亞後中途沒錢拖 100 天！）
-            if (_bs.Gold >= 320000 || _bs.ElapsedDays >= 1150)
+            if (_bs.Gold >= Uw4.Bot.Player.Tun.L("G1B_P3_GOLD", 320000) || _bs.ElapsedDays >= Uw4.Bot.Player.Tun.L("G1B_P3_DAY", 1150))
             {
                 _phase = 3; // SEA2：帶著 3 艘連射砲風箏戰艦＋≥32 萬現鈔南下東南亞全掃收 #196！
                 if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 東亞#197＋3連射砲＋{_bs.Gold:N0}金完成 → 進入P3(SEA2)收尾#196！");
@@ -403,7 +403,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 0.5 疲勞過高先在旅館睡 1 天歸零（戰鬥態壓到 ≥20 就睡，杜絕帶疲勞打佐伯打到疲勞100回標題！）
-        int fatigueLimit = combatMode ? 20 : (seaWarMode ? 25 : 35);
+        int fatigueLimit = combatMode ? Uw4.Bot.Player.Tun.I("G1B_FAT_COMBAT", 20) : (seaWarMode ? Uw4.Bot.Player.Tun.I("G1B_FAT_WAR", 25) : Uw4.Bot.Player.Tun.I("G1B_FAT_IDLE", 35));
         if (_bs.PlayerFleet.Fatigue >= fatigueLimit && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
             orders.Add(NewOrder(town, OrderKind.RestAtInn, $"疲勞{_bs.PlayerFleet.Fatigue}旅館睡1天"));
 
@@ -545,7 +545,7 @@ public sealed partial class WoodinSpeedrunRunner
                 contractedHere = true;
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"東南亞簽約({_bs.TownName(town)})", maxBags: 20, reserveGold: 20000));
             }
-            if ((_planner.Share(town) > 0 || contractedHere) && _bs.Gold >= 55000)
+            if ((_planner.Share(town) > 0 || contractedHere) && _bs.Gold >= Uw4.Bot.Player.Tun.L("G1B_SEA_ECO_GOLD", 55000))
                 orders.Add(NewOrder(town, OrderKind.InvestEco, $"東南亞單趟衝勢力({_bs.TownName(town)})", maxBags: 100, reserveGold: 35000));
             // 投完順手檢查 E163 / E229（避免多繞一趟）
             if (town != 47 && !Played(163))
@@ -561,10 +561,10 @@ public sealed partial class WoodinSpeedrunRunner
 
         // 4.5 獨立和平收尾軍投（絕不掛在 else if 下被小殘渣擋死！）：#15 已開戰/滅亡且無大港可投（或已 ≥1450 且手握 ≥20 萬）→ 高持股未滿港 1 趟軍投衝破 2,050！
         if (_phase == 3 && inSea && seaInf < 2050 && roomHere < 10 && !declaredWarHere
-            && (maxSeaPortAvail < 12 || availSeaNow < 35 || (seaInf >= 1450 && _bs.Gold >= 200000))
+            && (maxSeaPortAvail < 12 || availSeaNow < 35 || (seaInf >= 1450 && _bs.Gold >= Uw4.Bot.Player.Tun.L("G1B_SEA_MIL_RICH", 200000)))
             && (AtWar(15) || !p15HasSea || seaInf >= 1650)
             && _planner.Share(town) >= 85 && W.Towns[town].MilitaryDev < 9700
-            && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && _bs.Gold >= 95000)
+            && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && _bs.Gold >= Uw4.Bot.Player.Tun.L("G1B_SEA_MIL_GOLD", 95000))
         {
             orders.Add(NewOrder(town, OrderKind.InvestMil, $"東南亞軍投收尾衝SEA勢力({_bs.TownName(town)})", maxBags: 100, reserveGold: 45000));
             if (town != 81 && R.Ruins.IsDiscovered(81) && !Played(229) && (W.Towns[town].FacilityBitmask & (1u << 4)) != 0)
@@ -755,7 +755,7 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(54, OrderKind.ContractTown, "杭州簽約", maxBags: 20, reserveGold: 20000));
             }
             // 杭州軍投提早啟動：吃掉杭州/澳門/泉州（eaInf >= 1100）或免費空額耗盡（修掉 s20 死鎖！）即直接拉杭州武裝 7,000！
-            if (W.Towns[54].MilitaryDev < 7000 && (eaInf >= 1100 || TotalAvailableShare(EaTowns) < 15) && _bs.Gold >= 95000)
+            if (W.Towns[54].MilitaryDev < 7000 && (eaInf >= 1100 || TotalAvailableShare(EaTowns) < 15) && _bs.Gold >= Uw4.Bot.Player.Tun.L("G1B_EA_MIL_GOLD", 95000))
             {
                 orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州軍投衝7000(現{W.Towns[54].MilitaryDev})", maxBags: 100, reserveGold: 55000));
             }
@@ -781,7 +781,7 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(54, OrderKind.CrewAlloc, "新大船分配水手", crewFactor: 1.25));
             }
             // 升級到 3 艘連射砲 #5 戰艦（最小改動省 6 萬改造費！留足 ≥50k 商本絕不破產！）
-            if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < 3 && _bs.Gold >= 165000)
+            if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < 3 && _bs.Gold >= Uw4.Bot.Player.Tun.L("G1B_RAPID_GOLD", 165000))
             {
                 if (_planner.Share(54) > 0 && _planner.HeldCargo().Count > 0)
                     orders.Add(NewOrder(54, OrderKind.TradeSingleVisit, "改造前清倉賣貨", destinationTownId: 54, reserveGold: 0, sellOnly: true));
@@ -834,7 +834,7 @@ public sealed partial class WoodinSpeedrunRunner
                 contractedEa = true;
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"東亞簽約({_bs.TownName(town)})", maxBags: 20, reserveGold: 20000));
             }
-            if ((_planner.Share(town) > 0 || contractedEa) && _bs.Gold >= 65000)
+            if ((_planner.Share(town) > 0 || contractedEa) && _bs.Gold >= Uw4.Bot.Player.Tun.L("G1B_EA_ECO_GOLD", 65000))
                 orders.Add(NewOrder(town, OrderKind.InvestEco, $"東亞單趟衝勢力({_bs.TownName(town)})", maxBags: 100, reserveGold: 45000));
         }
         else if (inEa && _planner.Share(town) <= 0 && !contractedEa && _bs.Gold >= 20000)

@@ -223,6 +223,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             while (true)
             {
                 if (_bs.ElapsedDays >= _cfg.MaxDays) { stop = $"達到 {_cfg.MaxDays} 天"; failCode = "MaxDays"; break; }
+                if (Uw4.Bot.Player.Tun.L("ABORT_NO192_DAY", 0) > 0 && _bs.ElapsedDays >= Uw4.Bot.Player.Tun.L("ABORT_NO192_DAY", 0) && !OwnsItem(192)) { stop = "early abort: no #192"; failCode = "Abort192"; break; }
                 if (_bs.Steps >= _cfg.MaxSteps) { stop = $"達到 {_cfg.MaxSteps} 步"; failCode = "MaxSteps"; break; }
                 if (DateTime.UtcNow > deadline) { stop = "逾時"; failCode = "WallTimeout"; break; }
 

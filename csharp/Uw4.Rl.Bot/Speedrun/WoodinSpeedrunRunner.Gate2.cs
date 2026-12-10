@@ -322,7 +322,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 4.3 單趟商業投資（維持 45k 安全底金零破產；門檻降至 60k 避免手握 65k 卡住不動）
-        if (inAf && needAfInf && (roomHere >= 3 || declaredWarHere) && (_planner.Share(town) > 0 || contractedHere) && _bs.Gold >= 60000)
+        if (inAf && needAfInf && (roomHere >= 3 || declaredWarHere) && (_planner.Share(town) > 0 || contractedHere) && _bs.Gold >= Uw4.Bot.Player.Tun.L("G2_AF_ECO_GOLD", 60000))
         {
             orders.Add(NewOrder(town, OrderKind.InvestEco, $"非洲單趟衝勢力({_bs.TownName(town)})", maxBags: 100, reserveGold: 45000));
             if (town != 29 && !willHaveE189)
@@ -335,12 +335,12 @@ public sealed partial class WoodinSpeedrunRunner
         //     門檻 75k＋55k 安全底金，零破產且快速收尾！）
         bool hasHighShareMilPort = AfricaTowns.Any(t => !IsHostileExclusiveTown(t) && !SpeedrunGuards.IsMilitaryInvestForbidden(t)
             && _planner.Share(t) >= 65 && W.Towns[t].MilitaryDev < 9700);
-        int minMilShare = hasHighShareMilPort ? 65 : 35;
+        int minMilShare = hasHighShareMilPort ? 65 : Uw4.Bot.Player.Tun.I("G2_MILSHARE_LO", 35);
         bool allowMilNow = availAf < 30 || maxAfPortAvail < 5 || (westAvailNow < 5 && (afInf >= 1450 || _bs.Gold >= 300000));
         if (inAf && needAfInf && roomHere < 10 && !declaredWarHere
             && allowMilNow
             && _planner.Share(town) >= minMilShare && W.Towns[town].MilitaryDev < 9700
-            && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && _bs.Gold >= 75000)
+            && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && _bs.Gold >= Uw4.Bot.Player.Tun.L("G2_AF_MIL_GOLD", 75000))
         {
             orders.Add(NewOrder(town, OrderKind.InvestMil, $"非洲高持股軍投({_bs.TownName(town)},{_planner.Share(town)}%)", maxBags: 100, reserveGold: 55000));
             if (town != 29 && !willHaveE189)
@@ -554,7 +554,7 @@ public sealed partial class WoodinSpeedrunRunner
         int westAvail = AfricaWestTowns.Where(t => !IsHostileExclusiveTown(t)).Sum(AvailableShareRoom);
         bool hasHighShareMilPort = pool.Any(t => !IsHostileExclusiveTown(t) && !SpeedrunGuards.IsMilitaryInvestForbidden(t)
             && _planner.Share(t) >= 65 && W.Towns[t].MilitaryDev < 9700);
-        int minMilShare = hasHighShareMilPort ? 65 : 35;
+        int minMilShare = hasHighShareMilPort ? 65 : Uw4.Bot.Player.Tun.I("G2_MILSHARE_LO", 35);
         bool allowMilPick = totalAvail < 30 || maxAvail < 5 || (westAvail < 5 && (afInf >= 1450 || _bs.Gold >= 300000));
 
         if (_bs.Gold >= 60000)

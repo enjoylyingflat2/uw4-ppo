@@ -126,7 +126,7 @@ public sealed partial class WoodinSpeedrunRunner
             orders.Add(NewOrder(town, OrderKind.InvestMil, "palace de-anger", maxBags: 40, reserveGold: 35000));
         }
 
-        if (_bs.PlayerFleet.Fatigue >= 28 && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
+        if (_bs.PlayerFleet.Fatigue >= Uw4.Bot.Player.Tun.I("G4_FAT_REST", 28) && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
             orders.Add(NewOrder(town, OrderKind.RestAtInn, $"fatigue {_bs.PlayerFleet.Fatigue} inn"));
 
         if ((W.Towns[town].FacilityBitmask & (1u << 2)) != 0
@@ -385,11 +385,11 @@ public sealed partial class WoodinSpeedrunRunner
         int tfTotal = Enumerable.Range(0, W.Towns.Length).Where(t => TownQueries.IsActive(W, t)).Sum(t => ShareOf(t, tf));
         int tfCap = W.Forces[tf].CapitalTownId;
         long squeezeCost = SqueezeCostOf(tf);
-        long warChestGoal = tf == 18 ? Math.Min(550_000L, squeezeCost + 60_000L) : Math.Min(2_400_000L, squeezeCost + 200_000L);
+        long warChestGoal = tf == 18 ? Math.Min(Uw4.Bot.Player.Tun.L("G4_WC18_CAP", 550_000L), squeezeCost + Uw4.Bot.Player.Tun.L("G4_WC18_MARGIN", 60_000L)) : Math.Min(Uw4.Bot.Player.Tun.L("G4_WC19_CAP", 2_400_000L), squeezeCost + Uw4.Bot.Player.Tun.L("G4_WC19_MARGIN", 200_000L));
 
         // 1. Dynamic war chest: compute exact cost to sweep all of tf's ports in ONE clean pass.
         if (!_nwStrike && (_bs.Gold >= warChestGoal || (tfTotal <= 50 && _bs.Gold >= squeezeCost + 25_000L))) _nwStrike = true;
-        if (_nwStrike && tf == 19 && _bs.Gold < Math.Min(220_000L, squeezeCost) && tfTotal > 35) _nwStrike = false;
+        if (_nwStrike && tf == 19 && _bs.Gold < Math.Min(Uw4.Bot.Player.Tun.L("G4_STRIKE_ABORT", 220_000L), squeezeCost) && tfTotal > 35) _nwStrike = false;
         if (_nwStrike && tf == 18 && _bs.Gold < 35_000 && tfTotal > 15) _nwStrike = false;
 
         int ownedCarib = CaribbeanTowns.Count(t => _planner.Share(t) > 0);
@@ -466,7 +466,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool deferCapital = town == tfCap && caribNonCapReachable;
         long invReserve = town is 69 or 71 ? 15_000 : (ownedCarib < 2 ? 45_000 : (_nwStrike ? 25_000 : 40_000));
         long portHereCost = (long)enemyHere * Math.Max(1, W.Towns[town].EconomyDev / 2);
-        bool canFinishPort = tf == 18 || _bs.Gold >= Math.Min(portHereCost + invReserve, 380_000L) || enemyHere <= 10;
+        bool canFinishPort = tf == 18 || _bs.Gold >= Math.Min(portHereCost + invReserve, Uw4.Bot.Player.Tun.L("G4_FINISH_CAP", 380_000L)) || enemyHere <= 10;
         if (squeezeOk && canFinishPort && !deferCapital && enemyHere > 0 && room > 0 && _bs.Gold >= invReserve + 10_000)
         {
             if (_planner.Share(town) <= 0)
@@ -518,7 +518,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool finishCap = tfTowns == 1 && tfCap < W.Towns.Length && (ShareOf(tfCap, tf) <= 6 || AvailableShareRoom(tfCap) <= 0);
         bool needBattleToOpen = caribLocked && !caribReachable && warChest;
         bool needBattleToDeclare = !AtWar(tf) && warChest && !declaredWarHere;
-        int target = healthy ? FindNewWorldEnemyFleet(maxDist: (finishCap || needBattleToOpen) ? 2600 : 1800, onlyForce: tf) : -1;
+        int target = healthy ? FindNewWorldEnemyFleet(maxDist: (finishCap || needBattleToOpen) ? Uw4.Bot.Player.Tun.I("G4_FLEET_DIST_HI", 2600) : Uw4.Bot.Player.Tun.I("G4_FLEET_DIST_LO", 1800), onlyForce: tf) : -1;
         // Track whether our last HUNT from this same port actually fought a battle; after 2 dry hunts, reposition closer or siege!
         if (_nwLastHuntEngaged >= 0)
         {
@@ -563,7 +563,7 @@ public sealed partial class WoodinSpeedrunRunner
         // 6. Siege fallback ONLY if all Caribbean ports of tf are locked AND no enemy fleet was nearby to battle-open (-2%)
         if (healthy && needBattleToOpen && !willInvest)
         {
-            int siege = PickNewWorldSiegeTarget(town, maxMil: 6500, onlyForce: tf);
+            int siege = PickNewWorldSiegeTarget(town, maxMil: Uw4.Bot.Player.Tun.I("G4_SIEGE_MAXMIL", 6500), onlyForce: tf);
             if (siege >= 0)
             {
                 TownStatic tst = W.TownStatics[siege];

@@ -1,0 +1,184 @@
+[
+ {
+  "tag": "G1B_P3_GOLD=240000",
+  "env": {
+   "UW4T_G1B_P3_GOLD": "240000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_P3_GOLD=400000",
+  "env": {
+   "UW4T_G1B_P3_GOLD": "400000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_P3_DAY=1000",
+  "env": {
+   "UW4T_G1B_P3_DAY": "1000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_FAT_IDLE=50",
+  "env": {
+   "UW4T_G1B_FAT_IDLE": "50",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_SEA_ECO_GOLD=35000",
+  "env": {
+   "UW4T_G1B_SEA_ECO_GOLD": "35000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_SEA_MIL_GOLD=70000",
+  "env": {
+   "UW4T_G1B_SEA_MIL_GOLD": "70000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_EA_MIL_GOLD=70000",
+  "env": {
+   "UW4T_G1B_EA_MIL_GOLD": "70000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_RAPID_GOLD=140000",
+  "env": {
+   "UW4T_G1B_RAPID_GOLD": "140000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G1B_EA_ECO_GOLD=45000",
+  "env": {
+   "UW4T_G1B_EA_ECO_GOLD": "45000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G2_AF_ECO_GOLD=40000",
+  "env": {
+   "UW4T_G2_AF_ECO_GOLD": "40000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G2_AF_MIL_GOLD=55000",
+  "env": {
+   "UW4T_G2_AF_MIL_GOLD": "55000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G2_MILSHARE_LO=25",
+  "env": {
+   "UW4T_G2_MILSHARE_LO": "25",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G3_UPG_HI=130000",
+  "env": {
+   "UW4T_G3_UPG_HI": "130000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G3_REBUILD5_GOLD=400000",
+  "env": {
+   "UW4T_G3_REBUILD5_GOLD": "400000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G3_MILSHARE_LO=15",
+  "env": {
+   "UW4T_G3_MILSHARE_LO": "15",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G3_NS_ECO_GOLD=40000",
+  "env": {
+   "UW4T_G3_NS_ECO_GOLD": "40000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G3_FAT_REST=40",
+  "env": {
+   "UW4T_G3_FAT_REST": "40",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G4_WC19_MARGIN=100000",
+  "env": {
+   "UW4T_G4_WC19_MARGIN": "100000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G4_WC18_MARGIN=30000",
+  "env": {
+   "UW4T_G4_WC18_MARGIN": "30000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G4_STRIKE_ABORT=150000",
+  "env": {
+   "UW4T_G4_STRIKE_ABORT": "150000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G4_FINISH_CAP=300000",
+  "env": {
+   "UW4T_G4_FINISH_CAP": "300000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G4_FAT_REST=40",
+  "env": {
+   "UW4T_G4_FAT_REST": "40",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G4_FLEET_DIST_LO=2400",
+  "env": {
+   "UW4T_G4_FLEET_DIST_LO": "2400",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "G4_SIEGE_MAXMIL=8000",
+  "env": {
+   "UW4T_G4_SIEGE_MAXMIL": "8000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "P0_DEPART_GOLD=200000",
+  "env": {
+   "UW4T_P0_DEPART_GOLD": "200000",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ },
+ {
+  "tag": "P0_MAX_INDIA_DAY=150",
+  "env": {
+   "UW4T_P0_MAX_INDIA_DAY": "150",
+   "UW4T_ABORT_NO192_DAY": "4200"
+  }
+ }
+]

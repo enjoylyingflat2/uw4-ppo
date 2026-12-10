@@ -56,7 +56,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 0.5 疲勞歸零
-        if (_bs.PlayerFleet.Fatigue >= 28 && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
+        if (_bs.PlayerFleet.Fatigue >= Uw4.Bot.Player.Tun.I("G3_FAT_REST", 28) && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
             orders.Add(NewOrder(town, OrderKind.RestAtInn, $"疲勞{_bs.PlayerFleet.Fatigue}旅館睡1天"));
 
         // 1. 造船廠修船
@@ -223,7 +223,7 @@ public sealed partial class WoodinSpeedrunRunner
         //    2.2 單趟商業投資吃滿市占；若全北海免費空額耗盡且本港高持股 ≥80% 且商業未滿 9,700 → 帶「衝發展」直拉商發衝勢力值（零宣戰破 1,000！）
         bool ecoDevBoost = inNs && needNsInf && roomHere < 3 && !declaredWarHere && availNs < 15
             && _planner.Share(town) >= 80 && W.Towns[town].EconomyDev < 9700 && _bs.Gold >= 80000;
-        if (inNs && needNsInf && ((roomHere >= 3 || declaredWarHere) && _bs.Gold >= 60000 || ecoDevBoost)
+        if (inNs && needNsInf && ((roomHere >= 3 || declaredWarHere) && _bs.Gold >= Uw4.Bot.Player.Tun.L("G3_NS_ECO_GOLD", 60000) || ecoDevBoost)
             && (_planner.Share(town) > 0 || contractedHere))
         {
             orders.Add(NewOrder(town, OrderKind.InvestEco, ecoDevBoost ? $"北海商投衝發展({_bs.TownName(town)})" : $"北海單趟衝勢力({_bs.TownName(town)})",
@@ -238,8 +238,8 @@ public sealed partial class WoodinSpeedrunRunner
         int targetRapid = 5;
         int shipyardGoal = PickNorthSeaShipyard();
         bool has3GunNonRapid = _bs.PlayerShips.Any(s => s.CannonId < 5 && s.RoomTypes.Count(r => r == 8) >= 3);
-        long upgradeGoldMin = has3GunNonRapid ? 85000 : 155000;
-        bool needFleetRebuild = rapidShips < 4 || (rapidShips < targetRapid && (_bs.Gold >= 260000 || _bs.ShipCount < 5));
+        long upgradeGoldMin = has3GunNonRapid ? Uw4.Bot.Player.Tun.L("G3_UPG_LO", 85000) : Uw4.Bot.Player.Tun.L("G3_UPG_HI", 155000);
+        bool needFleetRebuild = rapidShips < 4 || (rapidShips < targetRapid && (_bs.Gold >= Uw4.Bot.Player.Tun.L("G3_REBUILD5_GOLD", 260000) || _bs.ShipCount < 5));
         bool isNsShipyard = inNs && (W.Towns[town].FacilityBitmask & (1u << 2)) != 0;
 
         if (inNs && needFleetRebuild)
@@ -281,7 +281,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
         //    3.1 若北海免費空額已耗盡仍差勢力值 → 於任一已持股未滿軍發港軍投收尾（優先 ≥50%，無則放寬至 ≥25%）
         bool hasHighNsMil = NorthSeaTowns.Any(t => TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && _planner.Share(t) >= 50 && W.Towns[t].MilitaryDev < 9700);
-        int minNsMilShare = hasHighNsMil ? 50 : 25;
+        int minNsMilShare = hasHighNsMil ? 50 : Uw4.Bot.Player.Tun.I("G3_MILSHARE_LO", 25);
         if (inNs && needNsInf && roomHere < 10 && !declaredWarHere && (availNs < 25 || maxNsPortAvail < 5)
             && _planner.Share(town) >= minNsMilShare && W.Towns[town].MilitaryDev < 9700 && _bs.Gold >= 80000
             && !orders.Any(o => o.Kind == OrderKind.InvestMil))

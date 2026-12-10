@@ -42,8 +42,8 @@ switch (command)
             bool fromTitle = HasFlag("--from-title");
             bool keepArmor = HasFlag("--keep-armor");
             bool noFlip = HasFlag("--no-flip");
-            long departGold = long.Parse(Arg("--depart-gold", "240000"));
-            long maxIndiaDay = long.Parse(Arg("--max-india-day", "175"));
+            long departGold = long.Parse(Arg("--depart-gold", Uw4.Bot.Player.Tun.L("P0_DEPART_GOLD", 240000).ToString()));
+            long maxIndiaDay = long.Parse(Arg("--max-india-day", Uw4.Bot.Player.Tun.L("P0_MAX_INDIA_DAY", 175).ToString()));
             long maxDays = long.Parse(Arg("--max-days", "600"));
             int maxSteps = int.Parse(Arg("--max-steps", "120000"));
             double minutes = double.Parse(Arg("--minutes", "5"));
