@@ -1,0 +1,67 @@
+using System;
+using System.IO;
+using Uw4.Bot.Harness;
+using Uw4.Bot.Speedrun;
+using Uw4.Bot.Video;
+using Xunit;
+
+namespace Uw4.Rl.Tests;
+
+public sealed class SpeedrunGate1ATests
+{
+    private readonly ITestOutputHelper _out;
+    public SpeedrunGate1ATests(ITestOutputHelper output) => _out = output;
+
+    private static string FindCoreRoot()
+    {
+        foreach (string p in new[] { @"D:\UW4_PPO_core", Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "UW4_PPO_core")) })
+            if (Directory.Exists(Path.Combine(p, "data"))) return p;
+        throw new DirectoryNotFoundException("Cannot locate UW4_PPO_core");
+    }
+
+    [Fact]
+    public void Gate1A_FromTitle_RecordsAndReplaysVideoTape_Equivalently()
+    {
+        string root = FindCoreRoot();
+        var data = BotSession.GameData.Load(root);
+        string tapePath = Path.Combine(Path.GetTempPath(), $"uw4_gate1a_test_{Guid.NewGuid():N}.jsonl");
+        try
+        {
+            var cfg = new SpeedrunConfig(
+                Hero: 5,
+                Seed: 1,
+                Gate: "1a",
+                OpeningMode: "B",
+                StripArmorOnCopy: true,
+                FromTitle: true,
+                RecordVideoPath: tapePath,
+                MaxDays: 450,
+                MaxSteps: 80000,
+                Minutes: 2.0);
+            var runner = new WoodinSpeedrunRunner(data, cfg);
+            Gate1AResult res = runner.Run();
+            _out.WriteLine($"Gate1A Seed 1 (FromTitle): ok={res.Gate1AOk} d={res.Days} ships5=d{res.Ships5Day} auto=d{res.AutoSailDay} e243=d{res.E243Day} #167=d{res.Item184Day} malacca=d{res.MalaccaDay} gold={res.Gold:N0} ships={res.Ships} cargo={res.CargoCap} evan={res.EvanActive} docks={res.Docks} stop={res.Stop}");
+
+            Assert.True(res.Gate1AOk, $"Expected Gate 1A OK (E243 + #167 + Malacca), got ok={res.Gate1AOk} stop={res.Stop}");
+            Assert.True(res.MalaccaDay > 0 && res.MalaccaDay <= 280, $"Expected Malacca <= 280d, got d{res.MalaccaDay}");
+            Assert.True(res.Ships >= 5, $"Expected >=5 ships via custom copy, got {res.Ships}");
+            Assert.True(res.CargoCap >= 20, $"Expected >=20 cargo slots, got {res.CargoCap}");
+            Assert.True(res.EvanActive, "Evan (#66) proxy fleet must stay active");
+            Assert.False(res.GameOver, "Must not GameOver in Gate 1A");
+            Assert.False(res.ReturnedTitle, "Must not return to title in Gate 1A");
+            Assert.True(File.Exists(tapePath), "VideoTape file must be created");
+
+            // HeadlessVideo.Replay equivalence check (RuleSig + FlowSig)
+            TapeFile tape = TapeFile.Load(tapePath);
+            var (total, matched, first, endRule, endFlow) = HeadlessVideo.Replay(data, tape);
+            _out.WriteLine($"VideoTape Replay: matched={matched}/{total}, firstDiff={first?.Detail ?? "NONE"}, endRule={endRule[..Math.Min(16, endRule.Length)]}");
+            Assert.True(total > 0, "Tape must contain recorded ops");
+            Assert.Null(first);
+            Assert.Equal(total, matched);
+        }
+        finally
+        {
+            if (File.Exists(tapePath)) File.Delete(tapePath);
+        }
+    }
+}

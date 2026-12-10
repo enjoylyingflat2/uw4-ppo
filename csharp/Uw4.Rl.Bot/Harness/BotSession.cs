@@ -196,16 +196,23 @@ public sealed class BotSession
             Rejected++;
             LastReject = r.Reason;
             Tape?.RecordAction(this, action, false, r.Reason);
+            OnVideoAction?.Invoke(action, false, r.Reason);
             return false;
         }
         Accepted++;
         AfterAccepted();
         Tape?.RecordAction(this, action, true, null);
+        OnVideoAction?.Invoke(action, true, null);
         return true;
     }
 
     /// <summary>Phase 3.8：動作錄製器（--record 才有；null＝不錄，零額外成本）。</summary>
     public ActionTape? Tape { get; set; }
+
+    /// <summary>Gate 1A VideoTape 錄影掛鉤（null＝不錄，零額外成本）。</summary>
+    public Action<PlayerAction, bool, string?>? OnVideoAction { get; set; }
+    public Action<bool, bool, string?>? OnVideoYesNo { get; set; }
+    public Action? OnVideoDismiss { get; set; }
 
     /// <summary>是／否回答（同樣記帳）。</summary>
     public bool TryAnswer(bool yes)
@@ -218,11 +225,13 @@ public sealed class BotSession
             Rejected++;
             LastReject = r.Reason;
             Tape?.RecordYesNo(this, yes, false, r.Reason);
+            OnVideoYesNo?.Invoke(yes, false, r.Reason);
             return false;
         }
         Accepted++;
         AfterAccepted();
         Tape?.RecordYesNo(this, yes, true, null);
+        OnVideoYesNo?.Invoke(yes, true, null);
         return true;
     }
 
@@ -234,7 +243,11 @@ public sealed class BotSession
         return false;
     }
 
-    public void DismissDialog() => Session.DismissDialog();
+    public void DismissDialog()
+    {
+        Session.DismissDialog();
+        OnVideoDismiss?.Invoke();
+    }
 
     private void Remember(string what, bool ok)
     {

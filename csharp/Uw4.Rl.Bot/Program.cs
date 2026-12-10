@@ -34,6 +34,40 @@ switch (command)
     case "fairness-smoke":
         Uw4.Bot.Audit.FairnessSmoke.Run(root);
         return 0;
+    case "woodin-speedrun":
+        {
+            int seed = int.Parse(Arg("--seed", "1"));
+            string gate = Arg("--gate", "1a");
+            string opening = Arg("--opening", "B");
+            bool fromTitle = HasFlag("--from-title");
+            bool keepArmor = HasFlag("--keep-armor");
+            bool noFlip = HasFlag("--no-flip");
+            long departGold = long.Parse(Arg("--depart-gold", "240000"));
+            long maxIndiaDay = long.Parse(Arg("--max-india-day", "175"));
+            long maxDays = long.Parse(Arg("--max-days", "600"));
+            int maxSteps = int.Parse(Arg("--max-steps", "120000"));
+            double minutes = double.Parse(Arg("--minutes", "5"));
+            string recordVideo = Arg("--record-video", "");
+            string logOut = Arg("--log-out", "");
+
+            var data = Uw4.Bot.Harness.BotSession.GameData.Load(root);
+            var cfg = new Uw4.Bot.Speedrun.SpeedrunConfig(
+                Hero: 5, Seed: seed, Gate: gate, OpeningMode: opening,
+                StripArmorOnCopy: !keepArmor, FlipSquareSailsOnAuto: !noFlip,
+                DepartIndiaGold: departGold, MaxIndiaDay: maxIndiaDay,
+                FromTitle: fromTitle, RecordVideoPath: recordVideo,
+                MaxDays: maxDays, MaxSteps: maxSteps, Minutes: minutes);
+            var runner = new Uw4.Bot.Speedrun.WoodinSpeedrunRunner(data, cfg);
+            var res = runner.Run();
+            if (!string.IsNullOrWhiteSpace(logOut))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(logOut))!);
+                File.WriteAllLines(logOut, runner.Log, new UTF8Encoding(false));
+            }
+            var jopts = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+            Console.WriteLine("SPEEDRUN_JSON:" + System.Text.Json.JsonSerializer.Serialize(res, jopts));
+            return 0;
+        }
     case "macro-teacher":
         {
             int hero = int.Parse(Arg("--hero", "5"));

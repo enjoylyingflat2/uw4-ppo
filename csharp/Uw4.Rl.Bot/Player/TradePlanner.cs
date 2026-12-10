@@ -223,7 +223,7 @@ public sealed class TradePlanner
     }
 
     /// <summary>在 here 買、到 dest 賣的估計利潤與要買的商品（commodity → dest 估計賣價）。</summary>
-    private (double Profit, Dictionary<int, uint> Buys) BuyValue(int here, int dest, int freeRooms, long budget)
+    internal (double Profit, Dictionary<int, uint> Buys) BuyValue(int here, int dest, int freeRooms, long budget)
     {
         var buys = new Dictionary<int, uint>();
         double profit = 0;
