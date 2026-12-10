@@ -246,7 +246,7 @@ public sealed class SpeedrunPortExecutor
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
         OrderKind.RecruitSailors => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
-        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar => 5,
+        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce => 5,
         OrderKind.RestAtInn => 8,
         OrderKind.EnterFacility => o.FacilityId,
         OrderKind.Depart => 3,
@@ -288,6 +288,8 @@ public sealed class SpeedrunPortExecutor
                 return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Items.Length && (W.Items[o.TargetItemId].Flags & 4) != 0);
             case OrderKind.SendDeclareWar:
                 return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Forces.Length && IsAtWarWith(o.TargetItemId));
+            case OrderKind.SendTruce:
+                return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Forces.Length && !IsAtWarWith(o.TargetItemId));
             case OrderKind.CrewAlloc:
                 return _entered;
             case OrderKind.ApplyDeck:
@@ -450,7 +452,7 @@ public sealed class SpeedrunPortExecutor
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "買", "購買") || _ui.Do(UiDriver.MenuAction(p.Screen, 0), "公會買物")) return true;
                 }
-                if (o.Kind == OrderKind.SendDeclareWar && !_guildBought && _menuPicks == 0)
+                if (o.Kind is OrderKind.SendDeclareWar or OrderKind.SendTruce && !_guildBought && _menuPicks == 0)
                 {
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "發送交涉文書")) return true;
@@ -460,11 +462,12 @@ public sealed class SpeedrunPortExecutor
 
             case ScreenId.LetterMenu:
                 if (o.Kind == OrderKind.SendDeclareWar && !_guildBought && _ui.ChooseByText(p, "宣戰布告")) return true;
+                if (o.Kind == OrderKind.SendTruce && !_guildBought && _ui.ChooseByText(p, "停戰協定", "停戰")) return true;
                 _guildBought = true;
                 return _ui.ChooseByText(p, "取消", "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.SelectForceView:
-                if (o.Kind == OrderKind.SendDeclareWar && !_guildBought)
+                if (o.Kind is OrderKind.SendDeclareWar or OrderKind.SendTruce && !_guildBought)
                 {
                     int idx = -1;
                     if (p.Panel is SelectListPanel sl)
@@ -475,7 +478,8 @@ public sealed class SpeedrunPortExecutor
                     if (idx >= 0 && p.MenuOptions?.FirstOrDefault(m => m.Index == idx && m.Enabled) is MenuChoice mc)
                     {
                         _guildBought = true;
-                        return _ui.Do(new ChooseMenuItem(mc.Index), $"公會宣戰勢力 #{o.TargetItemId}");
+                        string actTag = o.Kind == OrderKind.SendTruce ? "停戰協定" : "宣戰";
+                        return _ui.Do(new ChooseMenuItem(mc.Index), $"公會{actTag}勢力 #{o.TargetItemId}");
                     }
                 }
                 _guildBought = true;
@@ -1070,7 +1074,7 @@ public sealed class SpeedrunPortExecutor
         if (a.Has("募集水手")) return _recruitRounds > 0;
         if (_current?.Kind == OrderKind.RestAtInn && (a.BaseScreen == ScreenId.InnMenu || a.Has("住宿") || a.Has("休息")))
             return true;
-        if (_current?.Kind == OrderKind.SendDeclareWar && (a.Has("宣戰") || a.Has("文書") || a.MsgId is >= 1730 and <= 1744))
+        if (_current?.Kind is OrderKind.SendDeclareWar or OrderKind.SendTruce && (a.Has("宣戰") || a.Has("停戰") || a.Has("文書") || a.MsgId is >= 1730 and <= 1744))
             return true;
         if (a.BaseScreen == ScreenId.TradingView) return true;
         if (a.BaseScreen == ScreenId.DeckRemodelView) return true;

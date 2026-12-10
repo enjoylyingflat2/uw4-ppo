@@ -149,6 +149,7 @@ public sealed partial class WoodinSpeedrunRunner
             _phase = 2;
             if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 連射戰艦={CountRapidGunShips()}<3 → 回P2杭州補艦！");
         }
+        if (_cfg.Gate != "1b") UpdatePhaseGate2();
     }
 
     // ───────────────────────── 海上迴圈（探索取寶＋追艦開戰＋求生） ─────────────────────────
@@ -163,15 +164,16 @@ public sealed partial class WoodinSpeedrunRunner
                 _activeSearchItem = -1;
                 _activeHuntFleet = -1;
                 _combat.Clear();
+                _battle.MinRapidKiteShips = 3;
             }
-            int nearest = NearestOwnedOrAnyTown(EaTowns.Concat(SeaTowns).ToArray(), ownedOnly: true);
+            int nearest = NearestOwnedOrAnyTown(ActiveRegionFallbackTowns(), ownedOnly: true);
             if (_nav.Destination?.TownId != nearest)
                 _nav.SetDestination(SeaDestination.Town(W, nearest, "L2避開敵獨佔港改去最近友港"));
             _ui.Do(_nav.NextAction(), "改航避敵港");
             return;
         }
 
-        // 1. 海上探索取霸者之證（#196 瓊恰克的王冠 / #197 殷代方形鼎）
+        // 1. 海上探索取霸者之證（#196 / #197 / #194 / #193）
         if (_activeSearchItem >= 0)
         {
             if (OwnsItem(_activeSearchItem))
@@ -182,7 +184,15 @@ public sealed partial class WoodinSpeedrunRunner
                 UpdateMilestones();
                 UpdatePhase();
                 if (_log.Count < 4000) _log.Add($"[證物取得] d{_bs.ElapsedDays} 海上探索取得 #{doneItem}！進入 Phase {_phase}");
-                int hub = _phase == 2 ? 56 : (_phase == 3 ? 50 : 54);
+                int hub = _phase switch
+                {
+                    2 => 56,
+                    3 => 50,
+                    4 => 47,
+                    5 => 37,
+                    6 => doneItem == 194 ? 32 : 28,
+                    _ => 54,
+                };
                 _nav.SetDestination(SeaDestination.Town(W, hub, $"取得#{doneItem}後往下一區"));
             }
             else
@@ -201,24 +211,37 @@ public sealed partial class WoodinSpeedrunRunner
                 {
                     _activeSearchItem = -1;
                     _searchTries = 0;
-                    int fallback = NearestOwnedOrAnyTown(_phase == 2 ? EaTowns : SeaTowns);
+                    int fallback = NearestOwnedOrAnyTown(ActiveRegionFallbackTowns());
                     _nav.SetDestination(SeaDestination.Town(W, fallback, "探索重試轉回近港"));
                 }
             }
         }
 
-        // 2. 追艦（P2 獵佐伯 #4 取 #188 或開戰東亞勢力擠市佔；P3 獵東南亞勢力開戰擠市佔）
+        // 2. 追艦（P2 獵佐伯 #4；P3 獵東南亞勢力；P5 獵非洲 #11；P6 獵巴夏軍 #9/#44 取 #182！）
         if (_activeHuntFleet >= 0)
         {
             int targetForce = _activeHuntFleet < W.Fleets.Length ? _nav.War.FleetForceOf(W.Fleets[_activeHuntFleet]) : -1;
-            bool huntDone = _phase == 2
-                ? (_activeHuntFleet == 4 ? OwnsItem(188) : (AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[5] >= 2000))
-                : (AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[4] >= 2000);
+            bool huntDone = _phase switch
+            {
+                2 => _activeHuntFleet == 4 ? OwnsItem(188) : (AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[5] >= 2000),
+                3 => AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[4] >= 2000,
+                5 => AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[2] >= 2000,
+                6 => OwnsItem(182) || (Played(31) && _activeHuntFleet < W.Fleets.Length && W.Fleets[_activeHuntFleet].CommanderPersonId != 44),
+                _ => true,
+            };
             if (huntDone || _activeHuntFleet >= W.Fleets.Length)
             {
                 _activeHuntFleet = -1;
                 _combat.Clear();
-                int retPort = _phase == 2 ? 54 : 50;
+                _battle.MinRapidKiteShips = 3;
+                int retPort = _phase switch
+                {
+                    2 => 54,
+                    3 => 50,
+                    5 => NearestOwnedOrAnyTown(AfricaTowns),
+                    6 => NearestOwnedOrAnyTown(MedSafeHubTowns),
+                    _ => 54,
+                };
                 _nav.SetDestination(SeaDestination.Town(W, retPort, "追艦達標回港"));
             }
             else
@@ -230,7 +253,7 @@ public sealed partial class WoodinSpeedrunRunner
                 {
                     _activeHuntFleet = -1;
                     _combat.Clear();
-                    int port = NearestOwnedOrAnyTown(_phase == 2 ? EaTowns : SeaTowns);
+                    int port = NearestOwnedOrAnyTown(ActiveRegionFallbackTowns());
                     _nav.SetDestination(SeaDestination.Town(W, port, "追艦中止回近港"));
                 }
                 else
@@ -972,6 +995,7 @@ public sealed partial class WoodinSpeedrunRunner
         double bestD = double.MaxValue;
         foreach (int t in candidates)
         {
+            if (IsHostileExclusiveTown(t)) continue;
             if (ownedOnly && _planner.Share(t) <= 0 && _planner.FreeSharePoints(t) <= 0) continue;
             double d = PassMap.PixelDistance(fx, fy, W.TownStatics[t].MapX, W.TownStatics[t].MapY);
             if (_planner.Share(t) > 0) d *= 0.85;

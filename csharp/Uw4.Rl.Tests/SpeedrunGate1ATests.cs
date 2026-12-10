@@ -92,4 +92,34 @@ public sealed class SpeedrunGate1ATests
         Assert.False(res.GameOver, "Must not GameOver in Gate 1B");
         Assert.False(res.ReturnedTitle, "Must not return to title in Gate 1B");
     }
+
+    [Fact]
+    public void Gate2_Seed14_CompletesIndiaTransitAfricaAndMedProofs()
+    {
+        string root = FindCoreRoot();
+        var data = BotSession.GameData.Load(root);
+        var cfg = new SpeedrunConfig(
+            Hero: 5,
+            Seed: 14,
+            Gate: "2",
+            OpeningMode: "B",
+            StripArmorOnCopy: true,
+            FromTitle: false,
+            MaxDays: 3200,
+            MaxSteps: 450000,
+            Minutes: 4.0);
+        var runner = new WoodinSpeedrunRunner(data, cfg);
+        Gate1AResult res = runner.Run();
+        _out.WriteLine($"Gate2 Seed 14: ok={res.Gate2Ok} d={res.Days} #197=d{res.Proof197Day} #196=d{res.Proof196Day} #184=d{res.India184Day} #194=d{res.Proof194Day} sher=d{res.Sher37Day} #193=d{res.Proof193Day} gold={res.Gold:N0} stop={res.Stop}");
+
+        Assert.True(res.Gate2Ok, $"Expected Gate 2 OK, got stop={res.Stop}");
+        Assert.True(res.Proof197Day > 0 && res.Proof196Day > 0, "Expected EA #197 + SEA #196");
+        Assert.True(res.India184Day > 0 && res.E224Day > 0, "Expected India transit #184 + E224");
+        Assert.True(res.Proof194Day > 0, "Expected Africa proof #194");
+        Assert.True(res.Sher37Day > 0, "Expected Sher #37 recruited at Alexandria");
+        Assert.True(res.Proof193Day > 0, "Expected Med proof #193");
+        Assert.True(res.EvanActive, "Evan (#66) proxy fleet must stay active");
+        Assert.False(res.GameOver, "Must not GameOver in Gate 2");
+        Assert.False(res.ReturnedTitle, "Must not return to title in Gate 2");
+    }
 }

@@ -33,6 +33,9 @@ public sealed class NavalBattleController
     /// <summary>連射砲放風箏時敵艦逼近拉距門檻（預設 68 不動舊 Bot；速通配合 72 半徑設 58 防無限外逃斷射！）。</summary>
     public int KiteThreatDist { get; set; } = 68;
 
+    /// <summary>進入連射砲 #5 風箏壓制所需的最少連射艦數（預設 3，保持舊架構與 Gate 1B 100% 不變；Gate 2 主動追擊巴夏可降至 1）。</summary>
+    public int MinRapidKiteShips { get; set; } = 3;
+
     public NavalBattleController(BotSession bs, SeaNavigator nav, List<string> log, CombatIntent combat)
     {
         _bs = bs;
@@ -136,7 +139,7 @@ public sealed class NavalBattleController
         bool kiteDominant = !Phase41Flags.NoRapidKite && !Phase40Flags.NoKite && HullRatio(me) >= 0.6
                             && (Phase42Flags.NoEscape42 || me.SailorCount >= Math.Max(20, (int)(me.MaxSailorCount * 0.3)))
                             && CannonIdOf(me.ShipSlot) == 5 && GunRoomsOf(me.ShipSlot) >= 3
-                            && mine.Count(s => CannonIdOf(s.ShipSlot) == 5 && GunRoomsOf(s.ShipSlot) >= 3) >= 3
+                            && mine.Count(s => CannonIdOf(s.ShipSlot) == 5 && GunRoomsOf(s.ShipSlot) >= 3) >= MinRapidKiteShips
                             && enemies.All(e => !DangerousLongRange(e.ShipSlot));
         if (!Phase40Flags.NoEscortFight && !enemyFlagAlive && _fight == false && !_escortFight && Power(mine) >= Power(enemies) * 0.6)
         {

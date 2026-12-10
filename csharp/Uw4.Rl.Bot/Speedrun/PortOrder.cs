@@ -16,6 +16,7 @@ public enum OrderKind
     ApplyDeck,
     GuildBuyItem,
     SendDeclareWar,
+    SendTruce,
     RestAtInn,
     EnterFacility,
     Depart,

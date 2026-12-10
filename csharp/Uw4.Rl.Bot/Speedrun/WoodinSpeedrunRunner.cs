@@ -57,7 +57,13 @@ public sealed record Gate1AResult(
     long HangzhouMil7kDay = -1,
     int RapidGunShips = 0,
     long Proof197Day = -1,
-    bool Gate1BOk = false);
+    bool Gate1BOk = false,
+    long India184Day = -1,
+    long E224Day = -1,
+    long Proof194Day = -1,
+    long Sher37Day = -1,
+    long Proof193Day = -1,
+    bool Gate2Ok = false);
 
 /// <summary>
 /// 伍丁專用單圈分段速通引擎（07 v2 實作，獨立於 QuestPlayer／PortManager.NewVisit）。
@@ -100,6 +106,10 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     private long _saeki188Day = -1;
     private long _hzMil7kDay = -1;
     private long _proof197Day = -1;
+    private long _e224Day = -1;
+    private long _proof194Day = -1;
+    private long _sher37Day = -1;
+    private long _proof193Day = -1;
     private int _docks;
 
     // Gate 1B 海上探索與追艦狀態
@@ -199,6 +209,12 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                     stop = $"Gate 1B 達標（第 {_bs.ElapsedDays} 天完成 #196=d{_proof196Day}、#197=d{_proof197Day}、連射戰艦={CountRapidGunShips()}）";
                     break;
                 }
+                if (_cfg.Gate == "2" && _proof196Day >= 0 && _proof197Day >= 0 && _item184Day >= 0 && _e224Day >= 0
+                    && _proof194Day >= 0 && _sher37Day >= 0 && _proof193Day >= 0)
+                {
+                    stop = $"Gate 2 達標（第 {_bs.ElapsedDays} 天完成 4證 #197=d{_proof197Day} #196=d{_proof196Day} #194=d{_proof194Day} #193=d{_proof193Day} + 印度#184=d{_item184Day} + 謝爾#37=d{_sher37Day}）";
+                    break;
+                }
 
                 PendingInput p = _bs.Pending;
                 if (p.Kind == PendingKind.GameOver) { gameOver = true; stop = $"GameOver（第 {_bs.ElapsedDays} 天）"; failCode = "GameOver"; break; }
@@ -249,6 +265,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         bool gate1aOk = _malaccaDay >= 0 && _e243Day >= 0 && (_item167Day >= 0 || _item184Day >= 0) && !gameOver && !returnedTitle;
         int rapidShips = CountRapidGunShips();
         bool gate1bOk = _proof196Day >= 0 && _proof197Day >= 0 && rapidShips >= 3 && !gameOver && !returnedTitle;
+        bool gate2Ok = _proof196Day >= 0 && _proof197Day >= 0 && _item184Day >= 0 && _e224Day >= 0
+            && _proof194Day >= 0 && _sher37Day >= 0 && _proof193Day >= 0 && !gameOver && !returnedTitle;
 
         return new Gate1AResult(
             Seed: _cfg.Seed,
@@ -280,7 +298,13 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             HangzhouMil7kDay: _hzMil7kDay,
             RapidGunShips: rapidShips,
             Proof197Day: _proof197Day,
-            Gate1BOk: gate1bOk);
+            Gate1BOk: gate1bOk,
+            India184Day: _item184Day,
+            E224Day: _e224Day,
+            Proof194Day: _proof194Day,
+            Sher37Day: _sher37Day,
+            Proof193Day: _proof193Day,
+            Gate2Ok: gate2Ok);
     }
 
     private void HookVideoTape(GameSession s)
@@ -389,8 +413,10 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             case PendingKind.Menu:
                 if (p.Screen == ScreenId.EventChoiceMenu)
                 {
-                    // 實測 Core 驗證之所有劇情問答正解（E197 / E93 / E164 / E169 / E162 / E222）：
-                    if (_ui.ChooseByText(p, "悔恨", "兩邊都不是", "青蛙", "戰", "人", "行", "靜", "周", "唐", "秦", "向右走")) return;
+                    // 實測 Core 驗證之所有劇情問答正解（先精確比對 E254 亞力山卓收謝爾與 E228 免費答題，避免全形數字子字串誤中！）：
+                    if (TryChooseExactEventOption(p, "三個全都明白了", "２", "８", "３４", "自己做", "２０", "２９", "５３", "８５", "９８")) return;
+                    // E197 / E93 / E164 / E169 / E162 / E222 / E191(聖喬治面具滿分)：
+                    if (_ui.ChooseByText(p, "水牛仰望著候鳥", "悔恨", "兩邊都不是", "青蛙", "戰", "人", "行", "靜", "周", "唐", "秦", "向右走")) return;
                     if (_ui.ChooseFirst(p)) return;
                 }
                 if (p.Screen == ScreenId.VillageMenu)
@@ -418,7 +444,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                         if (_port.VisitSerial != _bs.ArrivalSerial) _docks++;
                         UpdatePhase();
                         if (_phase == 0) PlanOrdersForCurrentPort();
-                        else PlanOrdersForGate1B();
+                        else if (_phase <= 3) PlanOrdersForGate1B();
+                        else PlanOrdersForGate2();
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);
                     return;
@@ -804,6 +831,26 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         if (_saeki188Day < 0 && OwnsItem(188)) _saeki188Day = _bs.ElapsedDays;
         if (_hzMil7kDay < 0 && 54 < W.Towns.Length && W.Towns[54].MilitaryDev >= 7000) _hzMil7kDay = _bs.ElapsedDays;
         if (_proof197Day < 0 && OwnsItem(197)) _proof197Day = _bs.ElapsedDays;
+        if (_e224Day < 0 && Played(224)) _e224Day = _bs.ElapsedDays;
+        if (_proof194Day < 0 && OwnsItem(194)) _proof194Day = _bs.ElapsedDays;
+        if (_sher37Day < 0 && HasCompanion(37)) _sher37Day = _bs.ElapsedDays;
+        if (_proof193Day < 0 && OwnsItem(193)) _proof193Day = _bs.ElapsedDays;
+    }
+
+    private bool TryChooseExactEventOption(PendingInput p, params string[] exactTexts)
+    {
+        var opts = p.MenuOptions;
+        if (opts == null || opts.Count == 0) return false;
+        foreach (string target in exactTexts)
+        {
+            MenuChoice? hit = opts.FirstOrDefault(o => o.Enabled && string.Equals(o.Text.Trim(), target, StringComparison.Ordinal));
+            if (hit != null)
+            {
+                _ui.Do(UiDriver.MenuAction(p.Screen, hit.Index), $"劇情正解 {hit.Text.Trim()}");
+                return true;
+            }
+        }
+        return false;
     }
 
     private PortOrder NewOrder(
