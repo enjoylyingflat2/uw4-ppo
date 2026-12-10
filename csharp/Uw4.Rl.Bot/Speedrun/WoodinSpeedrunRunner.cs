@@ -63,7 +63,9 @@ public sealed record Gate1AResult(
     long Proof194Day = -1,
     long Sher37Day = -1,
     long Proof193Day = -1,
-    bool Gate2Ok = false);
+    bool Gate2Ok = false,
+    long Proof192Day = -1,
+    bool Gate3Ok = false);
 
 /// <summary>
 /// 伍丁專用單圈分段速通引擎（07 v2 實作，獨立於 QuestPlayer／PortManager.NewVisit）。
@@ -110,13 +112,18 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     private long _proof194Day = -1;
     private long _sher37Day = -1;
     private long _proof193Day = -1;
+    private long _proof192Day = -1;
     private int _docks;
 
-    // Gate 1B 海上探索與追艦狀態
+    // Gate 1B/2/3/4 海上探索、追艦與顯式攻港狀態
     private int _activeSearchItem = -1;
     private int _searchTries;
     private int _activeHuntFleet = -1;
+    private int _huntStartEngaged;
+    private int _activeSiegeTown = -1;
+    private (int X, int Y)? _siegeSpot;
     private int _chaseFiredStep = -1000;
+    private int _siegeFiredStep = -1000;
     private long _chaseStartDay = -1;
     private int _lastChaseUpdateStep = -1000;
     private int _phase; // 0=P0印度洋, 1=P1東南亞(#196), 2=P2東亞(#197)
@@ -180,6 +187,11 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         _ui = new UiDriver(_bs, _log);
         _nav = new SeaNavigator(_bs, _bs.Queries, _log);
         _planner = new TradePlanner(_bs, _nav, _cfg.Seed);
+        // 顯式攻港開城後（或 P7+ 遇 NPC 攻港致任務港怒氣），允許靠港進王宮軍投解怒（嚴守亞丁#39/索哥德拉#76零軍投硬護欄！）
+        _nav.AllowAngryDock = t => !SpeedrunGuards.IsMilitaryInvestForbidden(t)
+            && t >= 0 && t < W.Towns.Length
+            && ((W.Towns[t].FacilityBitmask & ((1u << 6) | (1u << 7))) != 0)
+            && _bs.Gold >= 25000 && (_planner.Share(t) > 0 || (_phase >= 7 && t is 0 or 2 or 5 or 7));
         _combat = new CombatIntent();
         _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);
@@ -213,6 +225,12 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                     && _proof194Day >= 0 && _sher37Day >= 0 && _proof193Day >= 0)
                 {
                     stop = $"Gate 2 達標（第 {_bs.ElapsedDays} 天完成 4證 #197=d{_proof197Day} #196=d{_proof196Day} #194=d{_proof194Day} #193=d{_proof193Day} + 印度#184=d{_item184Day} + 謝爾#37=d{_sher37Day}）";
+                    break;
+                }
+                if (_cfg.Gate == "3" && _proof196Day >= 0 && _proof197Day >= 0 && _item184Day >= 0 && _e224Day >= 0
+                    && _proof194Day >= 0 && _sher37Day >= 0 && _proof193Day >= 0 && _proof192Day >= 0 && CountRapidGunShips() >= 4)
+                {
+                    stop = $"Gate 3 達標（第 {_bs.ElapsedDays} 天完成 5證 #192=d{_proof192Day} + 連射戰艦={CountRapidGunShips()}/{_bs.ShipCount}）";
                     break;
                 }
 
@@ -267,6 +285,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         bool gate1bOk = _proof196Day >= 0 && _proof197Day >= 0 && rapidShips >= 3 && !gameOver && !returnedTitle;
         bool gate2Ok = _proof196Day >= 0 && _proof197Day >= 0 && _item184Day >= 0 && _e224Day >= 0
             && _proof194Day >= 0 && _sher37Day >= 0 && _proof193Day >= 0 && !gameOver && !returnedTitle;
+        bool gate3Ok = gate2Ok && _proof192Day >= 0 && rapidShips >= 4;
 
         return new Gate1AResult(
             Seed: _cfg.Seed,
@@ -304,7 +323,9 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             Proof194Day: _proof194Day,
             Sher37Day: _sher37Day,
             Proof193Day: _proof193Day,
-            Gate2Ok: gate2Ok);
+            Gate2Ok: gate2Ok,
+            Proof192Day: _proof192Day,
+            Gate3Ok: gate3Ok);
     }
 
     private void HookVideoTape(GameSession s)
@@ -438,14 +459,15 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 if (p.Screen == ScreenId.TownSceneView)
                 {
                     _inBattle = false;
-                    if (_wasAtSea) { _wasAtSea = false; _port.OnDeparted(); _combat.Clear(); _activeSearchItem = -1; _searchTries = 0; _activeHuntFleet = -1; }
+                    if (_wasAtSea) { _wasAtSea = false; _port.OnDeparted(); _combat.Clear(); _activeSearchItem = -1; _searchTries = 0; _activeHuntFleet = -1; _activeSiegeTown = -1; _siegeSpot = null; }
                     if (_port.VisitSerial != _bs.ArrivalSerial || !_port.HasOrders)
                     {
                         if (_port.VisitSerial != _bs.ArrivalSerial) _docks++;
                         UpdatePhase();
                         if (_phase == 0) PlanOrdersForCurrentPort();
                         else if (_phase <= 3) PlanOrdersForGate1B();
-                        else PlanOrdersForGate2();
+                        else if (_phase <= 6) PlanOrdersForGate2();
+                        else PlanOrdersForGate3();
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);
                     return;
@@ -483,15 +505,23 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         // 主動追擊目標艦隊（如佐伯艦隊 #4）時允許對該對象宣戰
         if (_combat.Active && _combat.AllowDeclareWar && (ask.MsgId is >= 1730 and <= 1744 || ask.Has("宣戰")))
             return true;
-        // 絕不主動打攻城戰（避免無謂撞敵獨佔港到水糧歸 0 回標題）
-        if (ask.BaseScreen == ScreenId.OceanSceneView && (ask.Has("攻打") || ask.Has("進攻") || ask.Has("砲擊城市")))
+        // 攻城戰嚴格限縮於顯式指定之 _combat.SiegeTown（Gate 1A/1B/2 永遠為 NO_TOWN 維持 100% 拒絕；Gate 3/4 顯式攻城才放行！）
+        if (ask.BaseScreen == ScreenId.OceanSceneView && (ask.MsgId is >= 2028 and <= 2035 || ask.Has("攻打") || ask.Has("進攻") || ask.Has("砲擊城市")))
+        {
+            if (_combat.SiegeTown != Uw4Constants.NO_TOWN)
+            {
+                string sName = _bs.TownName(_combat.SiegeTown);
+                if (string.IsNullOrEmpty(sName) || ask.Text.Contains(sName, StringComparison.Ordinal))
+                    return true;
+            }
             return false;
-        // 靠港詢問：絕不靠敵對 100% 獨佔港（杜絕 9 局撞雅加達/安勃那攻城餓死回標題！），只靠目標港或求生港
+        }
+        // 靠港詢問：絕不靠敵對 100% 獨佔港（除非正準備顯式攻城），只靠目標港或求生港
         if (ask.BaseScreen == ScreenId.OceanSceneView && ask.Has("入港"))
         {
             for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < W.Towns.Length; t++)
             {
-                if (!IsHostileExclusiveTown(t)) continue;
+                if (!IsHostileExclusiveTown(t) || t == _combat.SiegeTown) continue;
                 string hName = _bs.TownName(t);
                 if (!string.IsNullOrEmpty(hName) && ask.Text.Contains(hName, StringComparison.Ordinal))
                     return false;
@@ -835,6 +865,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         if (_proof194Day < 0 && OwnsItem(194)) _proof194Day = _bs.ElapsedDays;
         if (_sher37Day < 0 && HasCompanion(37)) _sher37Day = _bs.ElapsedDays;
         if (_proof193Day < 0 && OwnsItem(193)) _proof193Day = _bs.ElapsedDays;
+        if (_proof192Day < 0 && OwnsItem(192)) _proof192Day = _bs.ElapsedDays;
     }
 
     private bool TryChooseExactEventOption(PendingInput p, params string[] exactTexts)

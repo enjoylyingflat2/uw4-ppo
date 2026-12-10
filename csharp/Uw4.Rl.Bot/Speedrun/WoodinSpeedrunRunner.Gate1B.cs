@@ -150,14 +150,15 @@ public sealed partial class WoodinSpeedrunRunner
             if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 連射戰艦={CountRapidGunShips()}<3 → 回P2杭州補艦！");
         }
         if (_cfg.Gate != "1b") UpdatePhaseGate2();
+        if (_cfg.Gate != "1b" && _cfg.Gate != "2") UpdatePhaseGate3();
     }
 
     // ───────────────────────── 海上迴圈（探索取寶＋追艦開戰＋求生） ─────────────────────────
 
     private void StepOceanGate1B()
     {
-        // 只攔截「目的地為敵對獨佔港」（絕不跟 SeaNavigator 的緊急疲勞/補給導航拔河！杜絕 s31 澳門⇄馬尼拉無限刷屏！）
-        if (_nav.Destination?.TownId is int dstT && IsHostileExclusiveTown(dstT))
+        // 只攔截「目的地為敵對獨佔港」（若正顯式攻打該港 _combat.SiegeTown == dstT 則放行！杜絕誤攔攻城！）
+        if (_nav.Destination?.TownId is int dstT && IsHostileExclusiveTown(dstT) && _combat.SiegeTown != dstT)
         {
             if (_activeSearchItem >= 0 || _activeHuntFleet >= 0)
             {
@@ -171,6 +172,48 @@ public sealed partial class WoodinSpeedrunRunner
                 _nav.SetDestination(SeaDestination.Town(W, nearest, "L2避開敵獨佔港改去最近友港"));
             _ui.Do(_nav.NextAction(), "改航避敵港");
             return;
+        }
+
+        // 0. 顯式攻港開城（Gate 3 北海破 100% 獨佔／Gate 4 新大陸滅 #18/#19！完全比照 Core FiringSpot + SelectBattleTarget("town")）
+        if (_activeSiegeTown >= 0)
+        {
+            int st = _activeSiegeTown;
+            bool opened = !IsHostileExclusiveTown(st) && _planner.Share(st) > 0;
+            bool stillAttackable = true;
+            try { stillAttackable = R.NavalBattle.ClassifyTownTarget(st) == TownTargetVerdict.Attackable; } catch { }
+            if (opened || !stillAttackable || _bs.ElapsedDays - _chaseStartDay > 35
+                || _nav.MinHullRatio() < 0.65 || _nav.SailableDays() < 6 || _bs.PlayerFleet.Fatigue >= 65)
+            {
+                _activeSiegeTown = -1;
+                _siegeSpot = null;
+                _combat.Clear();
+                _battle.MinRapidKiteShips = 3;
+                int retP = opened ? st : NearestOwnedOrAnyTown(ActiveRegionFallbackTowns());
+                _nav.SetDestination(SeaDestination.Town(W, retP, opened ? "攻港開城成功入港" : "攻港中止回近港"));
+            }
+            else
+            {
+                TownStatic tst = W.TownStatics[st];
+                _siegeSpot ??= NavalBattleController.FiringSpot(PassMap.Shared(R.Sailing), W, st) ?? (tst.SeaEntryX, tst.SeaEntryY);
+                (int spx, int spy) = _siegeSpot.Value;
+                (int fx, int fy) = _nav.FleetPos();
+                int dx = Math.Abs(PassMap.WrapDx(fx - tst.MapX)), dy = Math.Abs(fy - tst.MapY);
+                if (dx <= 90 && dy <= 90 && PassMap.PixelDistance(fx, fy, spx, spy) <= 22 && _bs.Steps - _siegeFiredStep > 45)
+                {
+                    bool listed = false;
+                    try { listed = R.NavalBattle.BuildTargetOptions().Any(o => o.TargetKind == "town" && o.TargetId == st); } catch { }
+                    if (listed)
+                    {
+                        _siegeFiredStep = _bs.Steps;
+                        _combat.BeginSiege(st, $"顯式攻港開城({_bs.TownName(st)})");
+                        if (_log.Count < 4000) _log.Add($"[攻港發起] d{_bs.ElapsedDays} ({fx},{fy}) 攻打 {_bs.TownName(st)}（武裝 {W.Towns[st].MilitaryDev}）");
+                        _ui.Do(new SelectBattleTarget("town", st), $"顯式攻港 {_bs.TownName(st)}");
+                        return;
+                    }
+                }
+                if (_nav.Destination == null || (PassMap.PixelDistance(fx, fy, spx, spy) < 500 && (_nav.Destination.X != spx || _nav.Destination.Y != spy)))
+                    _nav.SetDestination(new SeaDestination(null, spx, spy, $"攻港射擊點:{_bs.TownName(st)}"));
+            }
         }
 
         // 1. 海上探索取霸者之證（#196 / #197 / #194 / #193）
@@ -191,6 +234,7 @@ public sealed partial class WoodinSpeedrunRunner
                     4 => 47,
                     5 => 37,
                     6 => doneItem == 194 ? 32 : 28,
+                    7 => doneItem == 193 ? (!IsHostileExclusiveTown(12) ? 12 : 28) : PickNorthSeaShipyard(),
                     _ => 54,
                 };
                 _nav.SetDestination(SeaDestination.Town(W, hub, $"取得#{doneItem}後往下一區"));
@@ -227,6 +271,7 @@ public sealed partial class WoodinSpeedrunRunner
                 3 => AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[4] >= 2000,
                 5 => AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[2] >= 2000,
                 6 => OwnsItem(182) || (Played(31) && _activeHuntFleet < W.Fleets.Length && W.Fleets[_activeHuntFleet].CommanderPersonId != 44),
+                7 => _battle.Engaged > _huntStartEngaged || W.Forces[W.PlayerForceId].SeaAreaInfluence[0] >= 2000,
                 _ => true,
             };
             if (huntDone || _activeHuntFleet >= W.Fleets.Length)
@@ -240,6 +285,7 @@ public sealed partial class WoodinSpeedrunRunner
                     3 => 50,
                     5 => NearestOwnedOrAnyTown(AfricaTowns),
                     6 => NearestOwnedOrAnyTown(MedSafeHubTowns),
+                    7 => NearestOwnedOrAnyTown(NorthSeaTowns),
                     _ => 54,
                 };
                 _nav.SetDestination(SeaDestination.Town(W, retPort, "追艦達標回港"));
@@ -874,7 +920,7 @@ public sealed partial class WoodinSpeedrunRunner
         return GuardBounce(target, EaTowns, town);
     }
 
-    private void EnqueueRapidFireUpgrade(List<PortOrder> orders, int maxNew)
+    private void EnqueueRapidFireUpgrade(List<PortOrder> orders, int maxNew, int townId = 54)
     {
         // 必須先把旗艦（船 #0）升級為 3 砲台連射砲 #5（NavalBattleController kiteDominant 硬要求旗艦本身有 #5 且 ≥3 砲台！），
         // 且給旗艦配 5 個物資倉（27+ 天高續航），其餘僚艦維持 4–5 貨艙保跑商印鈔速度！
@@ -888,15 +934,31 @@ public sealed partial class WoodinSpeedrunRunner
         foreach (byte sid in orderedSids)
         {
             Ship sh = W.Ships[sid];
-            if (sh.CannonId >= 5 && sh.RoomTypes.Count(r => r == 8) >= 3) continue;
+            int curGuns = sh.RoomTypes.Count(r => r == 8);
+            if (sh.CannonId >= 5 && curGuns >= 3) continue;
+
+            // 北海/後期（townId != 54）：若該船已內建 ≥3 座砲台（如 #15 戰列艦！），只換 #5 連射砲、完全不動艙室與船帆 →
+            // 費用從 ~25 萬驟降至 ~7 萬且 1 鍵必成，徹底杜絕 s18/s20 坐擁 23 萬金連續改造失敗 600 天！
+            if (townId != 54 && curGuns >= 3)
+            {
+                orders.Add(NewOrder(townId, OrderKind.RemodelShip, $"戰艦直裝連射砲#5 #{sid}(type={sh.ShipTypeId})",
+                    targetShipId: sid, desiredCabins: null, desiredSails: null,
+                    desiredCannonId: 5, maxDays: 15));
+                if (++added >= maxNew) break;
+                continue;
+            }
 
             // 最小改艙策略（每船僅把 3 格改為砲台，不動其餘物資倉/貨艙 → 每艘省 5 萬改造費且保留 22 貨艙高印鈔速度！）
             int wantCargo = sh.ShipTypeId is 26 or 29 or 15 ? 4 : 2;
             byte[] wantRooms = BuildHybridWarshipCabins(sh.RoomTypes, targetGuns: 3, targetCargo: wantCargo, minSupply: 3);
-            byte[] wantSails = (byte[])sh.SailConfig.Clone();
-            for (int m = 0; m < 3 && m < wantSails.Length; m++)
-                if ((wantSails[m] & 1) != 0) wantSails[m] = (byte)(wantSails[m] | 2 | 4 | 8);
-            orders.Add(NewOrder(54, OrderKind.RemodelShip, $"升級連射砲戰艦 #{sid}(type={sh.ShipTypeId})",
+            byte[]? wantSails = null;
+            if (townId == 54 || _bs.Gold >= 230000)
+            {
+                wantSails = (byte[])sh.SailConfig.Clone();
+                for (int m = 0; m < 3 && m < wantSails.Length; m++)
+                    if ((wantSails[m] & 1) != 0) wantSails[m] = (byte)(wantSails[m] | 2 | 4 | 8);
+            }
+            orders.Add(NewOrder(townId, OrderKind.RemodelShip, $"升級連射砲戰艦 #{sid}(type={sh.ShipTypeId})",
                 targetShipId: sid, desiredCabins: wantRooms, desiredSails: wantSails,
                 desiredCannonId: 5, maxDays: 20));
             if (++added >= maxNew) break;

@@ -122,4 +122,32 @@ public sealed class SpeedrunGate1ATests
         Assert.False(res.GameOver, "Must not GameOver in Gate 2");
         Assert.False(res.ReturnedTitle, "Must not return to title in Gate 2");
     }
+
+    [Fact]
+    public void Gate3_Seed17_CompletesNorthSeaProofAndRapidFleet()
+    {
+        string root = FindCoreRoot();
+        var data = BotSession.GameData.Load(root);
+        var cfg = new SpeedrunConfig(
+            Hero: 5,
+            Seed: 17,
+            Gate: "3",
+            OpeningMode: "B",
+            StripArmorOnCopy: true,
+            FromTitle: false,
+            MaxDays: 3600,
+            MaxSteps: 550000,
+            Minutes: 4.0);
+        var runner = new WoodinSpeedrunRunner(data, cfg);
+        Gate1AResult res = runner.Run();
+        _out.WriteLine($"Gate3 Seed 17: ok={res.Gate3Ok} d={res.Days} #197=d{res.Proof197Day} #196=d{res.Proof196Day} #184=d{res.India184Day} #194=d{res.Proof194Day} #193=d{res.Proof193Day} #192=d{res.Proof192Day} rap={res.RapidGunShips}/{res.Ships} gold={res.Gold:N0} stop={res.Stop}");
+
+        Assert.True(res.Gate3Ok, $"Expected Gate 3 OK, got stop={res.Stop}");
+        Assert.True(res.Gate2Ok, "Expected Gate 2 prerequisites complete");
+        Assert.True(res.Proof192Day > 0, "Expected North Sea proof #192");
+        Assert.True(res.RapidGunShips >= 4, $"Expected >=4 rapid-fire gunships for New World, got {res.RapidGunShips}");
+        Assert.True(res.EvanActive, "Evan (#66) proxy fleet must stay active");
+        Assert.False(res.GameOver, "Must not GameOver in Gate 3");
+        Assert.False(res.ReturnedTitle, "Must not return to title in Gate 3");
+    }
 }
