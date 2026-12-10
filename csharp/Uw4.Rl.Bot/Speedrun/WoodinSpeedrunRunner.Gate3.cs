@@ -358,8 +358,9 @@ public sealed partial class WoodinSpeedrunRunner
                     return;
                 }
             }
-            // 無近距弱敵艦可打 → 顯式攻港開城（嚴守 rapidShips >= 3 與現金 ≥8 萬金，絕不缺糧硬攻導致回標題！）
-            int siegeTarget = rapidShips >= 3 ? PickNorthSeaSiegeTarget(town, willHaveR3, willHaveE173, willHaveE175, willHaveE218, willHave162, willHave181, willHave174, maxMil: 4200) : -1;
+            // 無近距弱敵艦可打 → 顯式攻港開城（嚴守 rapidShips >= 3、滿編水手與現金 ≥8 萬金，絕不缺糧缺水手硬攻導致回標題！）
+            bool siegeCrewOk = _nav.SailableDays() >= 8 && _bs.PlayerShips.All(s => s.SailorCount >= R.Ships.RequiredCrew(s));
+            int siegeTarget = (rapidShips >= 3 && siegeCrewOk) ? PickNorthSeaSiegeTarget(town, willHaveR3, willHaveE173, willHaveE175, willHaveE218, willHave162, willHave181, willHave174, maxMil: 4200) : -1;
             if (siegeTarget >= 0 && _bs.Gold >= 80000)
             {
                 double sd = PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, W.TownStatics[siegeTarget].MapX, W.TownStatics[siegeTarget].MapY);

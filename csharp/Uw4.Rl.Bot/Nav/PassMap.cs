@@ -135,7 +135,7 @@ public sealed class PassMap
     /// A*（8 鄰、經度環繞）：開闊海面成本 10／14，沿岸格成本加倍三倍（讓路線離岸，避免 Core 的格邊撞岸）。
     /// 回傳像素座標的航點（已做視線平滑）；找不到路回 null。maxExpand 夾住最壞情況的耗時。
     /// </summary>
-    public List<(int X, int Y)>? FindPath(int fromPx, int fromPy, int toPx, int toPy, int maxExpand = 2_500_000, IReadOnlySet<int>? avoid = null)
+    public List<(int X, int Y)>? FindPath(int fromPx, int fromPy, int toPx, int toPy, int maxExpand = 2_500_000, IReadOnlySet<int>? avoid = null, IReadOnlySet<int>? forbidden = null)
     {
         (int, int)? s = NearestSea(fromPx, fromPy, 8) ;
         (int, int)? t = NearestSea(toPx, toPy, 24);
@@ -160,7 +160,7 @@ public sealed class PassMap
             int cur = open.Dequeue();
             if (_closed[cur]) continue;
             _closed[cur] = true;
-            if (cur == goal) return Smooth(Reconstruct(goal));
+            if (cur == goal) return Smooth(Reconstruct(goal), forbidden);
             if (++expanded > maxExpand) return null;
             int cx = cur % W, cy = cur / W;
             int gc = _g[cur];
@@ -180,6 +180,8 @@ public sealed class PassMap
                     if (!NoCramped && _cramped[ni]) step *= 3;
                     // 實跑卡住過的格（Core 的碰撞比這張圖細，某些岬角、海峽口實際過不去）：成本 ×12，盡量繞開但不封死。
                     if (avoid != null && avoid.Contains(ni)) step *= 12;
+                    // 敵對 100% 獨佔港的 128px 砲擊警戒區：成本 ×250，強制繞行不擦邊觸發攻城死循環。
+                    if (forbidden != null && forbidden.Contains(ni)) step *= 250;
                     int ng = gc + step;
                     if (_stamp[ni] == _gen && (_closed[ni] || _g[ni] <= ng)) continue;
                     Touch(ni, ng, cur);
@@ -220,7 +222,7 @@ public sealed class PassMap
     /// <summary>視線平滑：從目前點盡量往後找「整段都是開闊海面」看得到的格，減少轉舵次數。</summary>
     private List<(int X, int Y)> Smooth(List<int> cells) => Smooth(cells, null);
 
-    private List<(int X, int Y)> Smooth(List<int> cells, IReadOnlySet<int>? avoid)
+    private List<(int X, int Y)> Smooth(List<int> cells, IReadOnlySet<int>? forbidden)
     {
         var pts = new List<(int X, int Y)>();
         if (cells.Count == 0) return pts;
@@ -232,7 +234,7 @@ public sealed class PassMap
             // 最多往前看 120 格（約 1900 像素），避免一次檢查太遠。
             for (int j = Math.Min(cells.Count - 1, i + 120); j > i + 1; j--)
             {
-                if (LineClear(Center(cells[i]), Center(cells[j])))
+                if (LineClear(Center(cells[i]), Center(cells[j]), forbidden))
                 {
                     best = j;
                     break;
@@ -247,7 +249,7 @@ public sealed class PassMap
     private static (int X, int Y) Center(int cell) => ((cell % W) * Tile + Tile / 2, (cell / W) * Tile + Tile / 2);
 
     /// <summary>兩像素點連線（每 4 像素取樣）是否都在可航行、且起訖以外都在開闊海面。</summary>
-    public bool LineClear((int X, int Y) a, (int X, int Y) b)
+    public bool LineClear((int X, int Y) a, (int X, int Y) b, IReadOnlySet<int>? forbidden = null)
     {
         int dx = WrapDx(b.X - a.X), dy = b.Y - a.Y;
         int n = Math.Max(1, (int)(Math.Sqrt((double)dx * dx + (double)dy * dy) / 4));
@@ -257,6 +259,11 @@ public sealed class PassMap
             int lv = LevelAtPixel(Uw4Constants.WORLD_PIXEL_WIDTH + x, y);
             bool nearEnds = k <= 6 || k >= n - 6;
             if (lv == 0 || (lv == 1 && !nearEnds)) return false;
+            if (forbidden != null && k > 0 && k < n)
+            {
+                int tx = Wrap((Uw4Constants.WORLD_PIXEL_WIDTH + x) / Tile), ty = y / Tile;
+                if (ty >= 0 && ty < H && forbidden.Contains(ty * W + tx)) return false;
+            }
         }
         return true;
     }

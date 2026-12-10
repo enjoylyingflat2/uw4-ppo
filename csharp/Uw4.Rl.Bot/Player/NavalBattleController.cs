@@ -40,6 +40,16 @@ public sealed class NavalBattleController
     /// so a fleet is only wiped if its escorts go down first. When on, the rapid-gun kite orbits the nearest escort and leaves the flagship for last.</summary>
     public bool WipeFleetMode { get; set; }
 
+    /// <summary>Capture flagship mode (speedrun Gate 4): after all escorts are sunk (WipeFleetMode), if our flagship has strong crew/hull,
+    /// charge and board the lone enemy flagship to capture it (BattleState=4 -> steals enemy TreasuryGold / 20 or / 50!).</summary>
+    public bool CaptureFlagshipMode { get; set; }
+
+    /// <summary>Pure rapid-fire kite mode (speedrun Gate 4): never let stillBoardable override rapid-fire kiting
+    /// (prevents charging into a 5-ship enemy fleet just because an escort has 44 sailors).</summary>
+    public bool PureRapidKite { get; set; }
+
+    private bool _captureLogged;
+
     public NavalBattleController(BotSession bs, SeaNavigator nav, List<string> log, CombatIntent combat)
     {
         _bs = bs;
@@ -112,6 +122,7 @@ public sealed class NavalBattleController
         _orbitStill = 0;
         _engageStill = 0;
         _orbitSide = 1;
+        _captureLogged = false;
     }
 
     public PlayerAction NextAction(NavalBattleViewState? view)
@@ -186,17 +197,17 @@ public sealed class NavalBattleController
         bool soloOutnumbered = !Phase42Flags.NoEscape42 && _battleSteps > 600 && mine.Count == 1 && enemies.Count >= 2 && HullRatio(me) < 0.8;
         // Phase 4.2d：迎戰僵持破局——打了 1,200 步敵旗艦耐久仍在 50% 以上（華梅種子 1 打 2,200 步把疲勞燒到 100 斷糧），
         // 水手占優就改接舷快結，否則撤退保糧。
-        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > StalemateSteps && HullRatio(enemyFlag0) > 0.5)
+        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > StalemateSteps && (HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300)))
         {
-            if (me.SailorCount >= enemyFlag0.SailorCount * 1.25 && me.SailorCount >= 80 && HullRatio(me) >= 0.5 && enemyFlag0.ShipTypeId is < 34 or > 37)
+            if (!PureRapidKite && me.SailorCount >= enemyFlag0.SailorCount * 1.25 && me.SailorCount >= 80 && HullRatio(me) >= 0.5 && enemyFlag0.ShipTypeId is < 34 or > 37)
                 _boardFlag = true;
             else
             {
                 _fight = false;
-                if (_log.Count < 20000) _log.Add($"[海戰] 迎戰僵持超過 1200 步且敵旗艦耐久仍 > 50% → 主動撤退保水糧");
+                if (_log.Count < 20000) _log.Add($"[海戰] 迎戰僵持超過 {_battleSteps} 步 → 主動撤退保水糧");
             }
         }
-        if (_fight == true && !_escortFight && !stillBoardable && (HullRatio(me) < 0.4 || soloOutnumbered || (me.MaxSailorCount > 0 && me.SailorCount < me.MaxSailorCount * 0.3)))
+        if (_fight == true && !_escortFight && (!stillBoardable || PureRapidKite) && (HullRatio(me) < 0.4 || soloOutnumbered || (me.MaxSailorCount > 0 && me.SailorCount < me.MaxSailorCount * 0.3)))
         {
             _fight = false;
             if (_log.Count < 20000) _log.Add($"[海戰] 旗艦耐久 {me.Durability}/{me.MaxDurability}、水手 {me.SailorCount} → 改撤退");
@@ -245,7 +256,7 @@ public sealed class NavalBattleController
         int heading;
         if (_fight == true)
         {
-            bool board = _boardFlag || stillBoardable;
+            bool board = _boardFlag || (!PureRapidKite && stillBoardable);
             // Phase 4.1b/e：連射砲 #5 放風箏時不衝上去接舷，優先鎖定真正的敵旗艦（砲沉即勝）；若有敵艦逼近 68 像素內先拉開距離。
             bool kiteSnipe = !Phase41Flags.NoRapidKite && !Phase40Flags.NoKite && !board && CannonIdOf(me.ShipSlot) == 5
                              && trueEnemyFlag != null && !DangerousLongRange(trueEnemyFlag.ShipSlot);
@@ -253,11 +264,28 @@ public sealed class NavalBattleController
                 ? enemies.Where(e => e.MobileSlot % 5 != 0 && e.Side == trueEnemyFlag!.Side && !DangerousLongRange(e.ShipSlot))
                     .OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).FirstOrDefault()
                 : null;
-            BattleShipView target = board
-                ? enemyFlag
-                : kiteSnipe
-                    ? wipeEscort ?? trueEnemyFlag!
-                    : enemies.OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).First();
+            // Gate 4 接舷俘獲敵旗艦：僚艦全滅後、我旗艦健康且水手充裕時，直接衝上敵旗艦接舷奪船（掠奪敵國庫 1/20 ≈ 45 萬金！）
+            bool captureCharge = CaptureFlagshipMode && kiteSnipe && wipeEscort == null && trueEnemyFlag != null
+                && enemies.Count == 1
+                && trueEnemyFlag.ShipTypeId is < 34 or > 37
+                && HullRatio(me) >= 0.55
+                && me.SailorCount >= Math.Max(110, (int)(trueEnemyFlag.SailorCount * 0.65));
+            if (captureCharge)
+            {
+                board = true;
+                if (!_captureLogged && _log.Count < 20000)
+                {
+                    _captureLogged = true;
+                    _log.Add($"[海戰] 第 {_bs.ElapsedDays} 天 敵僚艦清光，旗艦改衝鋒接舷俘獲敵旗艦！（我水手 {me.SailorCount} vs 敵 {trueEnemyFlag!.SailorCount}）");
+                }
+            }
+            BattleShipView target = captureCharge
+                ? trueEnemyFlag!
+                : board
+                    ? enemyFlag
+                    : kiteSnipe
+                        ? wipeEscort ?? trueEnemyFlag!
+                        : enemies.OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).First();
             int toward = sail.DirectionTo(mx, my2, (int)target.FineX, (int)target.FineY);
             bool escortFar = false;
             // Phase 4.0 僚艦階段：敵方各艦隊旗艦都不在了（Core 的邊界脫離只看旗艦，這時只能把敵船打光才會結束）——
@@ -292,7 +320,9 @@ public sealed class NavalBattleController
                 BattleShipView? threat = null;
                 if (!Phase40Flags.NoKite && CannonRange(me.ShipSlot) >= 98 && (kiteSnipe || CannonRange(target.ShipSlot) < 90))
                 {
-                    orbit = kiteSnipe ? KiteOrbitDist : 80;
+                    orbit = kiteSnipe
+                        ? (PureRapidKite && enemies.Count == 1 && HullRatio(target) < 0.25 ? Math.Min(KiteOrbitDist, 62) : KiteOrbitDist)
+                        : 80;
                     _bs.P40.Add("kite.steps");
                     if (kiteSnipe)
                         threat = enemies.Where(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY) < KiteThreatDist)

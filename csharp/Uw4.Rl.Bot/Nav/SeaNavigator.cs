@@ -224,6 +224,19 @@ public sealed partial class SeaNavigator
     /// <summary>Phase 3.7：這一段堅持走完（只在可航行 ≤ 4 天或估計明顯不夠時才緊急改道）；SetDestination 會清掉。</summary>
     public bool CommitLeg { get; set; }
 
+    /// <summary>Gate 3/4：尋路強制繞開非目標之敵對 100% 獨佔港 144px 砲擊警戒圈（避免英吉利海峽倫敦攻城死循環）。</summary>
+    public bool AvoidHostilePortZones { get; set; }
+
+    /// <summary>目前顯式攻城中的港口編號（豁免敵對警戒圈封鎖）；非攻城為 -1。</summary>
+    public int AllowedSiegeTown { get; set; } = -1;
+
+    public void InvalidatePath()
+    {
+        _path = null;
+        _wp = 0;
+        _detour = null;
+    }
+
     private readonly Dictionary<int, (int N, long Day)> _portStuck = new();
     private readonly Dictionary<int, long> _undockable = new();
 
@@ -250,6 +263,36 @@ public sealed partial class SeaNavigator
         TownForceShare owner = W.Towns[town].ForceShares[0];
         return owner.SharePercent >= 100 && owner.ForceId < 24 && owner.ForceId != W.PlayerForceId
             && SchemeRules.State(W, W.PlayerForceId, owner.ForceId) == 2;
+    }
+
+    private HashSet<int>? BuildHostilePortForbidden(int curX, int curY, int? destTownId)
+    {
+        HashSet<int>? set = null;
+        for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < W.Towns.Length; t++)
+        {
+            if (t == AllowedSiegeTown || t == destTownId || !TownQueries.IsActive(W, t) || !IsHostileMonopoly(t)) continue;
+            TownStatic st = W.TownStatics[t];
+            int off = st.IsMajorPort ? 24 : 16;
+            int cx = st.MapX + off, cy = st.MapY + off;
+            double curD = PassMap.PixelDistance(curX, curY, cx, cy);
+            double rad = curD < 148 ? Math.Max(48, curD - 10) : 148;
+            int ctx = (cx + Uw4Constants.WORLD_PIXEL_WIDTH) / PassMap.Tile, cty = cy / PassMap.Tile;
+            int rTiles = (int)Math.Ceiling(rad / PassMap.Tile);
+            set ??= new HashSet<int>();
+            for (int dy = -rTiles; dy <= rTiles; dy++)
+            {
+                int ty = cty + dy;
+                if (ty < 0 || ty >= PassMap.H) continue;
+                for (int dx = -rTiles; dx <= rTiles; dx++)
+                {
+                    int tx = PassMap.Wrap(ctx + dx);
+                    int px = tx * PassMap.Tile + PassMap.Tile / 2, py = ty * PassMap.Tile + PassMap.Tile / 2;
+                    if (PassMap.PixelDistance(px, py, cx, cy) <= rad)
+                        set.Add(ty * PassMap.W + tx);
+                }
+            }
+        }
+        return set is { Count: > 0 } ? set : null;
     }
 
     /// <summary>最近的已知、可停靠港（排除 exclude）。</summary>
@@ -478,7 +521,8 @@ public sealed partial class SeaNavigator
         {
             // Phase 3.8：港的終點改用「靠港半徑內、從入口開得到的海格」（DockApproach）。
             (int ex, int ey) = dest.TownId is int dtw ? DockApproach(dtw) : (dest.X, dest.Y);
-            _path = Map.FindPath(x, y, ex, ey, avoid: _avoid.Count > 0 ? _avoid : null) ?? new List<(int, int)> { (ex, ey) };
+            HashSet<int>? forbidden = AvoidHostilePortZones ? BuildHostilePortForbidden(x, y, dest.TownId) : null;
+            _path = Map.FindPath(x, y, ex, ey, avoid: _avoid.Count > 0 ? _avoid : null, forbidden: forbidden) ?? new List<(int, int)> { (ex, ey) };
             _wp = 0;
             _bestWpDist = double.MaxValue;
             _bestWpTick = tick;

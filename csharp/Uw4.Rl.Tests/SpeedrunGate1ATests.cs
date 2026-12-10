@@ -150,4 +150,32 @@ public sealed class SpeedrunGate1ATests
         Assert.False(res.GameOver, "Must not GameOver in Gate 3");
         Assert.False(res.ReturnedTitle, "Must not return to title in Gate 3");
     }
+
+    [Fact]
+    public void Gate4_Seed11_CompletesAll7ProofsAndOfficialEnding()
+    {
+        string root = FindCoreRoot();
+        var data = BotSession.GameData.Load(root);
+        var cfg = new SpeedrunConfig(
+            Hero: 5,
+            Seed: 11,
+            Gate: "4",
+            OpeningMode: "B",
+            StripArmorOnCopy: true,
+            FromTitle: false,
+            MaxDays: 8000,
+            MaxSteps: 400_000,
+            Minutes: 5.0);
+        var runner = new WoodinSpeedrunRunner(data, cfg);
+        Gate1AResult res = runner.Run();
+        _out.WriteLine($"Gate4 Seed 11: ok={res.Gate4Ok} d={res.Days} #197=d{res.Proof197Day} #196=d{res.Proof196Day} #194=d{res.Proof194Day} #193=d{res.Proof193Day} #192=d{res.Proof192Day} #198=d{res.Proof198Day} #195=d{res.Proof195Day} ending={res.Ending} gold={res.Gold:N0} stop={res.Stop}");
+
+        Assert.True(res.Gate4Ok, $"Expected Gate 4 OK, got stop={res.Stop}");
+        Assert.True(res.Ending, "Expected official ending E114");
+        Assert.True(res.Proof198Day > 0, "Expected New World proof #198");
+        Assert.True(res.Proof195Day > 0, "Expected India proof #195");
+        Assert.True(res.Days <= 5600, $"Expected fast clear <= 5600d, got {res.Days}");
+        Assert.False(res.GameOver, "Must not GameOver in Gate 4");
+        Assert.False(res.ReturnedTitle, "Must not return to title in Gate 4");
+    }
 }

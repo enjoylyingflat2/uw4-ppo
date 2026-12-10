@@ -158,6 +158,48 @@ public sealed partial class WoodinSpeedrunRunner
 
     private void StepOceanGate1B()
     {
+        _nav.AvoidHostilePortZones = _phase >= 7;
+        _nav.AllowedSiegeTown = _combat.SiegeTown != Uw4Constants.NO_TOWN ? _combat.SiegeTown : -1;
+
+        // 若剛遭非攻城目標之敵對獨佔港攔截砲擊（如英吉利海峽倫敦 #0 128px 封鎖圈）：立刻清航線重算；
+        // 僅在 P7+ 啟用，保持 Gate 1A/1B/2/3（P0–P6）路徑 100% 位元一致！
+        if (_lastUnwantedSiegeTown >= 0)
+        {
+            int ambushedBy = _lastUnwantedSiegeTown;
+            _lastUnwantedSiegeTown = -1;
+            if (_phase >= 7) _nav.InvalidatePath();
+            if (_phase == 7 && ambushedBy == 0)
+            {
+                (int fx0, int fy0) = _nav.FleetPos();
+                if (fx0 < W.TownStatics[0].MapX && _nav.Destination?.TownId is int d0 && d0 is 2 or 3 or 5 or 6 or 7 or 8 or 9 or 10)
+                {
+                    int westSafe = !IsHostileExclusiveTown(1) ? 1 : (!IsHostileExclusiveTown(4) ? 4 : -1);
+                    if (westSafe >= 0)
+                    {
+                        _nav.SetDestination(SeaDestination.Town(W, westSafe, $"避開倫敦砲台封鎖改靠{_bs.TownName(westSafe)}"));
+                        if (_log.Count < 8000) _log.Add($"[避封鎖] d{_bs.ElapsedDays} 遭倫敦砲擊攔截 ({fx0},{fy0}) → 改靠西側 {_bs.TownName(westSafe)}");
+                    }
+                }
+            }
+            else if (_phase >= 8 && (_nav.Destination?.TownId == ambushedBy || _bs.PlayerShips.Any(s => s.SailorCount < R.Ships.RequiredCrew(s) * 1.05)))
+            {
+                (int fx0, int fy0) = _nav.FleetPos();
+                int safeNear = Enumerable.Range(0, Uw4Constants.TOWN_COUNT)
+                    .Where(t => t != ambushedBy && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t))
+                    .OrderBy(t => PassMap.PixelDistance(fx0, fy0, W.TownStatics[t].MapX, W.TownStatics[t].MapY))
+                    .DefaultIfEmpty(-1).First();
+                if (safeNear >= 0)
+                {
+                    _nav.SetDestination(SeaDestination.Town(W, safeNear, $"避開{_bs.TownName(ambushedBy)}砲台改靠{_bs.TownName(safeNear)}"));
+                    if (_log.Count < 8000) _log.Add($"[避封鎖] d{_bs.ElapsedDays} 遭{_bs.TownName(ambushedBy)}攔截 → 改靠 {_bs.TownName(safeNear)}");
+                }
+            }
+        }
+
+        // Gate 4 跨大西洋與卡恩內/伯南布哥長段開啟 CommitLeg（避免水糧被 need+1 提前折返卡死千天）
+        if (_phase >= 8 && (W.PlayerFleetDepartureTownId is 32 or 71 or 69 || _nav.Destination?.TownId is 71 or 69))
+            _nav.CommitLeg = true;
+
         // 只攔截「目的地為敵對獨佔港」（若正顯式攻打該港 _combat.SiegeTown == dstT 則放行！杜絕誤攔攻城！）
         if (_nav.Destination?.TownId is int dstT && IsHostileExclusiveTown(dstT) && _combat.SiegeTown != dstT)
         {
@@ -183,7 +225,8 @@ public sealed partial class WoodinSpeedrunRunner
             bool stillAttackable = true;
             try { stillAttackable = R.NavalBattle.ClassifyTownTarget(st) == TownTargetVerdict.Attackable; } catch { }
             if (opened || !stillAttackable || _bs.ElapsedDays - _chaseStartDay > 35
-                || _nav.MinHullRatio() < 0.65 || _nav.SailableDays() < 6 || _bs.PlayerFleet.Fatigue >= 65)
+                || _nav.MinHullRatio() < 0.65 || _nav.SailableDays() < 6 || _bs.PlayerFleet.Fatigue >= 65
+                || _bs.PlayerShips.Any(s => s.SailorCount < R.Ships.RequiredCrew(s) * 0.85))
             {
                 _activeSiegeTown = -1;
                 _siegeSpot = null;
@@ -1086,7 +1129,7 @@ public sealed partial class WoodinSpeedrunRunner
 
     private void LogPort(int town, string phaseTag, int nextDest, List<PortOrder> orders, string extra)
     {
-        if (_log.Count >= 4000) return;
+        if (_log.Count >= 8000) return;
         string dst = nextDest >= 0 ? $"{_bs.TownName(nextDest)}({nextDest})" : "SEA_OP";
         _log.Add($"[{phaseTag}] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} {extra} → {dst} | {string.Join("→", orders.Select(x => x.Kind))}");
     }

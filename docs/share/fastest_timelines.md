@@ -1,24 +1,29 @@
 # 伍丁（主角 #5）目前最快通關局文字時間線（純文字可讀版）
 
 > **目的**：不用重跑整局也能一眼看懂「每張霸者之證在第幾天拿到、各海域停了多久、天數到底浪費在哪裡」。
-> **重現環境**：Core commit `74cc4ad811c44da8f1a50d8e64bea7d22b667535`（見 [CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)），Bot 版本 `UW4_PPO main @ 5d0172a`（V5.6；V3 對應 `672d3a4`）。
+> **重現環境**：
+> - 新架構 `woodin-speedrun` Gate 4：Core commit `9ce9c5331a39b5b3707da5ac41865bd7a48820c8`（見 [CORE_PIN.json](file:///D:/UW4_PPO/CORE_PIN.json)），指令：`Uw4.Rl.Bot.exe woodin-speedrun --root D:\UW4_PPO_core --seed <SEED> --gate 4 --max-days 8000 --max-steps 400000`。
+> - 舊架構 `macro-teacher`（V5.6 / V3 歷史基準）：Core commit `74cc4ad811c44da8f1a50d8e64bea7d22b667535`，Bot 版本 `UW4_PPO main @ 5d0172a`（V5.6；V3 對應 `672d3a4`）。
 > **老師局重現與剖析指令（含 `--profile` 輸出至 stderr）**：
 > `Uw4.Rl.Bot.exe macro-teacher --root D:\UW4_PPO_core --hero 5 --seed <SEED> --variant 0 --max-days 10000 --profile`
 > *(註：下方各段靠港／折返／`[防餓死]` 次數皆直接摘自同一份完整執行日誌，部分事件有重疊——例如跨洋回拉同時增加靠港與 `[防餓死]`——故不可將各項估計節省直接相加。)*
 
 ---
 
-## 一、歷來最快七局總覽（回歸測試集 `seeds 1..32`，依總天數嚴格排序）
+## 一、歷來最快十局總覽（回歸測試集 `seeds 1..32`，依總天數嚴格排序）
 
-| 排名 | 策略版本（Bot commit） | 種子 | 總天數 | 資料來源 | 備註 |
+| 排名 | 策略版本（Bot commit / Core） | 種子 | 總天數 | 資料來源 | 備註 |
 |---:|---|---:|---:|---|---|
-| 1 | `BC V2`（13a，2-fold OOS，`672d3a4`） | **`s=1`** | **5,543 天** | [eval_rl_bc_v2_oos_woodin_32.json](file:///D:/UW4_PPO/data/eval_rl_bc_v2_oos_woodin_32.json) | 全計畫至今單局最快紀錄（前版誤記為 `s=24`，已依原始 JSON 訂正；該版未留日誌檔，僅存 JSON） |
-| 2 | `老師 V3 (V0)`（`672d3a4`） | `s=26` | **5,551 天** | [baseline_teacher_v3_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v3_woodin_32.json) | 13 動作老師最快 |
-| 3 | **`老師 V5.6 (V0)`**（`5d0172a`） | **`s=32`** | **5,569 天** | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **最新執行器可即時重現（下方詳附逐日時間線）** |
-| 4 | **`老師 V5.6 (V0)`**（`5d0172a`） | **`s=10`** | **5,578 天** | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | **最新執行器可即時重現（下方詳附逐日時間線）** |
-| 5 | `老師 V3 (V0)`（`672d3a4`） | `s=24` | **5,749 天** | [baseline_teacher_v3_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v3_woodin_32.json) | 補齊原榜漏列之第 5 名 |
-| 6 | `老師 V5.2 (V0)`（`5d0172a` 前版） | `s=10` | **5,755 天** | [baseline_teacher_v5_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v5_woodin_32.json) | 補齊 V5.2 代表局 |
-| 7 | `V3-A BC`（16a OOS，`5d0172a`） | `s=24` | **5,982 天** | [eval_rl_v3_cfgA_bc_oos_32.json](file:///D:/UW4_PPO/data/eval_rl_v3_cfgA_bc_oos_32.json) | 16 動作模型 OOS 最快，0 次 GameOver |
+| **1** | **`woodin-speedrun Gate 4`（新架構，`Core 9ce9c533`）** | **`s=11`** | **5,122 天** | [speedrun_woodin_g4_32.json](file:///D:/UW4_PPO/data/speedrun_woodin_g4_32.json) | **全計畫至今單局最快新紀錄！（比舊紀錄 `5,543 天` 快 421 天；`#197=946, #196=1486, #194=2399, #193=2559, #192=3353, #198=4771, #195=5088 → E114=5122`）** |
+| **2** | **`woodin-speedrun Gate 4`（新架構，`Core 9ce9c533`）** | **`s=6`** | **5,536 天** | [speedrun_woodin_g4_32.json](file:///D:/UW4_PPO/data/speedrun_woodin_g4_32.json) | 新架構第 2 名，亦打破原 `5,543 天` 全計畫紀錄（`P8=1,884d, P9=399d`） |
+| **3** | **`woodin-speedrun Gate 4`（新架構，`Core 9ce9c533`）** | **`s=9`** | **5,541 天** | [speedrun_woodin_g4_32.json](file:///D:/UW4_PPO/data/speedrun_woodin_g4_32.json) | 新架構第 3 名，亦打破原 `5,543 天` 全計畫紀錄（`P8=1,797d, P9=346d` 全場最快印度收尾） |
+| 4 | `BC V2`（13a，2-fold OOS，`672d3a4`） | `s=1` | **5,543 天** | [eval_rl_bc_v2_oos_woodin_32.json](file:///D:/UW4_PPO/data/eval_rl_bc_v2_oos_woodin_32.json) | 舊架構（RL/macro-teacher 線）最快紀錄 |
+| 5 | `老師 V3 (V0)`（`672d3a4`） | `s=26` | **5,551 天** | [baseline_teacher_v3_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v3_woodin_32.json) | 13 動作老師最快 |
+| 6 | **`老師 V5.6 (V0)`**（`5d0172a`） | `s=32` | **5,569 天** | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | 舊架構 V5.6 最快（下方詳附逐日時間線） |
+| 7 | **`老師 V5.6 (V0)`**（`5d0172a`） | `s=10` | **5,578 天** | [baseline_teacher_v56_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v56_woodin_32.json) | 舊架構 V5.6 第 2 名（下方詳附逐日時間線） |
+| 8 | `老師 V3 (V0)`（`672d3a4`） | `s=24` | **5,749 天** | [baseline_teacher_v3_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v3_woodin_32.json) | V3 第 2 名 |
+| 9 | `老師 V5.2 (V0)`（`5d0172a` 前版） | `s=10` | **5,755 天** | [baseline_teacher_v5_woodin_32.json](file:///D:/UW4_PPO/data/baseline_teacher_v5_woodin_32.json) | V5.2 代表局 |
+| 10 | `woodin-speedrun Gate 4`（新架構，`Core 9ce9c533`） | `s=18` | **5,910 天** | [speedrun_woodin_g4_32.json](file:///D:/UW4_PPO/data/speedrun_woodin_g4_32.json) | 新架構全場最快 `P8`（新大陸純段僅 **1,372 天**！） |
 
 ---
 
