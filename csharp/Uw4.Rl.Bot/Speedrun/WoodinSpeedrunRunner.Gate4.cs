@@ -29,6 +29,7 @@ public sealed partial class WoodinSpeedrunRunner
     private int _landfallTries;
     private long _proof195Day = -1;
     private int _p8SupplyRefitCount;
+    private bool _p9SupplyRefitDone;
     private int _nwHuntFailTown = -1;
     private int _nwHuntFails;
     private int _nwLastHuntEngaged = -1;
@@ -131,7 +132,7 @@ public sealed partial class WoodinSpeedrunRunner
 
         // long ocean / Cayenne legs need every day of water: strict minimum crew at Atlantic staging & landfall ports.
         // Inside the Caribbean, lean 1.15x crew keeps 21+ sailable days while pure rapid-fire kiting avoids melee losses!
-        bool oceanStaging = town is 11 or 31 or 32 or 69 or 71;
+        bool oceanStaging = town is 11 or 31 or 32 or 69 or 71 || (_phase >= 9 && town == 33);
         double wantCrewFactor = oceanStaging ? 1.0 : (nwCombat ? 1.15 : 1.05);
         int sailors = _bs.PlayerShips.Sum(s => (int)s.SailorCount);
         int req = _bs.PlayerShips.Sum(s => R.Ships.RequiredCrew(s));
@@ -421,32 +422,36 @@ public sealed partial class WoodinSpeedrunRunner
                 PlanEscapedForcePursuit(town, orders, tf, exOut, inNw: true);
                 return;
             }
-            // Only locked 71/69 left: if we're within 1800px (e.g. at 68/63/69/71), siege it directly; else sail to 68 (or 69) to launch siege!
-            int lockOut = IsHostileExclusiveTown(71) && ShareOf(71, tf) > 0 ? 71 : 69;
-            double dOut = PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, W.TownStatics[lockOut].MapX, W.TownStatics[lockOut].MapY);
-            if (healthy && dOut <= 2200)
+            // Only locked 71/69 left: ONLY siege if it is actually a hostile exclusive port (never siege our own 93% shared port!).
+            int lockOut = (IsHostileExclusiveTown(71) && ShareOf(71, tf) > 0) ? 71
+                : (IsHostileExclusiveTown(69) && ShareOf(69, tf) > 0 ? 69 : -1);
+            if (lockOut >= 0)
             {
-                try
+                double dOut = PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, W.TownStatics[lockOut].MapX, W.TownStatics[lockOut].MapY);
+                if (healthy && dOut <= 2200)
                 {
-                    if (R.NavalBattle.ClassifyTownTarget(lockOut) == TownTargetVerdict.Attackable)
+                    try
                     {
-                        TownStatic tst = W.TownStatics[lockOut];
-                        _siegeSpot = NavalBattleController.FiringSpot(PassMap.Shared(R.Sailing), W, lockOut) ?? (tst.SeaEntryX, tst.SeaEntryY);
-                        _activeSiegeTown = lockOut;
-                        _chaseStartDay = _bs.ElapsedDays;
-                        _combat.BeginSiege(lockOut, $"NW outpost siege {_bs.TownName(lockOut)}");
-                        orders.Add(NewOrder(town, OrderKind.Depart, $"siege {_bs.TownName(lockOut)}", destX: _siegeSpot.Value.X, destY: _siegeSpot.Value.Y, allowAutoSail: false));
-                        LogPort(town, "P8", -1, orders, $"OUTPOST_SIEGE#{lockOut} {NwStatus()}");
-                        return;
+                        if (R.NavalBattle.ClassifyTownTarget(lockOut) == TownTargetVerdict.Attackable)
+                        {
+                            TownStatic tst = W.TownStatics[lockOut];
+                            _siegeSpot = NavalBattleController.FiringSpot(PassMap.Shared(R.Sailing), W, lockOut) ?? (tst.SeaEntryX, tst.SeaEntryY);
+                            _activeSiegeTown = lockOut;
+                            _chaseStartDay = _bs.ElapsedDays;
+                            _combat.BeginSiege(lockOut, $"NW outpost siege {_bs.TownName(lockOut)}");
+                            orders.Add(NewOrder(town, OrderKind.Depart, $"siege {_bs.TownName(lockOut)}", destX: _siegeSpot.Value.X, destY: _siegeSpot.Value.Y, allowAutoSail: false));
+                            LogPort(town, "P8", -1, orders, $"OUTPOST_SIEGE#{lockOut} {NwStatus()}");
+                            return;
+                        }
                     }
+                    catch { }
                 }
-                catch { }
+                int stageOut = lockOut == 71 ? (town == 68 ? 63 : 68) : (town == 71 ? 68 : 71);
+                stageOut = RouteNewWorldStep(town, stageOut);
+                orders.Add(NewOrder(town, OrderKind.Depart, $"stage outpost -> {_bs.TownName(stageOut)}", destinationTownId: stageOut, allowAutoSail: true));
+                LogPort(town, "P8", stageOut, orders, $"OUTPOST_STAGE lock={lockOut} {NwStatus()}");
+                return;
             }
-            int stageOut = lockOut == 71 ? (town == 68 ? 63 : 68) : (town == 71 ? 68 : 71);
-            stageOut = RouteNewWorldStep(town, stageOut);
-            orders.Add(NewOrder(town, OrderKind.Depart, $"stage outpost -> {_bs.TownName(stageOut)}", destinationTownId: stageOut, allowAutoSail: true));
-            LogPort(town, "P8", stageOut, orders, $"OUTPOST_STAGE lock={lockOut} {NwStatus()}");
-            return;
         }
 
         // 3. ALWAYS squeeze THIS port first if squeezable (never let nearby enemy fleets block squeezing!).
@@ -907,6 +912,54 @@ public sealed partial class WoodinSpeedrunRunner
         // E113 fires on any port entry once all 7 proofs are held; E114 on Basra entry.
         bool allProofs = Enumerable.Range(192, 7).All(OwnsItem);
         bool inIndia = Array.IndexOf(IndiaTowns, town) >= 0;
+
+        // P9 endgame speedrun refit: no more trading needed! Convert spare cargo/misc rooms to supply rooms (type 9)
+        // at the first shipyard on the way home so sailable days jumps to 40+d -> zero Luanda<->Cape Town / Atlantic bounces!
+        if (!_p9SupplyRefitDone && !inIndia && (W.Towns[town].FacilityBitmask & (1u << 2)) != 0 && _bs.Gold >= 20000)
+        {
+            bool clearedP9 = false;
+            if (_planner.Share(town) > 0 && _planner.HeldCargo().Count > 0)
+            {
+                orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, "P9 clear cargo for supply refit", destinationTownId: town, reserveGold: 0, sellOnly: true));
+                clearedP9 = true;
+            }
+            if (clearedP9 || _planner.HeldCargo().Count == 0)
+            {
+                int reqCrew = _bs.PlayerShips.Sum(s => R.Ships.RequiredCrew(s));
+                int supCap = R.Pier.SupplyCapacity();
+                double maxDays = reqCrew > 0 ? (supCap / 2.0) * 10.0 / reqCrew : 45.0;
+                if (maxDays < 26.5)
+                {
+                    _p9SupplyRefitDone = true;
+                    int needRooms = (int)Math.Ceiling((36.0 * reqCrew / 10.0 * 2.0 - supCap) / 100.0);
+                    needRooms = Math.Clamp(needRooms, 4, 10);
+                    int added = 0;
+                    foreach (byte sid in _bs.PlayerFleet.ShipInstanceIds)
+                    {
+                        if (added >= needRooms || sid == Uw4Constants.NO_SHIP || sid >= W.Ships.Length) continue;
+                        Ship sh = W.Ships[sid];
+                        byte[] cabins = (byte[])sh.RoomTypes.Clone();
+                        int changed = 0;
+                        for (int i = cabins.Length - 1; i >= 0 && added < needRooms; i--)
+                        {
+                            if (cabins[i] is 10 or 21 or 22)
+                            {
+                                cabins[i] = 9;
+                                changed++;
+                                added++;
+                            }
+                        }
+                        if (changed > 0)
+                            orders.Add(NewOrder(town, OrderKind.RemodelShip, $"P9 endgame supply refit +{changed} #{sid}",
+                                targetShipId: sid, desiredCabins: cabins, desiredSails: null, desiredCannonId: null, maxDays: 12));
+                    }
+                }
+                else
+                {
+                    _p9SupplyRefitDone = true;
+                }
+            }
+        }
 
         // If a required P9 quest/ending port (Basra 38 or Calicut 42) became a 100% hostile monopoly (e.g. #14 Nagapoul took Basra while we were in P7/P8),
         // win 1 quick battle against its owner (-2% opens it!) or siege it so we can enter and trigger E224/E225/E226/E228/E114!

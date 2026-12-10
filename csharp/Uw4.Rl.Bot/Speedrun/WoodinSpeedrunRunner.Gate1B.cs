@@ -159,6 +159,8 @@ public sealed partial class WoodinSpeedrunRunner
     private void StepOceanGate1B()
     {
         _nav.AvoidHostilePortZones = _phase >= 7;
+        _nav.SuppressAvoid = false;
+        _nav.SuppressVillageDetour = false;
         _nav.AllowedSiegeTown = _combat.SiegeTown != Uw4Constants.NO_TOWN ? _combat.SiegeTown : -1;
 
         // 若剛遭非攻城目標之敵對獨佔港攔截砲擊（如英吉利海峽倫敦 #0 128px 封鎖圈）：立刻清航線重算；

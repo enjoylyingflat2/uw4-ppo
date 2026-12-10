@@ -226,6 +226,10 @@ public sealed partial class SeaNavigator
 
     /// <summary>Gate 3/4：尋路強制繞開非目標之敵對 100% 獨佔港 144px 砲擊警戒圈（避免英吉利海峽倫敦攻城死循環）。</summary>
     public bool AvoidHostilePortZones { get; set; }
+    /// <summary>追艦時關閉海上避敵，避免 4 連射戰艦主動獵敵卻被避敵演算法轉向逃跑。</summary>
+    public bool SuppressAvoid { get; set; }
+    /// <summary>高續航長段（如 P9 盧安達→開普敦已改裝補給艙）跳過無謂的補給村繞路。</summary>
+    public bool SuppressVillageDetour { get; set; }
 
     /// <summary>目前顯式攻城中的港口編號（豁免敵對警戒圈封鎖）；非攻城為 -1。</summary>
     public int AllowedSiegeTown { get; set; } = -1;
@@ -402,7 +406,7 @@ public sealed partial class SeaNavigator
         }
         // 避敵有預算：同一個目的地最多繞 1.5 天、而且水糧要夠（第一版沒上限，赫德拉姆被一支戰力只有 0.7 倍的艦隊「跟著」來回閃了 14 天，餓死回標題）。
         // Phase 3.7：戰力 ≥ 我方 1.5 倍的強敵預算放寬到 3 天（Phase 3.6 四位主角被 2～5 倍的艦隊追上擊沉）。
-        bool canAvoid = W.WorldTick - _destSetTick < 40 * BotSession.TicksPerDay && _avoidTicks < BotSession.TicksPerDay * 3
+        bool canAvoid = !SuppressAvoid && W.WorldTick - _destSetTick < 40 * BotSession.TicksPerDay && _avoidTicks < BotSession.TicksPerDay * 3
             && (Destination?.TownId is not int dtn || SailableDays() > EstimateDays(x, y, dtn) + 4);
         if (canAvoid && NearestThreat(x, y) is { } threat && threat.Ratio >= 1.2
             && (_avoidTicks < BotSession.TicksPerDay * 3 / 2 || threat.Ratio >= 1.5))

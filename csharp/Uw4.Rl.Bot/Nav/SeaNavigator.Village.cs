@@ -44,6 +44,7 @@ public sealed partial class SeaNavigator
     private void VillageDetour(int x, int y)
     {
         if (Phase40Flags.NoVillage || Destination == null) return;
+        if (SuppressVillageDetour && _villageTarget < 0) return;
         if (_villageTarget >= 0)
         {
             bool ours = Destination.Why.StartsWith("補給村順路", StringComparison.Ordinal);
