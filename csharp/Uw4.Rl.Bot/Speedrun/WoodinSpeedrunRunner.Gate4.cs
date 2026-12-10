@@ -25,6 +25,7 @@ public sealed partial class WoodinSpeedrunRunner
     private static readonly int[] NewWorldEnemies = { 18, 19 };
     private long _proof198Day = -1;
     private bool _nwStrike;
+    private int _landfallTries;
     private long _proof195Day = -1;
 
     private bool EndingReached()
@@ -283,8 +284,11 @@ public sealed partial class WoodinSpeedrunRunner
         // 4. landfall ports: push into the Caribbean
         if (town is 69 or 71)
         {
-            int hub = new[] { 63, 68, 62, 64, 67 }.FirstOrDefault(t => !IsHostileExclusiveTown(t), 71);
-            hub = RouteNewWorldStep(town, hub);
+            // Cayenne -> Caribbean legs (~2,000-2,300px) are sometimes too slow for our water (32 seeds: 71 -> 68 at ~55px/day,
+            // 40 days needed vs 16 sailable, stuck for 1,000+ days). Rotate the target every failed attempt.
+            int[] hubs = new[] { 63, 68, 62 }.Where(t => !IsHostileExclusiveTown(t)).ToArray();
+            if (hubs.Length == 0) hubs = new[] { 64, 67 }.Where(t => !IsHostileExclusiveTown(t)).DefaultIfEmpty(71).ToArray();
+            int hub = hubs[_landfallTries++ % hubs.Length];
             orders.Add(NewOrder(town, OrderKind.Depart, $"P8 -> Caribbean {_bs.TownName(hub)}", destinationTownId: hub, allowAutoSail: true));
             LogPort(town, "P8", hub, orders, $"to Caribbean {NwStatus()}");
             return;
