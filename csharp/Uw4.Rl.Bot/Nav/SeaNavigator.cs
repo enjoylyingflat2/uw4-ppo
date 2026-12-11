@@ -119,8 +119,10 @@ public sealed partial class SeaNavigator
 
     private PassMap Map => PassMap.Shared(Sail);
 
+    private static readonly int NavDbgFrom = int.TryParse(Environment.GetEnvironmentVariable("UW4SR_NAVDBG"), out int ndf) ? ndf : int.MaxValue;
     public void SetDestination(SeaDestination d)
     {
+        if (_bs.ElapsedDays >= NavDbgFrom) _log.Add($"[NAVDBG] d{_bs.ElapsedDays} dest={d.TownId?.ToString() ?? $"({d.X},{d.Y})"} why={d.Why} at={FleetPos()} sail={SailableDays()} fat={_bs.PlayerFleet.Fatigue}\n{Environment.StackTrace.Split('\n').Skip(2).Take(3).Aggregate((a, b) => a + " | " + b.Trim())}");
         // Phase 3.8：目的港「未啟用」（TownFlags 位元 0 ＝ 0，例：赫德拉姆劇本的班加西）：Core 不會掃描它、永遠不會被發現也不會被問停靠，
         // 船到了入口外只會原地打轉到斷糧（Phase 3.7 赫德拉姆第 2598 天回標題的真因）。改去離它最近的已啟用已知港。
         if (d.TownId is int dt0 && dt0 < W.Towns.Length && !TownQueries.IsActive(W, dt0))
@@ -324,6 +326,7 @@ public sealed partial class SeaNavigator
     /// </summary>
     public bool ShouldDock(int? townId, bool isVillage)
     {
+        if (_bs.ElapsedDays >= NavDbgFrom) _log.Add($"[NAVDBG] d{_bs.ElapsedDays} dockAsk town={townId} vil={isVillage} dest={Destination?.TownId} sail={SailableDays()} fat={_bs.PlayerFleet.Fatigue} hull={MinHullRatio():F2}");
         if (isVillage) return WantVillageDock?.Invoke() == true || VillageDetourActive || SailableDays() < 12 || MinHullRatio() < 0.5
             || (!Uw4.Bot.Player.Phase40Flags.NoVillage && (_bs.PlayerFleet.Fatigue >= 35 || W.PlayerFleetStatus is 0 or 1 or 23));
         if (townId == null) return false;
@@ -1025,6 +1028,24 @@ public sealed partial class SeaNavigator
             if (yard >= 0 && EstimateDays(x, y, yard) <= Math.Max(3, days - 2)) nearest = yard;
             // UW4SR_P5_FIX：到不了任何造船廠時，改道去沒造船廠的港也修不了船 → 照原目的地走，不無限折返。
             else if (Uw4.Bot.Player.SpeedrunFlags.P5Fix && nearest >= 0 && (W.Towns[nearest].FacilityBitmask & 4u) == 0) return;
+        }
+        // UW4SR_HOP_FIX：缺水糧改道時，不去「最近港」（常在身後，到了又被規劃器派回同一個到不了的目的地，來回彈跳），
+        // 改去「到得了、且離原目的港最近」的港——一站一站往目標推進。
+        if (Uw4.Bot.Player.SpeedrunFlags.HopFix && lowSupply && !hull && !fatigue && Destination?.TownId is int hopDst && nearest >= 0)
+        {
+            TownStatic ds = W.TownStatics[hopDst];
+            double bestD = PassMap.PixelDistance(W.TownStatics[nearest].SeaEntryX, W.TownStatics[nearest].SeaEntryY, ds.SeaEntryX, ds.SeaEntryY);
+            double hereD = PassMap.PixelDistance(x, y, ds.SeaEntryX, ds.SeaEntryY);
+            for (int ht = 0; ht < Uw4Constants.TOWN_COUNT && ht < W.Towns.Length; ht++)
+            {
+                if (ht == hopDst || !TownQueries.IsActive(W, ht) || (W.Towns[ht].TownFlags & 2) == 0 || AngryBlocked(ht) || IsHostileMonopoly(ht)) continue;
+                TownStatic st = W.TownStatics[ht];
+                double dd = PassMap.PixelDistance(st.SeaEntryX, st.SeaEntryY, ds.SeaEntryX, ds.SeaEntryY);
+                if (dd >= bestD || dd >= hereD) continue;
+                if (EstimateDays(x, y, ht) + 3 > days) continue;
+                bestD = dd;
+                nearest = ht;
+            }
         }
         if (nearest < 0 || nearest == Destination?.TownId) return;
         double nd = EstimateDays(x, y, nearest);

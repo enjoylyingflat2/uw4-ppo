@@ -29,7 +29,7 @@ public sealed partial class WoodinSpeedrunRunner
     private int _landfallTries;
     private long _proof195Day = -1;
     private int _p8SupplyRefitCount;
-    private long _p8EarnStart = -1; private bool _p8EarnDone;
+    private long _p8EarnStart = -1; private bool _p8EarnDone; private bool _p8FinishCap;
     private bool _p9SupplyRefitDone;
     private int _nwHuntFailTown = -1;
     private int _nwHuntFails;
@@ -115,7 +115,7 @@ public sealed partial class WoodinSpeedrunRunner
         _battle.MinRapidKiteShips = 3;
         _battle.PureRapidKite = _phase >= 8;
         if (_phase >= 8) { _battle.KiteOrbitDist = 74; _battle.KiteThreatDist = 60; }
-        _battle.WipeFleetMode = false;
+        _battle.WipeFleetMode = _phase == 8 && (SpeedrunFlags.P8Wipe == 1 || (SpeedrunFlags.P8Wipe == 2 && _p8FinishCap));
         _battle.CaptureFlagshipMode = false;
         bool nwCombat = _phase == 8 && Array.IndexOf(CaribbeanTowns, town) >= 0 && NewWorldEnemies.Any(ForceAlive);
 
@@ -577,6 +577,7 @@ public sealed partial class WoodinSpeedrunRunner
         //    (c) ALL remaining Caribbean ports of tf are 100% locked (1 quick battle opens ALL of them to 98% at once!),
         //    or (d) total <= 6%. NEVER hunt instead of squeezing open ports!
         bool finishCap = tfTowns == 1 && tfCap < W.Towns.Length && (ShareOf(tfCap, tf) <= 6 || AvailableShareRoom(tfCap) <= 0);
+        _p8FinishCap = finishCap || tfTotal <= 12;
         bool needBattleToOpen = caribLocked && !caribReachable && warChest;
         bool needBattleToDeclare = !AtWar(tf) && warChest && !declaredWarHere;
         int target = healthy ? FindNewWorldEnemyFleet(maxDist: (finishCap || needBattleToOpen) ? Uw4.Bot.Player.Tun.I("G4_FLEET_DIST_HI", 2600) : Uw4.Bot.Player.Tun.I("G4_FLEET_DIST_LO", 1800), onlyForce: tf) : -1;
@@ -589,7 +590,7 @@ public sealed partial class WoodinSpeedrunRunner
             _nwLastHuntEngaged = -1;
         }
         bool huntDryHere = _nwHuntFailTown == town && _nwHuntFails >= 2;
-        bool wantHunt = target >= 0 && !huntDryHere && !need187BeforeWar19 && !willInvest && (needBattleToDeclare || finishCap || needBattleToOpen || tfTotal <= 6);
+        bool wantHunt = target >= 0 && !huntDryHere && !need187BeforeWar19 && !willInvest && (needBattleToDeclare || finishCap || needBattleToOpen || tfTotal <= 6 || SpeedrunFlags.P8HuntAggr);
 
         if (SpeedrunFlags.NewWorldSiegeOpen && healthy && needBattleToOpen && !willInvest && !need187BeforeWar19)
         {

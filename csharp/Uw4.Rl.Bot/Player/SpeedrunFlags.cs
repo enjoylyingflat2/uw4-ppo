@@ -74,7 +74,13 @@ public static class SpeedrunFlags
     /// <summary>R32: squeeze a New World force's shares in any non-New-World port we stand in (stops the 71-69-Cape Verde bounce).</summary>
     public static readonly bool P8Fix = Env("UW4SR_P8_FIX") == "1";
     /// <summary>R32: leave Africa once E107 is done; fetch #194 on the way to India in P9 (the owner took #194 last).</summary>
+    public static readonly bool AutoDestFix = Env("UW4SR_AUTO_DEST_FIX") == "1";
+    public static readonly bool HopFix = Env("UW4SR_HOP_FIX") == "1";
     public static readonly bool Defer194 = Env("UW4SR_DEFER194") == "1";
+    /// <summary>R33: P8 sink escorts first so a whole fleet dies (lowers the capital floor). 1 = all P8 battles, 2 = only while finishing the last port.</summary>
+    public static readonly int P8Wipe = int.TryParse(Env("UW4SR_P8_WIPE"), out int pw) ? pw : 0;
+    /// <summary>R33: P8 hunt any nearby fleet of the target force whenever healthy and not investing this visit (each win is -2% at every warring port).</summary>
+    public static readonly bool P8HuntAggr = Env("UW4SR_P8_HUNT_AGGR") == "1";
     /// <summary>R31: P7 anti-stall (Iberia trade never targets a North Sea port; war allowed when the North Sea has no free share).</summary>
     public static readonly bool P7Unstick = Env("UW4SR_P7_UNSTICK") == "1";
     public static readonly bool P5Dbg = Env("UW4SR_P5_DBG") == "1";
