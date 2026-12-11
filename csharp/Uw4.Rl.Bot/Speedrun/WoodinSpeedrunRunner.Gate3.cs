@@ -201,6 +201,9 @@ public sealed partial class WoodinSpeedrunRunner
             willHave155 = true;
         }
 
+        // NORM3: under 3 rapid ships the money goes to the next rapid ship, not to influence (n3Dest: the yard once affordable)
+        _norm3Saving = Norm3P7Rebuild(town, orders, out int n3Dest);
+
         // 2. 北海勢力值衝刺（目標 nsInf >= 2,050 以觸發 E123！）
         bool needNsInf = nsInf < 2050 && !Played(123) && !willHave181 && !OwnsItem(192);
         int availNs = TotalAvailableShare(NorthSeaTowns);
@@ -213,7 +216,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (_planner.Share(town) <= 0 && !contractedHere && _bs.Gold >= 25000)
             {
                 contractedHere = true;
-                orders.Add(NewOrder(town, OrderKind.ContractTown, $"北海簽約({_bs.TownName(town)})", maxBags: 20, reserveGold: 35000));
+                orders.Add(NewOrder(town, OrderKind.ContractTown, $"北海簽約({_bs.TownName(town)})", maxBags: 20, reserveGold: Math.Max(35000, Norm3Keep)));
             }
         }
         else if (inNs && _planner.Share(town) <= 0 && !contractedHere && roomHere > 0 && _bs.Gold >= 20000)
@@ -230,13 +233,13 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         //    2.2 單趟商業投資吃滿市占；若全北海免費空額耗盡且本港高持股 ≥80% 且商業未滿 9,700 → 帶「衝發展」直拉商發衝勢力值（零宣戰破 1,000！）
-        bool ecoDevBoost = inNs && needNsInf && roomHere < 3 && !declaredWarHere && availNs < 15
+        bool ecoDevBoost = inNs && needNsInf && roomHere < 3 && !declaredWarHere && availNs < 15 && !_norm3Saving
             && _planner.Share(town) >= 80 && W.Towns[town].EconomyDev < 9700 && _bs.Gold >= 80000;
         if (inNs && needNsInf && ((roomHere >= 3 || declaredWarHere) && _bs.Gold >= 60000 || ecoDevBoost)
             && (_planner.Share(town) > 0 || contractedHere))
         {
             orders.Add(NewOrder(town, OrderKind.InvestEco, ecoDevBoost ? $"北海商投衝發展({_bs.TownName(town)})" : $"北海單趟衝勢力({_bs.TownName(town)})",
-                maxBags: 100, reserveGold: ecoDevBoost ? 55000 : 45000));
+                maxBags: 100, reserveGold: Math.Max(ecoDevBoost ? 55000 : 45000, Norm3Keep)));
             if (Array.IndexOf(NorthSeaE170Towns, town) >= 0 && !willHaveE170 && !willHave162)
                 orders.Add(NewOrder(town, OrderKind.EnterFacility, "投完順手廣場試觸E170", facilityId: 0));
         }
@@ -253,7 +256,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool needFleetRebuild = rapidShips < 4 || (rapidShips < targetRapid && (_bs.Gold >= 260000 || _bs.ShipCount < 5));
         bool isNsShipyard = inNs && (W.Towns[town].FacilityBitmask & (1u << 2)) != 0;
 
-        if (inNs && needFleetRebuild)
+        if (inNs && needFleetRebuild && !_norm3Saving)
         {
             if (town == shipyardGoal && (_planner.Share(town) > 0 || contractedHere)
                 && W.Towns[town].MilitaryDev < 7000 && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && _bs.Gold >= 90000)
@@ -297,7 +300,7 @@ public sealed partial class WoodinSpeedrunRunner
         int minNsMilShare = hasHighNsMil ? 50 : 25;
         if (inNs && needNsInf && roomHere < 10 && !declaredWarHere && (availNs < 25 || maxNsPortAvail < 5)
             && _planner.Share(town) >= minNsMilShare && W.Towns[town].MilitaryDev < 9700 && _bs.Gold >= 80000
-            && !orders.Any(o => o.Kind == OrderKind.InvestMil))
+            && !orders.Any(o => o.Kind == OrderKind.InvestMil) && !_norm3Saving)
         {
             orders.Add(NewOrder(town, OrderKind.InvestMil, $"北海高持股軍投({_bs.TownName(town)},{_planner.Share(town)}%)", maxBags: 100, reserveGold: 55000));
             if (Array.IndexOf(NorthSeaE170Towns, town) >= 0 && !willHaveE170 && !willHave162)
@@ -400,6 +403,9 @@ public sealed partial class WoodinSpeedrunRunner
         bool willInvestHere = orders.Any(o => o.Kind is OrderKind.InvestEco or OrderKind.InvestMil);
         long estGoldAfter = willInvestHere ? 50000 : _bs.Gold;
         int nextDest = ChooseNextP7(town, nsInf, inNs, willHaveR3, willHaveE170, willHaveE171, willHaveE173, willHaveE175, willHaveE177, willHave162, willHave174, willHaveE218, willHave181, willHave155, rapidShips, shipyardGoal, estGoldAfter, upgradeGoldMin);
+        // NORM3 yard: step there inside the North Sea; from the south only a yard outside it (Seville) is sailed to directly
+        if (n3Dest == town || n3Dest >= 0 && inNs) nextDest = n3Dest == town ? town : RouteNorthSeaStep(town, n3Dest);
+        else if (n3Dest >= 0 && Array.IndexOf(NorthSeaTowns, n3Dest) < 0) nextDest = n3Dest;
         int tradeRes = Math.Min(15000, (int)(_bs.Gold / 4));
         // 地中海遠洋北上轉場段若現金 ≥20 萬則只賣不買保滿水糧全速北上；若專程跑伊比利⇄南特跨區補商本且本港有持股則正常賣買！
         bool p7SellOnly = !inNs && (_bs.Gold >= 200000 || town is not (11 or 12 or 13) || _planner.Share(town) <= 0);
@@ -505,6 +511,8 @@ public sealed partial class WoodinSpeedrunRunner
         // K. 衝北海勢力值至 2,050（使用估計投完餘額 estGoldAfter；若為已持股對已持股商路（如 4↔6 / 4↔11），直接直飛不經 0% 持股中繼港，確保 TradeSingleVisit 滿艙賺差價！）
         if (nsInf < 2050 && !Played(123) && !has181)
         {
+            // NORM3: saving for a rapid ship: free share is still worth a visit, development is not
+            if (_norm3Saving && TotalAvailableShare(NorthSeaTowns) < 25) return PickNorthSeaTradePort(town);
             int inv = PickNextNorthSeaInvestPort(town, shipyardGoal, estGoldAfter);
             if (inv >= 0 && inv != town)
             {

@@ -130,6 +130,10 @@ public static class SpeedrunFlags
     /// P7 no longer books refit money for ships it does not have; P5 docks at a Sofala held by #12 at war (as rich play). Default off.</summary>
     public static readonly bool NormFix = Env("UW4SR_NORM_FIX") == "1";
 
+    /// <summary>UW4SR_NORM3_FIX=1 (docs/claude_line/AI_正常資金3.md), with NORM_FIX, normal money only: P7 with under 3 rapid ships
+    /// (and 4+ ships) saves for the next one and sails to a yard to refit it. Default off.</summary>
+    public static readonly bool Norm3Fix = Env("UW4SR_NORM3_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 
