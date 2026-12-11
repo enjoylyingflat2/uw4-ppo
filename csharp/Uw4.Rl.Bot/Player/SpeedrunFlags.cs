@@ -58,6 +58,12 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_RESUME_GOLD=N sets the treasury when resuming a phase snapshot (diagnostic). Default off.</summary>
     public static readonly uint ResumeGold = uint.TryParse(Env("UW4SR_RESUME_GOLD"), out uint rg) ? rg : 0;
 
+    /// <summary>UW4SR_SAVE_GOLD=N: before the Atlantic crossing (P8 start) run a dedicated North Sea trade loop until the treasury
+    /// reaches N or UW4SR_SAVE_MAXDAYS (default 900) days have passed (WoodinSpeedrunRunner.Save.cs). Default off.</summary>
+    public static readonly uint SaveGold = uint.TryParse(Env("UW4SR_SAVE_GOLD"), out uint sg) ? sg : 0;
+
+    public static readonly int SaveMaxDays = int.TryParse(Env("UW4SR_SAVE_MAXDAYS"), out int sd) ? sd : 900;
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;

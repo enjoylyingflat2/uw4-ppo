@@ -189,6 +189,7 @@ public sealed partial class WoodinSpeedrunRunner
 
         if (!inNw)
         {
+            if (PlanSaveVisit(town, orders)) return;
             int hop = AtlanticWestStep(town);
             bool clearedCargo = false;
             if (_planner.Share(town) > 0 && _planner.HeldCargo().Count > 0)
