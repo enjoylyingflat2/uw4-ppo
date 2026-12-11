@@ -95,7 +95,7 @@ public sealed partial class WoodinSpeedrunRunner
 
     private void UpdatePhaseGate4()
     {
-        if (_phase == 7 && OwnsItem(192) && CountRapidGunShips() >= 4)
+        if (_phase == 7 && OwnsItem(192) && CountRapidGunShips() >= (NormSaveOn ? 3 : 4))
         {
             _phase = 8;
             if (_log.Count < 4000) _log.Add($"[phase] d{_bs.ElapsedDays} #192 + {CountRapidGunShips()} rapid ships -> P8 New World");
@@ -216,7 +216,9 @@ public sealed partial class WoodinSpeedrunRunner
 
         if (!inNw)
         {
+            if (NormSaveOn) { NormTruce(town, orders); NormRefit(town, orders); }
             if (PlanSaveVisit(town, orders)) return;
+            if (NormSaveOn && NormRefitTrip(town, orders)) return;
             int hop = AtlanticWestStep(town);
             bool clearedCargo = false;
             if (_planner.Share(town) > 0 && _planner.HeldCargo().Count > 0)

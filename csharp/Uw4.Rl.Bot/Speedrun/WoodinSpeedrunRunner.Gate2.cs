@@ -447,7 +447,9 @@ public sealed partial class WoodinSpeedrunRunner
             // LOOP_FIX rich: Sofala / Cape Town held by a force at war can still be docked at (as LATE_FIX in P9); no truce trips to
             // Sao Jorge (normal s1: Sao Jorge <-> Sao Tome d1835-d2204, a truce letter every visit). Not with normal money: those
             // trips also traded (+330k), and P7 entered with 362k instead of 666k and took 2,250 days instead of 541.
-            if (SpeedrunFlags.LoopFix && Rich) return LateAfricaHomeStep(town, 34);
+            // NORM_FIX: normal money docks there too; P7 no longer needs that trade money for the 4th refit (now paid from the
+            // P8 savings), and the truce letters took 370 days (s1) and 110 (v1 s3)
+            if (SpeedrunFlags.LoopFix && (Rich || NormSaveOn)) return LateAfricaHomeStep(town, 34);
             if ((IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35)) && AtWar(12))
                 return town == 29 ? 73 : RouteAfricaStep(town, 29);
             return RouteAfricaStep(town, 34);

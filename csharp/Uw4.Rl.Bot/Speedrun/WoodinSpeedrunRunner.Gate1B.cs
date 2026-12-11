@@ -293,7 +293,9 @@ public sealed partial class WoodinSpeedrunRunner
                     5 => 37,
                     6 => doneItem == 194 ? 32 : 28,
                     7 => doneItem == 193 ? (!IsHostileExclusiveTown(12) ? 12 : 28) : PickNorthSeaShipyard(),
-                    8 => NearestOwnedOrAnyTown(NewWorldTowns),
+                    // NORM_FIX: back into the North Sea to save first (normal s6 headed for Pernambuco, docked at Lisbon,
+                    // skipped the saving and spent 2,444 days in P8 on 44k)
+                    8 => NormSaveOn && _saveStartDay < 0 ? NearestOwnedOrAnyTown(NorthSeaTowns) : NearestOwnedOrAnyTown(NewWorldTowns),
                     9 => doneItem == 198 ? NearestOwnedOrAnyTown(NewWorldTowns) : 79,
                     _ => 54,
                 };

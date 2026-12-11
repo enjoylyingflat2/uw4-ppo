@@ -273,6 +273,8 @@ public sealed partial class WoodinSpeedrunRunner
                     int canDo = has3GunNonRapid
                         ? (_bs.Gold >= 240000 ? 3 : (_bs.Gold >= 165000 ? 2 : 1))
                         : (_bs.Gold >= 380000 ? 3 : (_bs.Gold >= 260000 ? 2 : 1));
+                    // NORM_FIX: only ships we have can be refitted (s3: 2 rapid ships of 2 booked 465k of refits, never bought a hull)
+                    if (NormOn) canDo = Math.Min(canDo, _bs.PlayerShips.Count(s => !(s.CannonId >= 5 && s.RoomTypes.Count(r => r == 8) >= 3)));
                     EnqueueRapidFireUpgrade(orders, maxNew: Math.Min(targetRapid - rapidShips, canDo), townId: town);
                     orders.Add(NewOrder(town, OrderKind.RecruitSailors, "補完連射艦募水手", allowTreatAll: true, crewFactor: 1.10));
                     orders.Add(NewOrder(town, OrderKind.CrewAlloc, "分配水手", crewFactor: 1.10));

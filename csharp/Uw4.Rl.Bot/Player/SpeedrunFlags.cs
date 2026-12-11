@@ -124,6 +124,12 @@ public static class SpeedrunFlags
     /// destination port and skip fleets that would dock first. Default off.</summary>
     public static readonly bool P8wFix = Env("UW4SR_P8W_FIX") == "1";
 
+    /// <summary>UW4SR_NORM_FIX=1 (docs/claude_line/AG_正常資金.md), normal money only (no effect while Rich): with UW4SR_SAVE_GOLD,
+    /// P8 starts with 3 rapid ships and refits the 4th at a North Sea yard out of the savings (P7 waited 120-990 days for it),
+    /// and the #192 pickup sails back into the North Sea so the saving loop always runs (with truce letters to P7's wars);
+    /// P7 no longer books refit money for ships it does not have; P5 docks at a Sofala held by #12 at war (as rich play). Default off.</summary>
+    public static readonly bool NormFix = Env("UW4SR_NORM_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 
