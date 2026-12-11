@@ -38,6 +38,12 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_P8_KEEP=N: share P8_FAST leaves the force in each non-capital port (default 2).</summary>
     public static readonly int NewWorldFastKeep = int.TryParse(Env("UW4SR_P8_KEEP"), out int k) ? k : 2;
 
+    /// <summary>UW4SR_P8_ECON=1 (with P8_FAST): P8 money plan. Squeeze with the cheaper of commercial (E/2) and military (M/2)
+    /// investment; #18 (no in-port buy-back) is swept pay-as-you-go, #19 engages at 1.2x the keep-level bill + 200k; the #187
+    /// chain no longer holds the #19 war when New World influence is below 1,000 (it runs after #19 falls); full resupply at
+    /// every P8 departure; repair at the nearest open shipyard; never siege a port a peaceful force shares (Jamaica). Default off.</summary>
+    public static readonly bool NewWorldEcon = Env("UW4SR_P8_ECON") == "1";
+
     /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
     public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
 

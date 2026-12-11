@@ -24,6 +24,9 @@ public sealed class SpeedrunPortExecutor
     private readonly SeaNavigator _nav;
     private readonly List<string> _log;
 
+    /// <summary>P8_ECON: resupply on departure whenever any ship's own stores are short (not just the fleet total).</summary>
+    public bool FullResupply { get; set; }
+
     private readonly Queue<PortOrder> _queue = new();
     private PortOrder? _current;
     private bool _entered;
@@ -508,7 +511,10 @@ public sealed class SpeedrunPortExecutor
                     {
                         // 先補滿水糧 50/50（0 天！）
                         int curSupply = _bs.PlayerShips.Sum(s => s.Water + s.Food);
-                        if (curSupply < R.Pier.SupplyCapacity() * 0.92 && _ui.ChooseByText(p, "補給")) return true;
+                        // FullResupply: stores sit per ship (PierRules.SpreadSupply), so a gun-deck flagship can be near empty while the
+                        // fleet total looks fine; top up whenever any ship is below 95% of its own rooms.
+                        bool shipLow = FullResupply && _bs.PlayerShips.Any(s => s.Water + s.Food < s.RoomTypes.Count(r => r == 9) * 100 * 0.95);
+                        if ((curSupply < R.Pier.SupplyCapacity() * 0.92 || shipLow) && _ui.ChooseByText(p, "補給")) return true;
                     }
                     if (_departTries <= 5 && _ui.ChooseByText(p, "出港")) return true;
                 }
