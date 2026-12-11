@@ -94,7 +94,12 @@ public sealed partial class WoodinSpeedrunRunner
 
     private void DlDeparted()
     {
-        if (_dl != null) _dlSeaSig = DlSeaSig(); // the departure's own destination was logged by the port plan
+        if (_dl == null) return;
+        _dlSeaSig = DlSeaSig(); // the departure's own destination was logged by the port plan
+        // SAIL: the day the fleet actually left (ROUTE rows are written at planning, before the in-port days); not a decision,
+        // not in DECISION_SUMMARY. Leg times = next PORT row day - SAIL day.
+        int from = (int)W.PlayerFleetDepartureTownId;
+        DlRow("SAIL", false, "departed", from >= 0 && from < W.TownStatics.Length ? DlDest(from, 0, 0) : "-", "", 0);
     }
 
     private void DlAfterSeaStep()
