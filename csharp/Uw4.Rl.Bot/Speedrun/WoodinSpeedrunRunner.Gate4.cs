@@ -176,7 +176,7 @@ public sealed partial class WoodinSpeedrunRunner
 
         bool econRules = (SpeedrunFlags.NewWorldEcon || SpeedrunFlags.NewWorldV2) && _phase == 8;
         _port.FullResupply = econRules;
-        _battle.MaxKiteEnemyRatio = econRules ? 2.2 : double.MaxValue;
+        _battle.MaxKiteEnemyRatio = econRules ? SpeedrunFlags.P8HuntRatio + 0.2 : double.MaxValue;
         if (_phase == 8)
         {
             if (SpeedrunFlags.NewWorldV2) V2CheckHop(town);
@@ -980,7 +980,7 @@ public sealed partial class WoodinSpeedrunRunner
         P8Settle(town);
         int rapid = CountRapidGunShips();
         int ships = _bs.ShipCount;
-        bool need = rapid < 3 || ships < 4;
+        bool need = rapid < 3 || ships < SpeedrunFlags.P8RebuildShips;
         if (!need || P8Banned("refit", 0)) return false;
         int yard = PickNewWorldShipyard();
         if (yard < 0) return false;
@@ -992,7 +992,7 @@ public sealed partial class WoodinSpeedrunRunner
         // refit when the campaign docks there anyway, and the campaign goes on from it (the rebuild used to pre-empt it at rapid=2 and
         // send us yard -> hop). Two rapid ships in a fleet of 3 is too thin: seed 1 fought that way 440 days (hull down to 16%) where
         // the rebuild (now one visit, see below) ended P8 311 days sooner (921 vs 1,232).
-        bool richFight = SpeedrunFlags.NewWorldV2 && V2Rich && rapid >= 2 && ships >= 4;
+        bool richFight = SpeedrunFlags.NewWorldV2 && V2Rich && rapid >= SpeedrunFlags.P8RichRapid && ships >= SpeedrunFlags.P8RebuildShips;
         if (richFight && town != yard) return false;
 
         if (town != yard)

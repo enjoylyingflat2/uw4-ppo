@@ -56,14 +56,14 @@ public sealed partial class WoodinSpeedrunRunner
         var key = (p.Kind, p.Target);
         int misses = progress ? 0 : _p8Misses.GetValueOrDefault(key) + 1;
         _p8Misses[key] = misses;
-        if (misses < 2) return;
+        if (misses < SpeedrunFlags.P8FbMisses) return;
         _p8Misses[key] = 0;
-        _p8Ban[key] = _bs.ElapsedDays + 60;
+        _p8Ban[key] = _bs.ElapsedDays + SpeedrunFlags.P8FbBan;
         if (_log.Count < 8000) _log.Add($"[P8 fallback] d{_bs.ElapsedDays} {p.Kind} {p.Target} no progress twice -> other target for 60 days");
     }
 
     /// <summary>Rich mode from 1M in hand, kept down to 300k (a campaign costs 1-2M; dropping out midway would truce #19).</summary>
-    private bool V2Rich => _v2RichOn = _bs.Gold >= (_v2RichOn ? 300_000 : 1_000_000);
+    private bool V2Rich => _v2RichOn = _bs.Gold >= (_v2RichOn ? SpeedrunFlags.P8RichOff : SpeedrunFlags.P8RichOn);
 
     private int[] V2Foes() => NewWorldEnemies.Where(f => ForceAlive(f)
         && Enumerable.Range(0, W.Towns.Length).Any(t => TownQueries.IsActive(W, t) && ShareOf(t, f) > 0)).ToArray();
@@ -98,11 +98,11 @@ public sealed partial class WoodinSpeedrunRunner
         int[] ports = NewWorldTowns.Where(t => TownQueries.IsActive(W, t) && foes.Any(f => ShareOf(t, f) > 0)).ToArray();
         // two rapid-fire ships are enough: a third that will not refit (seed 28: REFIT left rapid=2 three times) must not stop
         // every siege and hunt for 1,600 days while money piles up
-        bool healthy = CountRapidGunShips() >= 2 && _nav.MinHullRatio() >= 0.80 && _bs.PlayerFleet.Fatigue < 40;
+        bool healthy = CountRapidGunShips() >= SpeedrunFlags.P8RichRapid && _nav.MinHullRatio() >= SpeedrunFlags.P8HealthyHull && _bs.PlayerFleet.Fatigue < 40;
         if (_v2HuntEngaged >= 0) { _v2DryHunts = _battle.Engaged > _v2HuntEngaged ? 0 : _v2DryHunts + 1; _v2HuntEngaged = -1; }
         if (town != _v2HuntTown) _v2DryHunts = 0;
-        bool canHunt = healthy && _v2DryHunts < 2;
-        _v2MaxRatio = 2.0;
+        bool canHunt = healthy && _v2DryHunts < SpeedrunFlags.P8DryHunts;
+        _v2MaxRatio = SpeedrunFlags.P8HuntRatio;
         // where their fleets are (internal info): a fleet resting in a port where we hold less than 100% buys it back, 10 rounds a
         // day once its force is down to 2 ports (NpcFleetRules.Tick.cs:671-688, Trade.cs:127-151); a 100% port of ours is closed to it
         Fleet[] foeFleets = W.Fleets.Where(f => IsNpcFleetAlive(f) && atWar.Contains(_nav.War.FleetForceOf(f))).ToArray();
@@ -118,7 +118,7 @@ public sealed partial class WoodinSpeedrunRunner
             }
             return d;
         }
-        bool Guarded(int t) => Threat(t) < 400;
+        bool Guarded(int t) => Threat(t) < SpeedrunFlags.P8GuardDist;
         string Status() => $"rich war={string.Join("/", atWar)} peace={string.Join("/", atPeace)} dry={_v2DryHunts} guarded={string.Join("/", ports.Where(Guarded))} {NwStatus()}";
 
         // 1. squeeze this port: every foe at war down to its keep, then fill to 100% in the same visit (contract first at 0%: it only
@@ -143,7 +143,7 @@ public sealed partial class WoodinSpeedrunRunner
         //    guild letter here, else on meeting one of its fleets, else sail to the nearest port that can send the letter
         if (atPeace.Length > 0 && !TryQueueGuildDeclareWar(town, orders, atPeace))
         {
-            if (canHunt && V2Hunt(town, orders, atPeace[0], 1800, "declare")) return;
+            if (canHunt && V2Hunt(town, orders, atPeace[0], SpeedrunFlags.P8DeclareDist, "declare")) return;
             int letter = NewWorldTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && !V2Avoided(t)
                 && !P8Banned("letter", t) && TryQueueGuildDeclareWar(t, new List<PortOrder>(), atPeace)).OrderBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
             if (letter >= 0)
@@ -187,9 +187,9 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 4. finish: every port at its keep level (or blocked), so a victory over anything at war is worth a harder fight
-        _v2MaxRatio = 3.0;
-        _battle.MaxKiteEnemyRatio = 3.2;
-        if (canHunt && atWar.Length > 0 && V2Hunt(town, orders, atWar[0], 2600, "finish")) return;
+        _v2MaxRatio = SpeedrunFlags.P8FinishRatio;
+        _battle.MaxKiteEnemyRatio = SpeedrunFlags.P8FinishRatio + 0.2;
+        if (canHunt && atWar.Length > 0 && V2Hunt(town, orders, atWar[0], SpeedrunFlags.P8FinishDist, "finish")) return;
         int stage = CaribbeanTowns.Where(t => t != town && TownQueries.IsActive(W, t) && Open(t) && !V2Avoided(t))
             .OrderBy(t => ports.Select(p => V2Route(t, p)).DefaultIfEmpty(0).Min()).DefaultIfEmpty(-1).First();
         if (stage < 0) stage = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town).ToArray());

@@ -190,14 +190,14 @@ public sealed class NavalBattleController
             // 衝上去接舷反被打到旗艦水手 105→4，連兩場後海戰戰敗。
             // Phase 3.9：我方旗艦水手也要 ≥ 100——旗艦 87 人衝 21 人的敵旗艦，接舷時被旁邊的敵艦一起打，旗艦水手歸 0 回標題（拉斐爾種子 5）。
             bool boardable = me.SailorCount >= enemyFlag0.SailorCount * (hunting ? 1.6 : 2.5) && (Phase39Flags.OldBoard || (me.SailorCount >= 100 && enemyFlag0.ShipTypeId is < 34 or > 37)) && HullRatio(me) > 0.5 && (hunting || my >= en * 1.2);
-            _fight = !preserveStores && ((my >= en * (hunting ? 1.35 : 1.8) && HullRatio(me) > 0.6) || boardable || kiteDominant);
+            _fight = !preserveStores && ((my >= en * (hunting ? 1.35 : Engage) && HullRatio(me) > 0.6) || boardable || kiteDominant);
             _boardFlag = boardable && !kiteDominant;
             if (V2)
             {
                 // NAVAL_V2: never board; fight a kite (or a 1.8x edge) when our flagship outranges the enemy flagship.
                 boardable = false;
                 _boardFlag = false;
-                _fight = !preserveStores && (kiteDominant || (my >= en * 1.8 && HullRatio(me) > 0.6))
+                _fight = !preserveStores && (kiteDominant || (my >= en * Engage && HullRatio(me) > 0.6))
                          && (trueEnemyFlag == null || MyRange(w) >= GunRange(w, trueEnemyFlag) + 2);
             }
             if (kiteDominant) _bs.P41.Add("battle.kitedom");
@@ -223,7 +223,7 @@ public sealed class NavalBattleController
                 if (_log.Count < 20000) _log.Add($"[海戰] 迎戰僵持超過 {_battleSteps} 步 → 主動撤退保水糧");
             }
         }
-        if (_fight == true && !_escortFight && (!stillBoardable || PureRapidKite) && (HullRatio(me) < 0.4 || soloOutnumbered || (me.MaxSailorCount > 0 && me.SailorCount < me.MaxSailorCount * 0.3)))
+        if (_fight == true && !_escortFight && (!stillBoardable || PureRapidKite) && (HullRatio(me) < (PureRapidKite ? SpeedrunFlags.P8RetreatHull : 0.4) || soloOutnumbered || (me.MaxSailorCount > 0 && me.SailorCount < me.MaxSailorCount * 0.3)))
         {
             _fight = false;
             if (_log.Count < 20000) _log.Add($"[海戰] 旗艦耐久 {me.Durability}/{me.MaxDurability}、水手 {me.SailorCount} → 改撤退");
@@ -419,6 +419,7 @@ public sealed class NavalBattleController
     private int _microSince = -99;
 
     private bool V2 => SpeedrunFlags.NavalV2 && PureRapidKite;
+    private double Engage => PureRapidKite ? SpeedrunFlags.P8Engage : 1.8;
 
     /// <summary>Core effective cannon range (NavalBattleRules.cs CanFireAndComputeCannonShot): gunner ability <=100 -> base-12, <=300 -> +ab/75, else +ab/30.</summary>
     private static int EffRange(int baseRange, int ab) => ab <= 100 ? baseRange - 12 : ab <= 300 ? baseRange + ab / 75 : baseRange + ab / 30;

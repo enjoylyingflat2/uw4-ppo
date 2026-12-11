@@ -77,11 +77,11 @@ public sealed partial class WoodinSpeedrunRunner
         long reserve = tf == 18 ? 60_000 : 25_000;
         if (!_v2Strike && _bs.Gold >= (tf == 18 ? 0 : bill / 2 + 100_000)) _v2Strike = true;
         bool war = AtWar(tf);
-        bool healthy = CountRapidGunShips() >= 3 && _nav.MinHullRatio() >= 0.80 && _bs.PlayerFleet.Fatigue < 40;
+        bool healthy = CountRapidGunShips() >= 3 && _nav.MinHullRatio() >= SpeedrunFlags.P8HealthyHull && _bs.PlayerFleet.Fatigue < 40;
         // two hunts from the same port that never reached a battle: hunt from somewhere else
         if (_v2HuntEngaged >= 0) { _v2DryHunts = _battle.Engaged > _v2HuntEngaged ? 0 : _v2DryHunts + 1; _v2HuntEngaged = -1; }
         if (town != _v2HuntTown) _v2DryHunts = 0;
-        bool canHunt = healthy && _v2DryHunts < 2;
+        bool canHunt = healthy && _v2DryHunts < SpeedrunFlags.P8DryHunts;
         // #19 out-bought us (its resting fleets buy back free of charge while at war, NpcFleetRules.Tick.cs:671-688): call the
         // war off, which stops the buyback and keeps what we hold, and save up for a new strike. Also at war with #19 unfunded.
         if (tf == 19 && war && _v2Strike && _bs.Gold < 100_000 && bill > 400_000)
@@ -139,8 +139,8 @@ public sealed partial class WoodinSpeedrunRunner
         // harder fight (seed 11 waited 1,000 days at 3% for #19's last fleet, 2.6x our power, to weaken; a lost ship costs ~250 days)
         bool done = ports.All(t => Excess(t) == 0 || IsHostileExclusiveTown(t) || _nav.AngryBlocked(t));
         bool finishing = done && !ports.Any(t => Excess(t) > 0 && IsHostileExclusiveTown(t));
-        _v2MaxRatio = finishing ? 3.0 : 2.0;
-        _battle.MaxKiteEnemyRatio = finishing ? 3.2 : 2.2;
+        _v2MaxRatio = finishing ? SpeedrunFlags.P8FinishRatio : SpeedrunFlags.P8HuntRatio;
+        _battle.MaxKiteEnemyRatio = _v2MaxRatio + 0.2;
 
         // 3. declare war once funded (#18 at once, #19 with the bill in hand): the first victory opens 2% of room in every port.
         //    #19 paused at (about) its keep level: war again only by meeting a beatable fleet, so the victory comes at once.
