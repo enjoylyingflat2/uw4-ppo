@@ -1,0 +1,1996 @@
+{
+ "_about": "伍丁(主角5)七證與結局依賴圖. 依 Core D:/UW4_PPO_core (data/event_all_triggers_5.json, event_all_scripts_5.json, saves/newgame_5.json) 解碼. requires=硬前置節點. 2026-12-11",
+ "_decode": "觸發記錄 index = 事件編號-1; REQ/FORBID 記錄序號+1 = 事件編號 (EventEngine.Trigger.cs:80); TOWN=回城鎮主畫面/靠港進城掃描(種類5); 設施=進設施掃描(種類7, 設施編號 廣場0 交易所1 造船廠2 碼頭3 酒館4 公會5 王宮6 總督府7 旅館8 遺跡9 教堂10 城門11); 條件類別 4=持有寶物(EventConditions.World.cs:17), 14=遺跡已發現(:67), 10.5=海域勢力值(EventConditions.Fleet.cs:283)",
+ "regions": {
+  "0": "北海",
+  "1": "地中海",
+  "2": "非洲",
+  "3": "印度洋",
+  "4": "東南亞",
+  "5": "東亞",
+  "6": "新大陸"
+ },
+ "nodes": [
+  {
+   "id": "E37",
+   "kind": "event",
+   "town": "ANY",
+   "building": "TOWN(開局)",
+   "conditions": [
+    "ref: data/event_all_triggers_5.json records[36]; data/event_all_scripts_5.json E37"
+   ],
+   "requires": [],
+   "notes": "開局: 把 #162 #165 #167 #168 #170 #173 移到布利斯特 T1 公會(T1 facility_bitmask=415 無公會 bit5) -> 這 6 張地圖只能靠劇情拿; 伍丁商會 F13, 夥伴 P32-P35 入隊"
+  },
+  {
+   "id": "E143",
+   "kind": "event",
+   "town": "ANY",
+   "building": "SEA-depart(出港)",
+   "conditions": [
+    "F12 埃斯皮諾沙 存在",
+    "F14 納哥普爾 存在",
+    "ref: data/event_all_triggers_5.json records[142]; data/event_all_scripts_5.json E143"
+   ],
+   "requires": [],
+   "notes": "第一次出港即成立; lock"
+  },
+  {
+   "id": "E38",
+   "kind": "event",
+   "town": "ANY",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E143",
+    "ref: data/event_all_triggers_5.json records[37]; data/event_all_scripts_5.json E38"
+   ],
+   "requires": [
+    "E143"
+   ],
+   "notes": "給 #189 莫阿丁的天文觀測儀; 不可賣"
+  },
+  {
+   "id": "#189",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E38"
+   ],
+   "requires": [
+    "E38"
+   ],
+   "notes": "莫阿丁的天文觀測儀. E107/E125/E109-111 需持有"
+  },
+  {
+   "id": "E243",
+   "kind": "event",
+   "town": "region:印度洋 seaArea13 (T42,43,44,45,46,77,78,79)",
+   "building": "碼頭",
+   "conditions": [
+    "ref: data/event_all_triggers_5.json records[242]; data/event_all_scripts_5.json E243"
+   ],
+   "requires": [],
+   "notes": "設 flag4(=見過米哈易爾). 腳本沒有入隊效果 -> 之後條件都只看 flag4, 不必把 P88 留在艦隊; lock"
+  },
+  {
+   "id": "flag4",
+   "kind": "event",
+   "town": "-",
+   "building": "-",
+   "conditions": [
+    "E243 設 flag4=1 (永久)",
+    "ref: data/event_all_scripts_5.json E243 i55"
+   ],
+   "requires": [
+    "E243"
+   ],
+   "notes": "米哈易爾旗標; E100/E123/E154/E189/E218/E253 需要"
+  },
+  {
+   "id": "INF_IO_1000",
+   "kind": "influence",
+   "town": "region:印度洋",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 印度洋 勢力值 >= 1000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E100. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_SEA_1000",
+   "kind": "influence",
+   "town": "region:東南亞",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 東南亞 勢力值 >= 1000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E163. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_SEA_2000",
+   "kind": "influence",
+   "town": "region:東南亞",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 東南亞 勢力值 >= 2000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E229. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_EA_2000",
+   "kind": "influence",
+   "town": "region:東亞",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 東亞 勢力值 >= 2000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E125. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_NS_1000",
+   "kind": "influence",
+   "town": "region:北海",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 北海 勢力值 >= 1000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E170. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_NS_2000",
+   "kind": "influence",
+   "town": "region:北海",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 北海 勢力值 >= 2000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E123. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_AF_1000",
+   "kind": "influence",
+   "town": "region:非洲",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 非洲 勢力值 >= 1000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E189. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_AF_2000",
+   "kind": "influence",
+   "town": "region:非洲",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 非洲 勢力值 >= 2000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E124. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "INF_NW_1000",
+   "kind": "influence",
+   "town": "region:新大陸",
+   "building": null,
+   "conditions": [
+    "伍丁 F13 在 新大陸 勢力值 >= 1000",
+    "ref: src/Uw4.Core/Events/EventConditions.Fleet.cs:283 InfluenceCondition (sub2: SeaAreaInfluence[region] vs low13*10)"
+   ],
+   "requires": [],
+   "notes": "用於 E97. 來源: 佔有率變動 floor((Eco+Mil+1000)*Δ%/2000) TownShareRules.cs:458; 月底發展度增量 share%*Δ/2000 TownEconomyRules.cs:561; 海戰勝 敵本據地海域勢力/50 NavalBattleRules.Loot.cs:447; 遺跡首次發現 2*基準 RuinFacilityRules.cs:151; 撈寶 價值/2000*2(伍丁艦隊5) SeaSearchRules.cs:521-522; 公會委託 報酬/2500 GuildRequestRules.cs:514"
+  },
+  {
+   "id": "F18_DESTROYED",
+   "kind": "force",
+   "town": "T61 哈瓦那(本據地)",
+   "building": null,
+   "conditions": [
+    "F18 瑪爾德納德軍 CapitalTownId==98 (威壓/從屬不算)",
+    "ref: EventConditions.Fleet.cs:239; data/forces.json"
+   ],
+   "requires": [],
+   "notes": "E88 前置. 開局國庫 45,000, NW 勢力 458; 艦隊 #22(+#41), 一支開局在倫敦"
+  },
+  {
+   "id": "F19_DESTROYED",
+   "kind": "force",
+   "town": "T65 委拉克路斯(本據地)",
+   "building": null,
+   "conditions": [
+    "F19 埃斯康特軍 CapitalTownId==98",
+    "ref: EventConditions.Fleet.cs:239"
+   ],
+   "requires": [],
+   "notes": "E88 前置. 國庫會長到數百萬; 艦隊 #23(+#38,#40); 失港檢查 NpcFleetRules.AutoSiege.cs:404"
+  },
+  {
+   "id": "F9_GONE",
+   "kind": "force",
+   "town": "T22 伊斯坦堡",
+   "building": null,
+   "conditions": [
+    "F9 巴夏軍 不存在 OR 有宗主(威壓)",
+    "ref: data/event_all_triggers_5.json records[111]"
+   ],
+   "requires": [],
+   "notes": "只用於 E112 替代路線"
+  },
+  {
+   "id": "E100",
+   "kind": "event",
+   "town": "T42 卡利亥特",
+   "building": "TOWN",
+   "conditions": [
+    "flag4",
+    "INF_IO_1000",
+    "ref: data/event_all_triggers_5.json records[99]; data/event_all_scripts_5.json E100"
+   ],
+   "requires": [
+    "flag4",
+    "INF_IO_1000"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E101",
+   "kind": "event",
+   "town": "T78 馬德拉斯",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E100",
+    "ref: data/event_all_triggers_5.json records[100]; data/event_all_scripts_5.json E101"
+   ],
+   "requires": [
+    "E100"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E102",
+   "kind": "event",
+   "town": "T79 馬斯利巴丹",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E101",
+    "ref: data/event_all_triggers_5.json records[101]; data/event_all_scripts_5.json E102"
+   ],
+   "requires": [
+    "E101"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E197",
+   "kind": "event",
+   "town": "T45 加爾各答",
+   "building": "酒館",
+   "conditions": [
+    "REQ E102",
+    "ref: data/event_all_triggers_5.json records[196]; data/event_all_scripts_5.json E197"
+   ],
+   "requires": [
+    "E102"
+   ],
+   "notes": "選項 [0]->無旗標(巴斯拉 E105/E200) [1]->flag73(喀拉蚩 E104/E199) [2]->flag72(馬德拉斯 E103/E198). 三者都給 #167, 選最順路的; lock"
+  },
+  {
+   "id": "E103",
+   "kind": "event",
+   "town": "T78 馬德拉斯",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E197",
+    "flag72",
+    "ref: data/event_all_triggers_5.json records[102]; data/event_all_scripts_5.json E103"
+   ],
+   "requires": [
+    "E197"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E198",
+   "kind": "event",
+   "town": "T78 馬德拉斯",
+   "building": "旅館",
+   "conditions": [
+    "REQ E103",
+    "ref: data/event_all_triggers_5.json records[197]; data/event_all_scripts_5.json E198"
+   ],
+   "requires": [
+    "E103"
+   ],
+   "notes": "給 #167 (替代: E104->E199 喀拉蚩旅館, E105->E200 巴斯拉旅館)"
+  },
+  {
+   "id": "#167",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E198"
+   ],
+   "requires": [],
+   "notes": "穆嘎兒帝國地圖. E37 已移走, 只能劇情拿; 卡利亥特城門 E211 沒有就被擋",
+   "requires_any": [
+    "E198",
+    "E199",
+    "E200"
+   ]
+  },
+  {
+   "id": "E224",
+   "kind": "event",
+   "town": "T42 卡利亥特",
+   "building": "城門",
+   "conditions": [
+    "HAS #167 (E211 沒地圖會切場景擋掉)",
+    "ref: data/event_all_triggers_5.json records[223]; data/event_all_scripts_5.json E224"
+   ],
+   "requires": [
+    "#167"
+   ],
+   "notes": "lock; 同次進城門接著首次發現遺跡13"
+  },
+  {
+   "id": "RUIN13",
+   "kind": "event",
+   "town": "T42 卡利亥特",
+   "building": "城門",
+   "conditions": [
+    "首次發現: 需 #167",
+    "ref: RuinFacilityRules.cs:70; RuinFacilityFlow.cs:26"
+   ],
+   "requires": [
+    "#167"
+   ],
+   "notes": "發現後回街道掃 TOWN -> E118"
+  },
+  {
+   "id": "E118",
+   "kind": "event",
+   "town": "T42 卡利亥特",
+   "building": "TOWN",
+   "conditions": [
+    "RUIN13 explored",
+    "ref: data/event_all_triggers_5.json records[117]; data/event_all_scripts_5.json E118"
+   ],
+   "requires": [
+    "RUIN13"
+   ],
+   "notes": "給 #184; 與 E224 同一次靠港完成"
+  },
+  {
+   "id": "#184",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E118"
+   ],
+   "requires": [
+    "E118"
+   ],
+   "notes": "貴霜朝的大盤."
+  },
+  {
+   "id": "BUY166",
+   "kind": "item",
+   "town": "T34 索法拉",
+   "building": "公會",
+   "conditions": [
+    "公會購買 2,000 金 (newgame_5 items[166].home_town_id=34)",
+    "ref: saves/newgame_5.json items[166]"
+   ],
+   "requires": [],
+   "notes": "#166 去帝王清真寺的地圖; 唯一要買才拿得到的鏈上地圖; 巴斯拉城門 E210 沒有它就擋掉 E225/E228"
+  },
+  {
+   "id": "E225",
+   "kind": "event",
+   "town": "T38 巴斯拉",
+   "building": "城門",
+   "conditions": [
+    "REQ E224",
+    "HAS #166 (E210 擋)",
+    "ref: data/event_all_triggers_5.json records[224]; data/event_all_scripts_5.json E225"
+   ],
+   "requires": [
+    "E224",
+    "BUY166"
+   ],
+   "notes": "無道具, lock"
+  },
+  {
+   "id": "E254",
+   "kind": "event",
+   "town": "T25 亞力山卓",
+   "building": "遺跡(設施9)",
+   "conditions": [
+    "REQ E253",
+    "ref: data/event_all_triggers_5.json records[253]; data/event_all_scripts_5.json E254"
+   ],
+   "requires": [
+    "E253"
+   ],
+   "notes": "任何選項都讓謝爾 P37 入隊並給 #175; 同次首次發現遺跡9; lock"
+  },
+  {
+   "id": "E226",
+   "kind": "event",
+   "town": "T42 卡利亥特",
+   "building": "城門",
+   "conditions": [
+    "REQ E225",
+    "謝爾 P37 在主艦隊(非地方艦隊提督)",
+    "ref: data/event_all_triggers_5.json records[225]; data/event_all_scripts_5.json E226"
+   ],
+   "requires": [
+    "E225",
+    "E254"
+   ],
+   "notes": "沒有謝爾時改播 E227(repeat) 只設 flag61; lock"
+  },
+  {
+   "id": "E228",
+   "kind": "event",
+   "town": "T38 巴斯拉",
+   "building": "城門",
+   "conditions": [
+    "REQ E226",
+    "ref: data/event_all_triggers_5.json records[227]; data/event_all_scripts_5.json E228"
+   ],
+   "requires": [
+    "E226"
+   ],
+   "notes": "repeat. 有謝爾時先選[1]自己做(選[0]拜託謝爾要付 100,000 金). 問答正解 20/29/53/85/98 = [0,0,0,2,2] -> #177; 答錯可重進"
+  },
+  {
+   "id": "#177",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E228"
+   ],
+   "requires": [
+    "E228"
+   ],
+   "notes": "不枯萎的蓮葉."
+  },
+  {
+   "id": "E258",
+   "kind": "event",
+   "town": "region:印度洋",
+   "building": "碼頭",
+   "conditions": [
+    "HAS #177",
+    "HAS #184",
+    "ref: data/event_all_triggers_5.json records[257]; data/event_all_scripts_5.json E258"
+   ],
+   "requires": [
+    "#177",
+    "#184"
+   ],
+   "notes": "收走兩件, 給 #158 梭倫的葉地圖, #195 旗標0=1; 巴斯拉碼頭即可"
+  },
+  {
+   "id": "P195",
+   "kind": "proof",
+   "town": "海上 (29240,8040)",
+   "building": null,
+   "conditions": [
+    "#195 Items.Flags bit0=1 (E258)",
+    "艦隊在半徑 32+瞭望觀察力/10 內探索",
+    "ref: SeaSearchRules.cs:148,151-165"
+   ],
+   "requires": [
+    "E258"
+   ],
+   "notes": "離 T79 馬斯利巴丹 124px; 探索不花時間、無亂數(半徑內有寶就拿)"
+  },
+  {
+   "id": "E163",
+   "kind": "event",
+   "town": "region:東南亞 (非 T47)",
+   "building": "碼頭",
+   "conditions": [
+    "INF_SEA_1000",
+    "ref: data/event_all_triggers_5.json records[162]; data/event_all_scripts_5.json E163"
+   ],
+   "requires": [
+    "INF_SEA_1000"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E94",
+   "kind": "event",
+   "town": "T47 麻六甲",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E163",
+    "ref: data/event_all_triggers_5.json records[93]; data/event_all_scripts_5.json E94"
+   ],
+   "requires": [
+    "E163"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E164",
+   "kind": "event",
+   "town": "T47 麻六甲",
+   "building": "酒館",
+   "conditions": [
+    "REQ E94",
+    "ref: data/event_all_triggers_5.json records[163]; data/event_all_scripts_5.json E164"
+   ],
+   "requires": [
+    "E94"
+   ],
+   "notes": "選[2]青蛙 -> 當場給 #168; 答錯設 flag65 -> E165 廣場交鑽石/藍寶石/祖母綠(商品74/75/76)各1格才給; lock"
+  },
+  {
+   "id": "#168",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E164"
+   ],
+   "requires": [
+    "E164"
+   ],
+   "notes": "去古代寺院的地圖. E37 已移走"
+  },
+  {
+   "id": "E169",
+   "kind": "event",
+   "town": "T47 麻六甲",
+   "building": "城門",
+   "conditions": [
+    "HAS #168 (E217 擋)",
+    "ref: data/event_all_triggers_5.json records[168]; data/event_all_scripts_5.json E169"
+   ],
+   "requires": [
+    "#168"
+   ],
+   "notes": "迷宮任何走法都給 #185 (只影響體力/經驗); lock"
+  },
+  {
+   "id": "#185",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E169"
+   ],
+   "requires": [
+    "E169"
+   ],
+   "notes": "裝有乳液的壺."
+  },
+  {
+   "id": "RUIN24",
+   "kind": "event",
+   "town": "T81 吉阿丁",
+   "building": "城門",
+   "conditions": [
+    "首次發現, 不需地圖 (沒有對應的 E2xx 擋門事件)",
+    "ref: RuinFacilityRules.cs:70-86"
+   ],
+   "requires": [],
+   "notes": ""
+  },
+  {
+   "id": "E229",
+   "kind": "event",
+   "town": "region:東南亞 (非 T81)",
+   "building": "酒館",
+   "conditions": [
+    "RUIN24 explored",
+    "INF_SEA_2000",
+    "ref: data/event_all_triggers_5.json records[228]; data/event_all_scripts_5.json E229"
+   ],
+   "requires": [
+    "RUIN24",
+    "INF_SEA_2000"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E230",
+   "kind": "event",
+   "town": "T81 吉阿丁",
+   "building": "城門",
+   "conditions": [
+    "REQ E229",
+    "ref: data/event_all_triggers_5.json records[229]; data/event_all_scripts_5.json E230"
+   ],
+   "requires": [
+    "E229"
+   ],
+   "notes": "repeat; 6.1 小遊戲 Core 一律過關 (EventEngine.cs:475) -> #178"
+  },
+  {
+   "id": "#178",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E230"
+   ],
+   "requires": [
+    "E230"
+   ],
+   "notes": "古代王國錢幣."
+  },
+  {
+   "id": "E259",
+   "kind": "event",
+   "town": "region:東南亞",
+   "building": "碼頭",
+   "conditions": [
+    "HAS #178",
+    "HAS #185",
+    "ref: data/event_all_triggers_5.json records[258]; data/event_all_scripts_5.json E259"
+   ],
+   "requires": [
+    "#178",
+    "#185"
+   ],
+   "notes": "給 #159, #196 旗標0=1"
+  },
+  {
+   "id": "P196",
+   "kind": "proof",
+   "town": "海上 (33992,10264)",
+   "building": null,
+   "conditions": [
+    "E259 後探索"
+   ],
+   "requires": [
+    "E259"
+   ],
+   "notes": "離 T53 安勃那 262px"
+  },
+  {
+   "id": "E93",
+   "kind": "event",
+   "town": "seaArea16 中國 (T54,55,56,85,89)",
+   "building": "TOWN",
+   "conditions": [
+    "ref: data/event_all_triggers_5.json records[92]; data/event_all_scripts_5.json E93"
+   ],
+   "requires": [],
+   "notes": "第一次進中國港; 任何選項都給 #170; lock"
+  },
+  {
+   "id": "#170",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E93"
+   ],
+   "requires": [
+    "E93"
+   ],
+   "notes": "去王陵的地圖."
+  },
+  {
+   "id": "E162",
+   "kind": "event",
+   "town": "T57 京城",
+   "building": "城門",
+   "conditions": [
+    "HAS #170",
+    "ref: data/event_all_triggers_5.json records[161]; data/event_all_scripts_5.json E162"
+   ],
+   "requires": [
+    "#170"
+   ],
+   "notes": "repeat; 正解 戰/人/行/靜 = [0,2,1,1] -> #186; 答錯切場景, 重進城門再答"
+  },
+  {
+   "id": "#186",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E162"
+   ],
+   "requires": [
+    "E162"
+   ],
+   "notes": "竹藝品的組合說明圖."
+  },
+  {
+   "id": "BUY169",
+   "kind": "item",
+   "town": "T57 京城",
+   "building": "公會",
+   "conditions": [
+    "公會購買 1,000 金 (home_town_id=57)",
+    "ref: saves/newgame_5.json items[169]"
+   ],
+   "requires": [],
+   "notes": "#169 去北京的地圖; 杭州城門 E212 沒有就擋"
+  },
+  {
+   "id": "RUIN16",
+   "kind": "event",
+   "town": "T54 杭州",
+   "building": "城門",
+   "conditions": [
+    "HAS #169"
+   ],
+   "requires": [
+    "BUY169"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E154",
+   "kind": "event",
+   "town": "T48 汶萊 / T49 馬尼拉 / T93 馬納多",
+   "building": "碼頭",
+   "conditions": [
+    "flag4 (ALLFLAGS 4)",
+    "ref: data/event_all_triggers_5.json records[153]; data/event_all_scripts_5.json E154"
+   ],
+   "requires": [
+    "flag4"
+   ],
+   "notes": "把佐伯 P4 艦隊換成 5 艘並依年份加經驗 (y<2 +2500 ... y>=20 最多) -> 越早越弱; lock"
+  },
+  {
+   "id": "E27",
+   "kind": "event",
+   "town": "海上",
+   "building": "初見 P4 杏太郎艦隊",
+   "conditions": [
+    "REQ E154",
+    "ref: data/event_all_triggers_5.json records[26]; data/event_all_scripts_5.json E27"
+   ],
+   "requires": [
+    "E154"
+   ],
+   "notes": "強制開戰 (6.4)"
+  },
+  {
+   "id": "E6",
+   "kind": "event",
+   "town": "海上",
+   "building": "離開遭遇 P4",
+   "conditions": [
+    "REQ(實質) E27",
+    "結果碼 0 (我方勝)",
+    "ref: data/event_all_triggers_5.json records[5]; data/event_all_scripts_5.json E6"
+   ],
+   "requires": [
+    "E27"
+   ],
+   "notes": "給 #188; 輸了 E7 -> E28 每次初見再開戰(repeat)"
+  },
+  {
+   "id": "#188",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E6"
+   ],
+   "requires": [],
+   "notes": "金銅的布錢. E125/E127/E222 需持有, 拿到 #179 前不可賣",
+   "requires_any": [
+    "E6"
+   ]
+  },
+  {
+   "id": "E125",
+   "kind": "event",
+   "town": "region:東亞 (非 T55)",
+   "building": "TOWN",
+   "conditions": [
+    "HAS #189",
+    "HAS #188",
+    "RUIN16 explored",
+    "INF_EA_2000",
+    "ref: data/event_all_triggers_5.json records[124]; data/event_all_scripts_5.json E125"
+   ],
+   "requires": [
+    "#189",
+    "#188",
+    "RUIN16",
+    "INF_EA_2000"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E126",
+   "kind": "event",
+   "town": "T55 泉州",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E125",
+    "ref: data/event_all_triggers_5.json records[125]; data/event_all_scripts_5.json E126"
+   ],
+   "requires": [
+    "E125"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E127",
+   "kind": "event",
+   "town": "T54 杭州",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E126",
+    "HAS #188",
+    "ref: data/event_all_triggers_5.json records[126]; data/event_all_scripts_5.json E127"
+   ],
+   "requires": [
+    "E126"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E222",
+   "kind": "event",
+   "town": "T54 杭州",
+   "building": "城門",
+   "conditions": [
+    "REQ E127",
+    "HAS #188",
+    "ref: data/event_all_triggers_5.json records[221]; data/event_all_scripts_5.json E222"
+   ],
+   "requires": [
+    "E127",
+    "RUIN16"
+   ],
+   "notes": "repeat; 正解 周/唐/秦 = [0,2,1] -> #179"
+  },
+  {
+   "id": "#179",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E222"
+   ],
+   "requires": [
+    "E222"
+   ],
+   "notes": "唐代的竹藝品."
+  },
+  {
+   "id": "E239",
+   "kind": "event",
+   "town": "T81 吉阿丁",
+   "building": "交易所",
+   "conditions": [
+    "ref: data/event_all_triggers_5.json records[238]; data/event_all_scripts_5.json E239"
+   ],
+   "requires": [],
+   "notes": "查理 P21 入隊 (無條件, lock)"
+  },
+  {
+   "id": "E261",
+   "kind": "event",
+   "town": "region:東亞",
+   "building": "旅館",
+   "conditions": [
+    "HAS #179",
+    "HAS #186",
+    "查理 P21 或 尤里安 P29 在主艦隊",
+    "ref: data/event_all_triggers_5.json records[260]; data/event_all_scripts_5.json E261"
+   ],
+   "requires": [
+    "#179",
+    "#186",
+    "E239"
+   ],
+   "notes": "100% 合成 -> #160, #197 旗標0=1. 替代: E260 東亞酒館+傑拿斯 P7 (E145 里斯本出港入隊); E262 京城碼頭+乙鳳 P28, 隨機 501/1000"
+  },
+  {
+   "id": "P197",
+   "kind": "proof",
+   "town": "海上 (34312,5800)",
+   "building": null,
+   "conditions": [
+    "E261/E260/E262 後探索"
+   ],
+   "requires": [],
+   "notes": "離 T57 京城 329px",
+   "requires_any": [
+    "E261",
+    "E260",
+    "E262"
+   ]
+  },
+  {
+   "id": "E170",
+   "kind": "event",
+   "town": "任一港 (艦隊停在 seaArea2 德國 T5,T6 或 seaArea3 北歐 T7-T10)",
+   "building": "廣場",
+   "conditions": [
+    "INF_NS_1000",
+    "ref: data/event_all_triggers_5.json records[169]; data/event_all_scripts_5.json E170"
+   ],
+   "requires": [
+    "INF_NS_1000"
+   ],
+   "notes": "只有廣場會觸發; lock"
+  },
+  {
+   "id": "E171",
+   "kind": "event",
+   "town": "T5 漢堡",
+   "building": "公會",
+   "conditions": [
+    "REQ E170",
+    "ref: data/event_all_triggers_5.json records[170]; data/event_all_scripts_5.json E171"
+   ],
+   "requires": [
+    "E170"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E173",
+   "kind": "event",
+   "town": "T2 阿姆斯特丹",
+   "building": "公會",
+   "conditions": [
+    "REQ E171",
+    "ref: data/event_all_triggers_5.json records[172]; data/event_all_scripts_5.json E173"
+   ],
+   "requires": [
+    "E171"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E175",
+   "kind": "event",
+   "town": "T7 斯德哥爾摩",
+   "building": "公會",
+   "conditions": [
+    "REQ E173",
+    "ref: data/event_all_triggers_5.json records[174]; data/event_all_scripts_5.json E175"
+   ],
+   "requires": [
+    "E173"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E177",
+   "kind": "event",
+   "town": "T0 倫敦",
+   "building": "公會",
+   "conditions": [
+    "REQ E175",
+    "ref: data/event_all_triggers_5.json records[176]; data/event_all_scripts_5.json E177"
+   ],
+   "requires": [
+    "E175"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E96",
+   "kind": "event",
+   "town": "T5 漢堡",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E177",
+    "ref: data/event_all_triggers_5.json records[95]; data/event_all_scripts_5.json E96"
+   ],
+   "requires": [
+    "E177"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E179",
+   "kind": "event",
+   "town": "T5 漢堡",
+   "building": "公會",
+   "conditions": [
+    "REQ E96",
+    "ref: data/event_all_triggers_5.json records[178]; data/event_all_scripts_5.json E179"
+   ],
+   "requires": [
+    "E96"
+   ],
+   "notes": "給 #162"
+  },
+  {
+   "id": "#162",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E179"
+   ],
+   "requires": [
+    "E179"
+   ],
+   "notes": "去環狀石柱遺跡的地圖. E37 已移走"
+  },
+  {
+   "id": "RUIN0",
+   "kind": "event",
+   "town": "T0 倫敦",
+   "building": "城門",
+   "conditions": [
+    "HAS #162 (E205 擋)"
+   ],
+   "requires": [
+    "#162"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E115",
+   "kind": "event",
+   "town": "T0 倫敦",
+   "building": "TOWN",
+   "conditions": [
+    "RUIN0 explored",
+    "ref: data/event_all_triggers_5.json records[114]; data/event_all_scripts_5.json E115"
+   ],
+   "requires": [
+    "RUIN0"
+   ],
+   "notes": "給 #174"
+  },
+  {
+   "id": "#174",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E115"
+   ],
+   "requires": [
+    "E115"
+   ],
+   "notes": "老舊的羊皮紙."
+  },
+  {
+   "id": "RUIN3",
+   "kind": "event",
+   "town": "T7 斯德哥爾摩",
+   "building": "教堂(設施10)",
+   "conditions": [
+    "首次發現, 不需地圖"
+   ],
+   "requires": [],
+   "notes": "可在 E175 同次靠港順手發現"
+  },
+  {
+   "id": "E123",
+   "kind": "event",
+   "town": "region:北海",
+   "building": "TOWN",
+   "conditions": [
+    "flag4",
+    "RUIN3 explored",
+    "INF_NS_2000",
+    "ref: data/event_all_triggers_5.json records[122]; data/event_all_scripts_5.json E123"
+   ],
+   "requires": [
+    "flag4",
+    "RUIN3",
+    "INF_NS_2000"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E218",
+   "kind": "event",
+   "town": "T7 斯德哥爾摩",
+   "building": "教堂",
+   "conditions": [
+    "REQ E123",
+    "flag4",
+    "ref: data/event_all_triggers_5.json records[217]; data/event_all_scripts_5.json E218"
+   ],
+   "requires": [
+    "E123"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E219",
+   "kind": "event",
+   "town": "T5 漢堡",
+   "building": "教堂",
+   "conditions": [
+    "REQ E218",
+    "ref: data/event_all_triggers_5.json records[218]; data/event_all_scripts_5.json E219"
+   ],
+   "requires": [
+    "E218"
+   ],
+   "notes": "repeat; 小遊戲自動過 -> #181"
+  },
+  {
+   "id": "#181",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E219"
+   ],
+   "requires": [
+    "E219"
+   ],
+   "notes": "紅色的染料."
+  },
+  {
+   "id": "E255",
+   "kind": "event",
+   "town": "region:北海",
+   "building": "碼頭",
+   "conditions": [
+    "HAS #174",
+    "HAS #181",
+    "ref: data/event_all_triggers_5.json records[254]; data/event_all_scripts_5.json E255"
+   ],
+   "requires": [
+    "#174",
+    "#181"
+   ],
+   "notes": "給 #155, #192 旗標0=1"
+  },
+  {
+   "id": "P192",
+   "kind": "proof",
+   "town": "海上 (19656,4360)",
+   "building": null,
+   "conditions": [
+    "E255 後探索"
+   ],
+   "requires": [
+    "E255"
+   ],
+   "notes": "離 T1 布利斯特 57px"
+  },
+  {
+   "id": "E253",
+   "kind": "event",
+   "town": "seaArea9 埃及 (T25,26,27,28,92)",
+   "building": "酒館",
+   "conditions": [
+    "flag4",
+    "ref: data/event_all_triggers_5.json records[252]; data/event_all_scripts_5.json E253"
+   ],
+   "requires": [
+    "flag4"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "#175",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E254"
+   ],
+   "requires": [
+    "E254"
+   ],
+   "notes": "畫有圖案的布."
+  },
+  {
+   "id": "E189",
+   "kind": "event",
+   "town": "region:非洲 (非 T29)",
+   "building": "碼頭",
+   "conditions": [
+    "flag4",
+    "INF_AF_1000",
+    "ref: data/event_all_triggers_5.json records[188]; data/event_all_scripts_5.json E189"
+   ],
+   "requires": [
+    "flag4",
+    "INF_AF_1000"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E190",
+   "kind": "event",
+   "town": "T29 聖喬治",
+   "building": "公會",
+   "conditions": [
+    "REQ E189",
+    "ref: data/event_all_triggers_5.json records[189]; data/event_all_scripts_5.json E190"
+   ],
+   "requires": [
+    "E189"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E191",
+   "kind": "event",
+   "town": "T29 聖喬治",
+   "building": "廣場",
+   "conditions": [
+    "REQ E190",
+    "ref: data/event_all_triggers_5.json records[190]; data/event_all_scripts_5.json E191"
+   ],
+   "requires": [
+    "E190"
+   ],
+   "notes": "辯論結果不影響後續"
+  },
+  {
+   "id": "E192",
+   "kind": "event",
+   "town": "T13 塞爾維亞",
+   "building": "交易所",
+   "conditions": [
+    "REQ E191",
+    "ref: data/event_all_triggers_5.json records[191]; data/event_all_scripts_5.json E192"
+   ],
+   "requires": [
+    "E191"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E193",
+   "kind": "event",
+   "town": "T13 塞爾維亞",
+   "building": "碼頭",
+   "conditions": [
+    "REQ E192",
+    "金 >= 6,000",
+    "ref: data/event_all_triggers_5.json records[192]; data/event_all_scripts_5.json E193"
+   ],
+   "requires": [
+    "E192"
+   ],
+   "notes": "付 6,000 設 flag71 (替代 E194 酒館 repeat)"
+  },
+  {
+   "id": "E195",
+   "kind": "event",
+   "town": "T13 塞爾維亞",
+   "building": "交易所",
+   "conditions": [
+    "flag71",
+    "NOT flag75",
+    "金 >= 5,000",
+    "ref: data/event_all_triggers_5.json records[194]; data/event_all_scripts_5.json E195"
+   ],
+   "requires": [
+    "E193"
+   ],
+   "notes": "付 5,000, 過 1 天, 設 flag75; repeat"
+  },
+  {
+   "id": "E196",
+   "kind": "event",
+   "town": "T29 聖喬治",
+   "building": "公會",
+   "conditions": [
+    "flag75",
+    "ref: data/event_all_triggers_5.json records[195]; data/event_all_scripts_5.json E196"
+   ],
+   "requires": [
+    "E195"
+   ],
+   "notes": "給 #165, 非洲勢力 +200, 聖喬治佔有率 +5"
+  },
+  {
+   "id": "#165",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E196"
+   ],
+   "requires": [
+    "E196"
+   ],
+   "notes": "撒哈拉大沙漠地圖. E37 已移走"
+  },
+  {
+   "id": "RUIN10",
+   "kind": "event",
+   "town": "T29 聖喬治",
+   "building": "城門",
+   "conditions": [
+    "HAS #165 (E209 擋)"
+   ],
+   "requires": [
+    "#165"
+   ],
+   "notes": "非洲 #176 與 地中海 E107 都要"
+  },
+  {
+   "id": "E107",
+   "kind": "event",
+   "town": "T29 聖喬治",
+   "building": "TOWN",
+   "conditions": [
+    "RUIN10 explored",
+    "HAS #189",
+    "ref: data/event_all_triggers_5.json records[106]; data/event_all_scripts_5.json E107"
+   ],
+   "requires": [
+    "RUIN10",
+    "#189"
+   ],
+   "notes": "lock; 地中海煤油燈 E12 路線的前置"
+  },
+  {
+   "id": "RUIN9",
+   "kind": "event",
+   "town": "T25 亞力山卓",
+   "building": "遺跡(設施9)",
+   "conditions": [
+    "不需地圖; 第一次進遺跡 E254 後自動發現"
+   ],
+   "requires": [
+    "E254"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E108",
+   "kind": "event",
+   "town": "T25 亞力山卓",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E107",
+    "RUIN9 explored",
+    "謝爾 P37 在主艦隊",
+    "ref: data/event_all_triggers_5.json records[107]; data/event_all_scripts_5.json E108"
+   ],
+   "requires": [
+    "E107",
+    "RUIN9",
+    "E254"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E203",
+   "kind": "event",
+   "town": "T25 亞力山卓",
+   "building": "碼頭",
+   "conditions": [
+    "REQ E108",
+    "未與 F10 海雷丁交戰",
+    "F9、F10 存在",
+    "ref: data/event_all_triggers_5.json records[202]; data/event_all_scripts_5.json E203"
+   ],
+   "requires": [
+    "E108"
+   ],
+   "notes": "與海雷丁同盟 (選用, E31 時援軍)"
+  },
+  {
+   "id": "E31",
+   "kind": "event",
+   "town": "海上",
+   "building": "初見任一 F9 巴夏艦隊",
+   "conditions": [
+    "REQ E108",
+    "ref: data/event_all_triggers_5.json records[30]; data/event_all_scripts_5.json E31"
+   ],
+   "requires": [
+    "E108"
+   ],
+   "notes": "對巴夏宣戰並與 P44 艦隊開戰; 同盟海雷丁則參戰"
+  },
+  {
+   "id": "E12",
+   "kind": "event",
+   "town": "海上",
+   "building": "離開遭遇 P44 赫德姆",
+   "conditions": [
+    "REQ E31",
+    "FORBID E112",
+    "結果碼 0 (勝; 敵逃 3 不算)",
+    "ref: data/event_all_triggers_5.json records[11]; data/event_all_scripts_5.json E12"
+   ],
+   "requires": [
+    "E31"
+   ],
+   "notes": "給 #182; 之後遇到 P44 再贏也算"
+  },
+  {
+   "id": "E112",
+   "kind": "event",
+   "town": "T22 伊斯坦堡",
+   "building": "TOWN",
+   "conditions": [
+    "FORBID E12",
+    "F9 不存在 或 有宗主",
+    "ref: data/event_all_triggers_5.json records[111]; data/event_all_scripts_5.json E112"
+   ],
+   "requires": [
+    "F9_GONE"
+   ],
+   "notes": "替代路線給 #182 (不需 E107/E108)"
+  },
+  {
+   "id": "#182",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E12"
+   ],
+   "requires": [],
+   "notes": "黃銅製煤油燈. 或 E112",
+   "requires_any": [
+    "E12",
+    "E112"
+   ]
+  },
+  {
+   "id": "E256",
+   "kind": "event",
+   "town": "region:地中海",
+   "building": "碼頭",
+   "conditions": [
+    "HAS #175",
+    "HAS #182",
+    "ref: data/event_all_triggers_5.json records[255]; data/event_all_scripts_5.json E256"
+   ],
+   "requires": [
+    "#175",
+    "#182"
+   ],
+   "notes": "給 #156, #193 旗標0=1"
+  },
+  {
+   "id": "P193",
+   "kind": "proof",
+   "town": "海上 (21112,6216)",
+   "building": null,
+   "conditions": [
+    "E256 後探索"
+   ],
+   "requires": [
+    "E256"
+   ],
+   "notes": "離 T28 突尼斯 337px"
+  },
+  {
+   "id": "E117",
+   "kind": "event",
+   "town": "T29 聖喬治",
+   "building": "TOWN",
+   "conditions": [
+    "RUIN10 explored",
+    "ref: data/event_all_triggers_5.json records[116]; data/event_all_scripts_5.json E117"
+   ],
+   "requires": [
+    "RUIN10"
+   ],
+   "notes": "給 #176"
+  },
+  {
+   "id": "#176",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E117"
+   ],
+   "requires": [
+    "E117"
+   ],
+   "notes": "神秘的石板上半部."
+  },
+  {
+   "id": "RUIN11",
+   "kind": "event",
+   "town": "T34 索法拉",
+   "building": "遺跡(設施9)",
+   "conditions": [
+    "首次發現, 不需地圖"
+   ],
+   "requires": [],
+   "notes": "買 #166 那次順手發現"
+  },
+  {
+   "id": "E124",
+   "kind": "event",
+   "town": "region:非洲 (非 T29、非 T34)",
+   "building": "TOWN",
+   "conditions": [
+    "RUIN11 explored",
+    "HAS #176",
+    "INF_AF_2000",
+    "ref: data/event_all_triggers_5.json records[123]; data/event_all_scripts_5.json E124"
+   ],
+   "requires": [
+    "RUIN11",
+    "#176",
+    "INF_AF_2000"
+   ],
+   "notes": "lock; 最難的勢力門檻"
+  },
+  {
+   "id": "E221",
+   "kind": "event",
+   "town": "T34 索法拉",
+   "building": "遺跡",
+   "conditions": [
+    "REQ E124",
+    "ref: data/event_all_triggers_5.json records[220]; data/event_all_scripts_5.json E221"
+   ],
+   "requires": [
+    "E124"
+   ],
+   "notes": "repeat; 小遊戲自動過 -> #183; 過 7 天"
+  },
+  {
+   "id": "#183",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E221"
+   ],
+   "requires": [
+    "E221"
+   ],
+   "notes": "神秘的石板下半部."
+  },
+  {
+   "id": "E257",
+   "kind": "event",
+   "town": "region:非洲",
+   "building": "碼頭",
+   "conditions": [
+    "HAS #176",
+    "HAS #183",
+    "ref: data/event_all_triggers_5.json records[256]; data/event_all_scripts_5.json E257"
+   ],
+   "requires": [
+    "#176",
+    "#183"
+   ],
+   "notes": "給 #157, #194 旗標0=1 (索法拉碼頭同次可做)"
+  },
+  {
+   "id": "P194",
+   "kind": "proof",
+   "town": "海上 (18408,8872)",
+   "building": null,
+   "conditions": [
+    "E257 後探索"
+   ],
+   "requires": [
+    "E257"
+   ],
+   "notes": "離 T72 希拉雷奧湟 124px (西非)"
+  },
+  {
+   "id": "E97",
+   "kind": "event",
+   "town": "T65 委拉克路斯",
+   "building": "TOWN",
+   "conditions": [
+    "INF_NW_1000",
+    "ref: data/event_all_triggers_5.json records[96]; data/event_all_scripts_5.json E97"
+   ],
+   "requires": [
+    "INF_NW_1000"
+   ],
+   "notes": "lock"
+  },
+  {
+   "id": "E181",
+   "kind": "event",
+   "town": "T65 委拉克路斯",
+   "building": "酒館",
+   "conditions": [
+    "REQ E97",
+    "ref: data/event_all_triggers_5.json records[180]; data/event_all_scripts_5.json E181"
+   ],
+   "requires": [
+    "E97"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E183",
+   "kind": "event",
+   "town": "T67 波多韋羅",
+   "building": "酒館",
+   "conditions": [
+    "REQ E181",
+    "ref: data/event_all_triggers_5.json records[182]; data/event_all_scripts_5.json E183"
+   ],
+   "requires": [
+    "E181"
+   ],
+   "notes": "選項 [0]->flag66 [1]->flag67 [2]->無"
+  },
+  {
+   "id": "E185",
+   "kind": "event",
+   "town": "T63 聖約翰",
+   "building": "酒館",
+   "conditions": [
+    "REQ E183",
+    "ref: data/event_all_triggers_5.json records[184]; data/event_all_scripts_5.json E185"
+   ],
+   "requires": [
+    "E183"
+   ],
+   "notes": "選項 [0]->flag68 [1]->flag69 [2]->無"
+  },
+  {
+   "id": "E187",
+   "kind": "event",
+   "town": "T65 委拉克路斯",
+   "building": "酒館",
+   "conditions": [
+    "REQ E185",
+    "ref: data/event_all_triggers_5.json records[186]; data/event_all_scripts_5.json E187"
+   ],
+   "requires": [
+    "E185"
+   ],
+   "notes": "(E183,E185,E187) 選 (0,2,1)/(1,0,2)/(2,1,0) -> 當場給 #173, 不必去 E188. 其他組合設 flag70 -> 要回波多韋羅 E188"
+  },
+  {
+   "id": "E188",
+   "kind": "event",
+   "town": "T67 波多韋羅",
+   "building": "酒館",
+   "conditions": [
+    "flag70",
+    "ref: data/event_all_triggers_5.json records[187]; data/event_all_scripts_5.json E188"
+   ],
+   "requires": [
+    "E187"
+   ],
+   "notes": "只有答錯時才需要; 給 #173"
+  },
+  {
+   "id": "#173",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E187"
+   ],
+   "requires": [],
+   "notes": "阿斯帝加王國彩繪地圖. 或 E188; E37 已移走",
+   "requires_any": [
+    "E187",
+    "E188"
+   ]
+  },
+  {
+   "id": "RUIN20",
+   "kind": "event",
+   "town": "T65 委拉克路斯",
+   "building": "城門",
+   "conditions": [
+    "HAS #173 (E216 擋)"
+   ],
+   "requires": [
+    "#173"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E121",
+   "kind": "event",
+   "town": "T65 委拉克路斯",
+   "building": "TOWN",
+   "conditions": [
+    "RUIN20 explored",
+    "ref: data/event_all_triggers_5.json records[120]; data/event_all_scripts_5.json E121"
+   ],
+   "requires": [
+    "RUIN20"
+   ],
+   "notes": "給 #187"
+  },
+  {
+   "id": "#187",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E121"
+   ],
+   "requires": [
+    "E121"
+   ],
+   "notes": "太陽圖紋的刀鞘."
+  },
+  {
+   "id": "E88",
+   "kind": "event",
+   "town": "T67 波多韋羅",
+   "building": "TOWN",
+   "conditions": [
+    "F19 不存在",
+    "F18 不存在",
+    "ref: data/event_all_triggers_5.json records[87]; data/event_all_scripts_5.json E88"
+   ],
+   "requires": [
+    "F18_DESTROYED",
+    "F19_DESTROYED"
+   ],
+   "notes": "一定設 flag50 (不需蒂雅同盟 E79/E80); lock"
+  },
+  {
+   "id": "E159",
+   "kind": "event",
+   "town": "T67 波多韋羅",
+   "building": "旅館",
+   "conditions": [
+    "flag50",
+    "ref: data/event_all_triggers_5.json records[158]; data/event_all_scripts_5.json E159"
+   ],
+   "requires": [
+    "E88"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "E89",
+   "kind": "event",
+   "town": "ANY",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E159",
+    "ref: data/event_all_triggers_5.json records[88]; data/event_all_scripts_5.json E89"
+   ],
+   "requires": [
+    "E159"
+   ],
+   "notes": "離開旅館回街道就觸發 (同一港同一天)"
+  },
+  {
+   "id": "E161",
+   "kind": "event",
+   "town": "T67 波多韋羅",
+   "building": "城門",
+   "conditions": [
+    "REQ E89",
+    "FORBID E90",
+    "ref: data/event_all_triggers_5.json records[160]; data/event_all_scripts_5.json E161"
+   ],
+   "requires": [
+    "E89"
+   ],
+   "notes": "repeat; 小遊戲自動過 -> #180 (謝爾只影響台詞)"
+  },
+  {
+   "id": "#180",
+   "kind": "item",
+   "town": null,
+   "building": null,
+   "conditions": [
+    "取得來源: E161"
+   ],
+   "requires": [
+    "E161"
+   ],
+   "notes": "典禮用的小刀."
+  },
+  {
+   "id": "E263",
+   "kind": "event",
+   "town": "region:新大陸",
+   "building": "碼頭",
+   "conditions": [
+    "HAS #180",
+    "HAS #187",
+    "ref: data/event_all_triggers_5.json records[262]; data/event_all_scripts_5.json E263"
+   ],
+   "requires": [
+    "#180",
+    "#187"
+   ],
+   "notes": "給 #161, #198 旗標0=1"
+  },
+  {
+   "id": "P198",
+   "kind": "proof",
+   "town": "海上 (9192,7192)",
+   "building": null,
+   "conditions": [
+    "E263 後探索"
+   ],
+   "requires": [
+    "E263"
+   ],
+   "notes": "離 T65 委拉克路斯 649px"
+  },
+  {
+   "id": "E113",
+   "kind": "event",
+   "town": "任一港 (非 T38)",
+   "building": "TOWN",
+   "conditions": [
+    "HAS #192..#198 (Items.Flags bit2)",
+    "ref: data/event_all_triggers_5.json records[112]; data/event_all_scripts_5.json E113"
+   ],
+   "requires": [
+    "P192",
+    "P193",
+    "P194",
+    "P195",
+    "P196",
+    "P197",
+    "P198"
+   ],
+   "notes": "lock; 撈到第 7 證後最近的非巴斯拉港"
+  },
+  {
+   "id": "E114",
+   "kind": "event",
+   "town": "T38 巴斯拉",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E113",
+    "ref: data/event_all_triggers_5.json records[113]; data/event_all_scripts_5.json E114"
+   ],
+   "requires": [
+    "E113"
+   ],
+   "notes": "END_STATE0 -> EndingRequested (EventEngine.cs:555)"
+  },
+  {
+   "id": "E104",
+   "kind": "event",
+   "town": "T77 喀拉蚩",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E197",
+    "flag73",
+    "ref: data/event_all_triggers_5.json records[103]; data/event_all_scripts_5.json E104"
+   ],
+   "requires": [
+    "E197"
+   ],
+   "notes": "E197 選[1]時"
+  },
+  {
+   "id": "E199",
+   "kind": "event",
+   "town": "T77 喀拉蚩",
+   "building": "旅館",
+   "conditions": [
+    "REQ E104",
+    "ref: data/event_all_triggers_5.json records[198]; data/event_all_scripts_5.json E199"
+   ],
+   "requires": [
+    "E104"
+   ],
+   "notes": "給 #167"
+  },
+  {
+   "id": "E105",
+   "kind": "event",
+   "town": "T38 巴斯拉",
+   "building": "TOWN",
+   "conditions": [
+    "REQ E197",
+    "NOT flag72",
+    "NOT flag73",
+    "ref: data/event_all_triggers_5.json records[104]; data/event_all_scripts_5.json E105"
+   ],
+   "requires": [
+    "E197"
+   ],
+   "notes": "E197 選[0]時"
+  },
+  {
+   "id": "E200",
+   "kind": "event",
+   "town": "T38 巴斯拉",
+   "building": "旅館",
+   "conditions": [
+    "REQ E105",
+    "ref: data/event_all_triggers_5.json records[199]; data/event_all_scripts_5.json E200"
+   ],
+   "requires": [
+    "E105"
+   ],
+   "notes": "給 #167"
+  },
+  {
+   "id": "E145",
+   "kind": "event",
+   "town": "T11 里斯本",
+   "building": "SEA-depart(出港)",
+   "conditions": [
+    "傑拿斯 P7 不在勢力",
+    "ref: data/event_all_triggers_5.json records[144]; data/event_all_scripts_5.json E145"
+   ],
+   "requires": [],
+   "notes": "傑拿斯入隊 (E260 用)"
+  },
+  {
+   "id": "E260",
+   "kind": "event",
+   "town": "region:東亞",
+   "building": "酒館",
+   "conditions": [
+    "HAS #179",
+    "HAS #186",
+    "傑拿斯 P7 在主艦隊",
+    "ref: data/event_all_triggers_5.json records[259]; data/event_all_scripts_5.json E260"
+   ],
+   "requires": [
+    "#179",
+    "#186",
+    "E145"
+   ],
+   "notes": "100% 合成替代"
+  },
+  {
+   "id": "E262",
+   "kind": "event",
+   "town": "T57 京城",
+   "building": "碼頭",
+   "conditions": [
+    "HAS #179",
+    "HAS #186",
+    "乙鳳 P28 在主艦隊",
+    "隨機 roll<=500/1000",
+    "ref: data/event_all_triggers_5.json records[261]; data/event_all_scripts_5.json E262"
+   ],
+   "requires": [
+    "#179",
+    "#186"
+   ],
+   "notes": "隨機; 乙鳳 E246 京城廣場入隊"
+  },
+  {
+   "id": "E28",
+   "kind": "event",
+   "town": "海上",
+   "building": "初見 P4 (repeat)",
+   "conditions": [
+    "REQ E7",
+    "FORBID E6",
+    "ref: data/event_all_triggers_5.json records[27]; data/event_all_scripts_5.json E28"
+   ],
+   "requires": [],
+   "notes": "輸給佐伯後每次初見再開戰"
+  }
+ ]
+}

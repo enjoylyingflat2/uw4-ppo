@@ -1,0 +1,2257 @@
+{
+"_note": "Woodin newgame_5 start state. Peace-only (free share). infl_now=floor((E+M+1000)*pct/2000) per 20%-action; monthstart=share*dDev/2000 after ConvertPool (step10 if 100% else 20). pump=gold per influence for further dev investment at 100% (200*band). See A_機制公式.md §1-2.",
+"towns": [
+{
+"id": 4,
+"name": "南特",
+"region": 0,
+"eco": 2200,
+"mil": 2000,
+"k": 5200,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 1100,
+"price_per_pct_mil": 1000,
+"contract_fee_per_pct": 1050,
+"buy_free_cost": 100050,
+"buy_free_infl_now": 259,
+"buy_free_infl_monthstart": 130,
+"gold_per_infl": 257,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 600
+},
+{
+"id": 3,
+"name": "布魯日",
+"region": 0,
+"eco": 2300,
+"mil": 1900,
+"k": 5200,
+"shares_start": [
+[
+5,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 1150,
+"price_per_pct_mil": 950,
+"contract_fee_per_pct": 1050,
+"buy_free_cost": 90350,
+"buy_free_infl_now": 246,
+"buy_free_infl_monthstart": 68,
+"gold_per_infl": 288,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 1,
+"name": "布利斯特",
+"region": 0,
+"eco": 1500,
+"mil": 1700,
+"k": 4200,
+"shares_start": [
+[
+4,
+30
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 750,
+"price_per_pct_mil": 850,
+"contract_fee_per_pct": 800,
+"buy_free_cost": 52550,
+"buy_free_infl_now": 146,
+"buy_free_infl_monthstart": 36,
+"gold_per_infl": 289,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 2,
+"name": "阿姆斯特丹",
+"region": 0,
+"eco": 3900,
+"mil": 2700,
+"k": 7600,
+"shares_start": [
+[
+5,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 1950,
+"price_per_pct_mil": 1350,
+"contract_fee_per_pct": 1650,
+"buy_free_cost": 121800,
+"buy_free_infl_now": 341,
+"buy_free_infl_monthstart": 69,
+"gold_per_infl": 297,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 8,
+"name": "奧斯陸",
+"region": 0,
+"eco": 2800,
+"mil": 2400,
+"k": 6200,
+"shares_start": [
+[
+5,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 1400,
+"price_per_pct_mil": 1200,
+"contract_fee_per_pct": 1300,
+"buy_free_cost": 96100,
+"buy_free_infl_now": 247,
+"buy_free_infl_monthstart": 54,
+"gold_per_infl": 319,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 9,
+"name": "哥本哈根",
+"region": 0,
+"eco": 3400,
+"mil": 2700,
+"k": 7100,
+"shares_start": [
+[
+22,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 1700,
+"price_per_pct_mil": 1350,
+"contract_fee_per_pct": 1525,
+"buy_free_cost": 108175,
+"buy_free_infl_now": 283,
+"buy_free_infl_monthstart": 56,
+"gold_per_infl": 319,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 7,
+"name": "斯德哥爾摩",
+"region": 0,
+"eco": 2600,
+"mil": 2400,
+"k": 6000,
+"shares_start": [
+[
+22,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 1300,
+"price_per_pct_mil": 1200,
+"contract_fee_per_pct": 1250,
+"buy_free_cost": 96050,
+"buy_free_infl_now": 240,
+"buy_free_infl_monthstart": 54,
+"gold_per_infl": 327,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 6,
+"name": "盧比克",
+"region": 0,
+"eco": 3500,
+"mil": 2800,
+"k": 7300,
+"shares_start": [
+[
+5,
+30
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 1750,
+"price_per_pct_mil": 1400,
+"contract_fee_per_pct": 1575,
+"buy_free_cost": 98175,
+"buy_free_infl_now": 254,
+"buy_free_infl_monthstart": 44,
+"gold_per_infl": 329,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 10,
+"name": "里加",
+"region": 0,
+"eco": 2500,
+"mil": 2200,
+"k": 5700,
+"shares_start": [
+[
+22,
+50
+]
+],
+"free_pct": 50,
+"player_pct": 0,
+"price_per_pct_eco": 1250,
+"price_per_pct_mil": 1100,
+"contract_fee_per_pct": 1175,
+"buy_free_cost": 55075,
+"buy_free_infl_now": 141,
+"buy_free_infl_monthstart": 22,
+"gold_per_infl": 338,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 5,
+"name": "漢堡",
+"region": 0,
+"eco": 3900,
+"mil": 3100,
+"k": 8000,
+"shares_start": [
+[
+5,
+70
+]
+],
+"free_pct": 30,
+"player_pct": 0,
+"price_per_pct_eco": 1950,
+"price_per_pct_mil": 1550,
+"contract_fee_per_pct": 1750,
+"buy_free_cost": 46700,
+"buy_free_infl_now": 120,
+"buy_free_infl_monthstart": 8,
+"gold_per_infl": 365,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 0,
+"name": "倫敦",
+"region": 0,
+"eco": 4200,
+"mil": 4000,
+"k": 9200,
+"shares_start": [
+[
+4,
+50
+]
+],
+"free_pct": 50,
+"player_pct": 0,
+"price_per_pct_eco": 2100,
+"price_per_pct_mil": 2000,
+"contract_fee_per_pct": 2050,
+"buy_free_cost": 100050,
+"buy_free_infl_now": 229,
+"buy_free_infl_monthstart": 25,
+"gold_per_infl": 394,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 30,
+"name": "馬德拉",
+"region": 1,
+"eco": 700,
+"mil": 400,
+"k": 2100,
+"shares_start": [
+[
+6,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 350,
+"price_per_pct_mil": 200,
+"contract_fee_per_pct": 275,
+"buy_free_cost": 18075,
+"buy_free_infl_now": 94,
+"buy_free_infl_monthstart": 34,
+"gold_per_infl": 141,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 31,
+"name": "拉斯帕馬斯",
+"region": 1,
+"eco": 500,
+"mil": 600,
+"k": 2100,
+"shares_start": [
+[
+7,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 250,
+"price_per_pct_mil": 300,
+"contract_fee_per_pct": 275,
+"buy_free_cost": 23775,
+"buy_free_infl_now": 99,
+"buy_free_infl_monthstart": 40,
+"gold_per_infl": 171,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 12,
+"name": "休達",
+"region": 1,
+"eco": 700,
+"mil": 1400,
+"k": 3100,
+"shares_start": [
+[
+6,
+25
+]
+],
+"free_pct": 75,
+"player_pct": 0,
+"price_per_pct_eco": 350,
+"price_per_pct_mil": 700,
+"contract_fee_per_pct": 525,
+"buy_free_cost": 26425,
+"buy_free_infl_now": 115,
+"buy_free_infl_monthstart": 30,
+"gold_per_infl": 182,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 23,
+"name": "拉古札",
+"region": 1,
+"eco": 1500,
+"mil": 1100,
+"k": 3600,
+"shares_start": [
+[
+9,
+10
+],
+[
+8,
+20
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 750,
+"price_per_pct_mil": 550,
+"contract_fee_per_pct": 650,
+"buy_free_cost": 38600,
+"buy_free_infl_now": 125,
+"buy_free_infl_monthstart": 33,
+"gold_per_infl": 244,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 21,
+"name": "賽普勒斯",
+"region": 1,
+"eco": 1200,
+"mil": 1500,
+"k": 3700,
+"shares_start": [
+[
+9,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 600,
+"price_per_pct_mil": 750,
+"contract_fee_per_pct": 675,
+"buy_free_cost": 48075,
+"buy_free_infl_now": 147,
+"buy_free_infl_monthstart": 42,
+"gold_per_infl": 254,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 20,
+"name": "克里特",
+"region": 1,
+"eco": 1600,
+"mil": 1800,
+"k": 4400,
+"shares_start": [
+[
+9,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 800,
+"price_per_pct_mil": 900,
+"contract_fee_per_pct": 850,
+"buy_free_cost": 76050,
+"buy_free_infl_now": 208,
+"buy_free_infl_monthstart": 66,
+"gold_per_infl": 278,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 17,
+"name": "西拉庫薩",
+"region": 1,
+"eco": 2800,
+"mil": 1950,
+"k": 5750,
+"shares_start": [
+[
+8,
+25
+],
+[
+7,
+5
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 1400,
+"price_per_pct_mil": 975,
+"contract_fee_per_pct": 1187,
+"buy_free_cost": 68462,
+"buy_free_infl_now": 198,
+"buy_free_infl_monthstart": 39,
+"gold_per_infl": 289,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 26,
+"name": "的黎波里",
+"region": 1,
+"eco": 1700,
+"mil": 1800,
+"k": 4500,
+"shares_start": [
+[
+10,
+30
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 850,
+"price_per_pct_mil": 900,
+"contract_fee_per_pct": 875,
+"buy_free_cost": 59525,
+"buy_free_infl_now": 157,
+"buy_free_infl_monthstart": 38,
+"gold_per_infl": 305,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 19,
+"name": "雅典",
+"region": 1,
+"eco": 2200,
+"mil": 2000,
+"k": 5200,
+"shares_start": [
+[
+9,
+15
+]
+],
+"free_pct": 85,
+"player_pct": 0,
+"price_per_pct_eco": 1100,
+"price_per_pct_mil": 1000,
+"contract_fee_per_pct": 1050,
+"buy_free_cost": 85050,
+"buy_free_infl_now": 220,
+"buy_free_infl_monthstart": 55,
+"gold_per_infl": 309,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 24,
+"name": "貝魯特",
+"region": 1,
+"eco": 1900,
+"mil": 2100,
+"k": 5000,
+"shares_start": [
+[
+9,
+25
+]
+],
+"free_pct": 75,
+"player_pct": 0,
+"price_per_pct_eco": 950,
+"price_per_pct_mil": 1050,
+"contract_fee_per_pct": 1000,
+"buy_free_cost": 71300,
+"buy_free_infl_now": 187,
+"buy_free_infl_monthstart": 44,
+"gold_per_infl": 309,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 91,
+"name": "拿坡里",
+"region": 1,
+"eco": 2200,
+"mil": 2500,
+"k": 5700,
+"shares_start": [
+[
+8,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 1100,
+"price_per_pct_mil": 1250,
+"contract_fee_per_pct": 1175,
+"buy_free_cost": 99075,
+"buy_free_infl_now": 255,
+"buy_free_infl_monthstart": 64,
+"gold_per_infl": 311,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 14,
+"name": "瓦倫西亞",
+"region": 1,
+"eco": 2200,
+"mil": 2700,
+"k": 5900,
+"shares_start": [
+[
+7,
+45
+]
+],
+"free_pct": 55,
+"player_pct": 0,
+"price_per_pct_eco": 1100,
+"price_per_pct_mil": 1350,
+"contract_fee_per_pct": 1225,
+"buy_free_cost": 60625,
+"buy_free_infl_now": 161,
+"buy_free_infl_monthstart": 26,
+"gold_per_infl": 324,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 16,
+"name": "馬賽",
+"region": 1,
+"eco": 2500,
+"mil": 2400,
+"k": 5900,
+"shares_start": [
+[
+8,
+10
+],
+[
+7,
+10
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 1250,
+"price_per_pct_mil": 1200,
+"contract_fee_per_pct": 1225,
+"buy_free_cost": 96025,
+"buy_free_infl_now": 235,
+"buy_free_infl_monthstart": 54,
+"gold_per_infl": 332,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 18,
+"name": "威尼斯",
+"region": 1,
+"eco": 4400,
+"mil": 3300,
+"k": 8700,
+"shares_start": [
+[
+8,
+35
+]
+],
+"free_pct": 65,
+"player_pct": 0,
+"price_per_pct_eco": 2200,
+"price_per_pct_mil": 1650,
+"contract_fee_per_pct": 1925,
+"buy_free_cost": 107525,
+"buy_free_infl_now": 282,
+"buy_free_infl_monthstart": 39,
+"gold_per_infl": 335,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 25,
+"name": "亞力山卓",
+"region": 1,
+"eco": 4000,
+"mil": 3200,
+"k": 8200,
+"shares_start": [
+[
+9,
+5
+],
+[
+10,
+30
+]
+],
+"free_pct": 65,
+"player_pct": 0,
+"price_per_pct_eco": 2000,
+"price_per_pct_mil": 1600,
+"contract_fee_per_pct": 1800,
+"buy_free_cost": 104200,
+"buy_free_infl_now": 266,
+"buy_free_infl_monthstart": 39,
+"gold_per_infl": 342,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 11,
+"name": "里斯本",
+"region": 1,
+"eco": 5900,
+"mil": 4100,
+"k": 11000,
+"shares_start": [
+[
+6,
+50
+]
+],
+"free_pct": 50,
+"player_pct": 0,
+"price_per_pct_eco": 2950,
+"price_per_pct_mil": 2050,
+"contract_fee_per_pct": 2500,
+"buy_free_cost": 102950,
+"buy_free_infl_now": 274,
+"buy_free_infl_monthstart": 25,
+"gold_per_infl": 344,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 28,
+"name": "突尼斯",
+"region": 1,
+"eco": 3000,
+"mil": 2700,
+"k": 6700,
+"shares_start": [
+[
+10,
+40
+]
+],
+"free_pct": 60,
+"player_pct": 0,
+"price_per_pct_eco": 1500,
+"price_per_pct_mil": 1350,
+"contract_fee_per_pct": 1425,
+"buy_free_cost": 81075,
+"buy_free_infl_now": 200,
+"buy_free_infl_monthstart": 32,
+"gold_per_infl": 349,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 27,
+"name": "阿爾及爾",
+"region": 1,
+"eco": 2500,
+"mil": 2800,
+"k": 6300,
+"shares_start": [
+[
+10,
+70
+]
+],
+"free_pct": 30,
+"player_pct": 0,
+"price_per_pct_eco": 1250,
+"price_per_pct_mil": 1400,
+"contract_fee_per_pct": 1325,
+"buy_free_cost": 37575,
+"buy_free_infl_now": 94,
+"buy_free_infl_monthstart": 8,
+"gold_per_infl": 368,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 15,
+"name": "熱那亞",
+"region": 1,
+"eco": 4100,
+"mil": 3500,
+"k": 8600,
+"shares_start": [
+[
+8,
+70
+]
+],
+"free_pct": 30,
+"player_pct": 0,
+"price_per_pct_eco": 2050,
+"price_per_pct_mil": 1750,
+"contract_fee_per_pct": 1900,
+"buy_free_cost": 52650,
+"buy_free_infl_now": 128,
+"buy_free_infl_monthstart": 9,
+"gold_per_infl": 384,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 22,
+"name": "伊斯坦堡",
+"region": 1,
+"eco": 4900,
+"mil": 5800,
+"k": 11700,
+"shares_start": [
+[
+9,
+70
+]
+],
+"free_pct": 30,
+"player_pct": 0,
+"price_per_pct_eco": 2450,
+"price_per_pct_mil": 2900,
+"contract_fee_per_pct": 2675,
+"buy_free_cost": 73725,
+"buy_free_infl_now": 174,
+"buy_free_infl_monthstart": 9,
+"gold_per_infl": 403,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 13,
+"name": "塞爾維亞",
+"region": 1,
+"eco": 5100,
+"mil": 5600,
+"k": 11700,
+"shares_start": [
+[
+7,
+70
+]
+],
+"free_pct": 30,
+"player_pct": 0,
+"price_per_pct_eco": 2550,
+"price_per_pct_mil": 2800,
+"contract_fee_per_pct": 2675,
+"buy_free_cost": 76625,
+"buy_free_infl_now": 174,
+"buy_free_infl_monthstart": 9,
+"gold_per_infl": 419,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 74,
+"name": "馬達加斯加",
+"region": 2,
+"eco": 200,
+"mil": 100,
+"k": 1300,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 100,
+"price_per_pct_mil": 50,
+"contract_fee_per_pct": 75,
+"buy_free_cost": 5025,
+"buy_free_infl_now": 64,
+"buy_free_infl_monthstart": 25,
+"gold_per_infl": 56,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 73,
+"name": "聖多美",
+"region": 2,
+"eco": 300,
+"mil": 100,
+"k": 1400,
+"shares_start": [
+[
+11,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 150,
+"price_per_pct_mil": 50,
+"contract_fee_per_pct": 100,
+"buy_free_cost": 4050,
+"buy_free_infl_now": 55,
+"buy_free_infl_monthstart": 8,
+"gold_per_infl": 64,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 33,
+"name": "盧安達",
+"region": 2,
+"eco": 300,
+"mil": 200,
+"k": 1500,
+"shares_start": [
+[
+11,
+15
+]
+],
+"free_pct": 85,
+"player_pct": 0,
+"price_per_pct_eco": 150,
+"price_per_pct_mil": 100,
+"contract_fee_per_pct": 125,
+"buy_free_cost": 8525,
+"buy_free_infl_now": 63,
+"buy_free_infl_monthstart": 18,
+"gold_per_infl": 105,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 35,
+"name": "開普敦",
+"region": 2,
+"eco": 250,
+"mil": 700,
+"k": 1950,
+"shares_start": [
+[
+12,
+45
+]
+],
+"free_pct": 55,
+"player_pct": 0,
+"price_per_pct_eco": 125,
+"price_per_pct_mil": 350,
+"contract_fee_per_pct": 237,
+"buy_free_cost": 6987,
+"buy_free_infl_now": 51,
+"buy_free_infl_monthstart": 9,
+"gold_per_infl": 116,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 32,
+"name": "綠角",
+"region": 2,
+"eco": 250,
+"mil": 350,
+"k": 1600,
+"shares_start": [
+[
+11,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 125,
+"price_per_pct_mil": 175,
+"contract_fee_per_pct": 150,
+"buy_free_cost": 11275,
+"buy_free_infl_now": 71,
+"buy_free_infl_monthstart": 25,
+"gold_per_infl": 117,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 72,
+"name": "希拉雷奧湟",
+"region": 2,
+"eco": 450,
+"mil": 300,
+"k": 1750,
+"shares_start": [
+[
+11,
+25
+]
+],
+"free_pct": 75,
+"player_pct": 0,
+"price_per_pct_eco": 225,
+"price_per_pct_mil": 150,
+"contract_fee_per_pct": 187,
+"buy_free_cost": 11287,
+"buy_free_infl_now": 63,
+"buy_free_infl_monthstart": 21,
+"gold_per_infl": 134,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 75,
+"name": "蒙巴薩",
+"region": 2,
+"eco": 700,
+"mil": 700,
+"k": 2400,
+"shares_start": [
+[
+12,
+15
+]
+],
+"free_pct": 85,
+"player_pct": 0,
+"price_per_pct_eco": 350,
+"price_per_pct_mil": 350,
+"contract_fee_per_pct": 350,
+"buy_free_cost": 29750,
+"buy_free_infl_now": 102,
+"buy_free_infl_monthstart": 41,
+"gold_per_infl": 208,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 37,
+"name": "摩加迪休",
+"region": 2,
+"eco": 1400,
+"mil": 1600,
+"k": 4000,
+"shares_start": [
+[
+12,
+15
+]
+],
+"free_pct": 85,
+"player_pct": 0,
+"price_per_pct_eco": 700,
+"price_per_pct_mil": 800,
+"contract_fee_per_pct": 750,
+"buy_free_cost": 59550,
+"buy_free_infl_now": 170,
+"buy_free_infl_monthstart": 50,
+"gold_per_infl": 271,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 36,
+"name": "莫三比克",
+"region": 2,
+"eco": 1500,
+"mil": 1900,
+"k": 4400,
+"shares_start": [
+[
+12,
+35
+]
+],
+"free_pct": 65,
+"player_pct": 0,
+"price_per_pct_eco": 750,
+"price_per_pct_mil": 950,
+"contract_fee_per_pct": 850,
+"buy_free_cost": 48850,
+"buy_free_infl_now": 142,
+"buy_free_infl_monthstart": 32,
+"gold_per_infl": 281,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 29,
+"name": "聖喬治",
+"region": 2,
+"eco": 1800,
+"mil": 1700,
+"k": 4500,
+"shares_start": [
+[
+11,
+50
+]
+],
+"free_pct": 50,
+"player_pct": 0,
+"price_per_pct_eco": 900,
+"price_per_pct_mil": 850,
+"contract_fee_per_pct": 875,
+"buy_free_cost": 42525,
+"buy_free_infl_now": 112,
+"buy_free_infl_monthstart": 20,
+"gold_per_infl": 322,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 34,
+"name": "索法拉",
+"region": 2,
+"eco": 2200,
+"mil": 2700,
+"k": 5900,
+"shares_start": [
+[
+12,
+70
+]
+],
+"free_pct": 30,
+"player_pct": 0,
+"price_per_pct_eco": 1100,
+"price_per_pct_mil": 1350,
+"contract_fee_per_pct": 1225,
+"buy_free_cost": 33125,
+"buy_free_infl_now": 87,
+"buy_free_infl_monthstart": 8,
+"gold_per_infl": 349,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 76,
+"name": "索哥德拉",
+"region": 3,
+"eco": 400,
+"mil": 400,
+"k": 1800,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 200,
+"price_per_pct_mil": 200,
+"contract_fee_per_pct": 200,
+"buy_free_cost": 20000,
+"buy_free_infl_now": 90,
+"buy_free_infl_monthstart": 70,
+"gold_per_infl": 125,
+"invest_actions": 5,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 78,
+"name": "馬德拉斯",
+"region": 3,
+"eco": 1100,
+"mil": 700,
+"k": 2800,
+"shares_start": [
+[
+14,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 550,
+"price_per_pct_mil": 350,
+"contract_fee_per_pct": 450,
+"buy_free_cost": 31600,
+"buy_free_infl_now": 125,
+"buy_free_infl_monthstart": 42,
+"gold_per_infl": 189,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 79,
+"name": "馬斯利巴丹",
+"region": 3,
+"eco": 900,
+"mil": 700,
+"k": 2600,
+"shares_start": [
+[
+14,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 450,
+"price_per_pct_mil": 350,
+"contract_fee_per_pct": 400,
+"buy_free_cost": 31550,
+"buy_free_infl_now": 116,
+"buy_free_infl_monthstart": 42,
+"gold_per_infl": 200,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 46,
+"name": "安曼",
+"region": 3,
+"eco": 1200,
+"mil": 1100,
+"k": 3300,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 600,
+"price_per_pct_mil": 550,
+"contract_fee_per_pct": 575,
+"buy_free_cost": 55025,
+"buy_free_infl_now": 164,
+"buy_free_infl_monthstart": 104,
+"gold_per_infl": 205,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 400
+},
+{
+"id": 45,
+"name": "加爾各答",
+"region": 3,
+"eco": 1800,
+"mil": 1400,
+"k": 4200,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 900,
+"price_per_pct_mil": 700,
+"contract_fee_per_pct": 800,
+"buy_free_cost": 70100,
+"buy_free_infl_now": 209,
+"buy_free_infl_monthstart": 115,
+"gold_per_infl": 216,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 400
+},
+{
+"id": 41,
+"name": "荷姆玆",
+"region": 3,
+"eco": 2000,
+"mil": 2500,
+"k": 5500,
+"shares_start": [
+[
+13,
+40
+]
+],
+"free_pct": 60,
+"player_pct": 40,
+"price_per_pct_eco": 1000,
+"price_per_pct_mil": 1250,
+"contract_fee_per_pct": 1125,
+"buy_free_cost": 60000,
+"buy_free_infl_now": 165,
+"buy_free_infl_monthstart": 87,
+"gold_per_infl": 238,
+"invest_actions": 3,
+"monopoly_after": true,
+"pump_gold_per_infl": 600
+},
+{
+"id": 77,
+"name": "喀拉蚩",
+"region": 3,
+"eco": 1100,
+"mil": 1000,
+"k": 3100,
+"shares_start": [
+[
+14,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 550,
+"price_per_pct_mil": 500,
+"contract_fee_per_pct": 525,
+"buy_free_cost": 45025,
+"buy_free_infl_now": 138,
+"buy_free_infl_monthstart": 48,
+"gold_per_infl": 242,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 40,
+"name": "馬斯喀特",
+"region": 3,
+"eco": 2300,
+"mil": 2400,
+"k": 5700,
+"shares_start": [
+[
+13,
+35
+]
+],
+"free_pct": 65,
+"player_pct": 35,
+"price_per_pct_eco": 1150,
+"price_per_pct_mil": 1200,
+"contract_fee_per_pct": 1175,
+"buy_free_cost": 74750,
+"buy_free_infl_now": 185,
+"buy_free_infl_monthstart": 98,
+"gold_per_infl": 264,
+"invest_actions": 4,
+"monopoly_after": true,
+"pump_gold_per_infl": 600
+},
+{
+"id": 39,
+"name": "亞丁",
+"region": 3,
+"eco": 2800,
+"mil": 2900,
+"k": 6700,
+"shares_start": [
+[
+13,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 5,
+"price_per_pct_eco": 1400,
+"price_per_pct_mil": 1450,
+"contract_fee_per_pct": 1425,
+"buy_free_cost": 133000,
+"buy_free_infl_now": 318,
+"buy_free_infl_monthstart": 140,
+"gold_per_infl": 290,
+"invest_actions": 5,
+"monopoly_after": true,
+"pump_gold_per_infl": 600
+},
+{
+"id": 38,
+"name": "巴斯拉",
+"region": 3,
+"eco": 3500,
+"mil": 3600,
+"k": 8100,
+"shares_start": [
+[
+13,
+65
+]
+],
+"free_pct": 35,
+"player_pct": 65,
+"price_per_pct_eco": 1750,
+"price_per_pct_mil": 1800,
+"contract_fee_per_pct": 1775,
+"buy_free_cost": 61250,
+"buy_free_infl_now": 141,
+"buy_free_infl_monthstart": 66,
+"gold_per_infl": 296,
+"invest_actions": 2,
+"monopoly_after": true,
+"pump_gold_per_infl": 800
+},
+{
+"id": 42,
+"name": "卡利亥特",
+"region": 3,
+"eco": 4000,
+"mil": 2700,
+"k": 7700,
+"shares_start": [
+[
+14,
+65
+]
+],
+"free_pct": 35,
+"player_pct": 0,
+"price_per_pct_eco": 2000,
+"price_per_pct_mil": 1350,
+"contract_fee_per_pct": 1675,
+"buy_free_cost": 47575,
+"buy_free_infl_now": 133,
+"buy_free_infl_monthstart": 11,
+"gold_per_infl": 330,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 44,
+"name": "錫蘭",
+"region": 3,
+"eco": 2500,
+"mil": 2300,
+"k": 5800,
+"shares_start": [
+[
+14,
+30
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 1250,
+"price_per_pct_mil": 1150,
+"contract_fee_per_pct": 1200,
+"buy_free_cost": 80550,
+"buy_free_infl_now": 202,
+"buy_free_infl_monthstart": 41,
+"gold_per_infl": 331,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 43,
+"name": "哥亞",
+"region": 3,
+"eco": 3200,
+"mil": 2800,
+"k": 7000,
+"shares_start": [
+[
+14,
+25
+]
+],
+"free_pct": 75,
+"player_pct": 0,
+"price_per_pct_eco": 1600,
+"price_per_pct_mil": 1400,
+"contract_fee_per_pct": 1500,
+"buy_free_cost": 105100,
+"buy_free_infl_now": 262,
+"buy_free_infl_monthstart": 50,
+"gold_per_infl": 337,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 82,
+"name": "漢傑魯馬辰",
+"region": 4,
+"eco": 400,
+"mil": 200,
+"k": 1600,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 200,
+"price_per_pct_mil": 100,
+"contract_fee_per_pct": 150,
+"buy_free_cost": 10050,
+"buy_free_infl_now": 79,
+"buy_free_infl_monthstart": 45,
+"gold_per_infl": 81,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 49,
+"name": "馬尼拉",
+"region": 4,
+"eco": 200,
+"mil": 300,
+"k": 1500,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 100,
+"price_per_pct_mil": 150,
+"contract_fee_per_pct": 125,
+"buy_free_cost": 10025,
+"buy_free_infl_now": 74,
+"buy_free_infl_monthstart": 45,
+"gold_per_infl": 84,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 48,
+"name": "汶萊",
+"region": 4,
+"eco": 500,
+"mil": 400,
+"k": 1900,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 250,
+"price_per_pct_mil": 200,
+"contract_fee_per_pct": 225,
+"buy_free_cost": 20025,
+"buy_free_infl_now": 94,
+"buy_free_infl_monthstart": 65,
+"gold_per_infl": 126,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 93,
+"name": "馬納多",
+"region": 4,
+"eco": 500,
+"mil": 400,
+"k": 1900,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 250,
+"price_per_pct_mil": 200,
+"contract_fee_per_pct": 225,
+"buy_free_cost": 20025,
+"buy_free_infl_now": 94,
+"buy_free_infl_monthstart": 65,
+"gold_per_infl": 126,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 81,
+"name": "吉阿丁",
+"region": 4,
+"eco": 400,
+"mil": 300,
+"k": 1700,
+"shares_start": [
+[
+15,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 200,
+"price_per_pct_mil": 150,
+"contract_fee_per_pct": 175,
+"buy_free_cost": 13525,
+"buy_free_infl_now": 75,
+"buy_free_infl_monthstart": 30,
+"gold_per_infl": 129,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 83,
+"name": "馬加撒",
+"region": 4,
+"eco": 300,
+"mil": 300,
+"k": 1600,
+"shares_start": [
+[
+16,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 150,
+"price_per_pct_mil": 150,
+"contract_fee_per_pct": 150,
+"buy_free_cost": 13500,
+"buy_free_infl_now": 72,
+"buy_free_infl_monthstart": 30,
+"gold_per_infl": 132,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 84,
+"name": "泗水",
+"region": 4,
+"eco": 500,
+"mil": 400,
+"k": 1900,
+"shares_start": [
+[
+16,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 250,
+"price_per_pct_mil": 200,
+"contract_fee_per_pct": 225,
+"buy_free_cost": 16025,
+"buy_free_infl_now": 75,
+"buy_free_infl_monthstart": 28,
+"gold_per_infl": 156,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 52,
+"name": "德爾納特",
+"region": 4,
+"eco": 1800,
+"mil": 1200,
+"k": 4000,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 900,
+"price_per_pct_mil": 600,
+"contract_fee_per_pct": 750,
+"buy_free_cost": 60150,
+"buy_free_infl_now": 200,
+"buy_free_infl_monthstart": 108,
+"gold_per_infl": 195,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 400
+},
+{
+"id": 80,
+"name": "阿鎮",
+"region": 4,
+"eco": 900,
+"mil": 900,
+"k": 2800,
+"shares_start": [
+[
+15,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 450,
+"price_per_pct_mil": 450,
+"contract_fee_per_pct": 450,
+"buy_free_cost": 36000,
+"buy_free_infl_now": 112,
+"buy_free_infl_monthstart": 40,
+"gold_per_infl": 237,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 53,
+"name": "安勃那",
+"region": 4,
+"eco": 2300,
+"mil": 1400,
+"k": 4700,
+"shares_start": [
+[
+16,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 1150,
+"price_per_pct_mil": 700,
+"contract_fee_per_pct": 925,
+"buy_free_cost": 56225,
+"buy_free_infl_now": 187,
+"buy_free_infl_monthstart": 45,
+"gold_per_infl": 242,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 51,
+"name": "巴鄰旁",
+"region": 4,
+"eco": 2400,
+"mil": 2300,
+"k": 5700,
+"shares_start": [
+[
+16,
+10
+],
+[
+15,
+10
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 1200,
+"price_per_pct_mil": 1150,
+"contract_fee_per_pct": 1175,
+"buy_free_cost": 92025,
+"buy_free_infl_now": 227,
+"buy_free_infl_monthstart": 53,
+"gold_per_infl": 329,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 50,
+"name": "雅加達",
+"region": 4,
+"eco": 2800,
+"mil": 2800,
+"k": 6600,
+"shares_start": [
+[
+16,
+40
+]
+],
+"free_pct": 60,
+"player_pct": 0,
+"price_per_pct_eco": 1400,
+"price_per_pct_mil": 1400,
+"contract_fee_per_pct": 1400,
+"buy_free_cost": 84000,
+"buy_free_infl_now": 198,
+"buy_free_infl_monthstart": 34,
+"gold_per_infl": 362,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 47,
+"name": "麻六甲",
+"region": 4,
+"eco": 3000,
+"mil": 2800,
+"k": 6800,
+"shares_start": [
+[
+15,
+60
+]
+],
+"free_pct": 40,
+"player_pct": 0,
+"price_per_pct_eco": 1500,
+"price_per_pct_mil": 1400,
+"contract_fee_per_pct": 1450,
+"buy_free_cost": 56050,
+"buy_free_infl_now": 135,
+"buy_free_infl_monthstart": 15,
+"gold_per_infl": 374,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 85,
+"name": "沂州",
+"region": 5,
+"eco": 1000,
+"mil": 1200,
+"k": 3200,
+"shares_start": [
+[
+23,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 500,
+"price_per_pct_mil": 600,
+"contract_fee_per_pct": 550,
+"buy_free_cost": 47550,
+"buy_free_infl_now": 151,
+"buy_free_infl_monthstart": 53,
+"gold_per_infl": 233,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 60,
+"name": "那霸",
+"region": 5,
+"eco": 1250,
+"mil": 1500,
+"k": 3750,
+"shares_start": [
+[
+17,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 625,
+"price_per_pct_mil": 750,
+"contract_fee_per_pct": 687,
+"buy_free_cost": 59437,
+"buy_free_infl_now": 175,
+"buy_free_infl_monthstart": 59,
+"gold_per_infl": 254,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 58,
+"name": "長崎",
+"region": 5,
+"eco": 2600,
+"mil": 1800,
+"k": 5400,
+"shares_start": [
+[
+17,
+45
+]
+],
+"free_pct": 55,
+"player_pct": 0,
+"price_per_pct_eco": 1300,
+"price_per_pct_mil": 900,
+"contract_fee_per_pct": 1100,
+"buy_free_cost": 49700,
+"buy_free_infl_now": 147,
+"buy_free_infl_monthstart": 24,
+"gold_per_infl": 291,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 59,
+"name": "大阪",
+"region": 5,
+"eco": 2500,
+"mil": 2100,
+"k": 5600,
+"shares_start": [
+[
+17,
+35
+]
+],
+"free_pct": 65,
+"player_pct": 0,
+"price_per_pct_eco": 1250,
+"price_per_pct_mil": 1050,
+"contract_fee_per_pct": 1150,
+"buy_free_cost": 68350,
+"buy_free_infl_now": 181,
+"buy_free_infl_monthstart": 35,
+"gold_per_infl": 316,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 55,
+"name": "泉州",
+"region": 5,
+"eco": 2800,
+"mil": 2500,
+"k": 6300,
+"shares_start": [
+[
+17,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 1400,
+"price_per_pct_mil": 1250,
+"contract_fee_per_pct": 1325,
+"buy_free_cost": 118825,
+"buy_free_infl_now": 299,
+"buy_free_infl_monthstart": 75,
+"gold_per_infl": 318,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 56,
+"name": "澳門",
+"region": 5,
+"eco": 2900,
+"mil": 3000,
+"k": 6900,
+"shares_start": [
+[
+15,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 1450,
+"price_per_pct_mil": 1500,
+"contract_fee_per_pct": 1475,
+"buy_free_cost": 137775,
+"buy_free_infl_now": 327,
+"buy_free_infl_monthstart": 76,
+"gold_per_infl": 342,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 54,
+"name": "杭州",
+"region": 5,
+"eco": 3600,
+"mil": 3800,
+"k": 8400,
+"shares_start": [
+[
+17,
+5
+]
+],
+"free_pct": 95,
+"player_pct": 0,
+"price_per_pct_eco": 1800,
+"price_per_pct_mil": 1900,
+"contract_fee_per_pct": 1850,
+"buy_free_cost": 171050,
+"buy_free_infl_now": 398,
+"buy_free_infl_monthstart": 82,
+"gold_per_infl": 356,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 57,
+"name": "京城",
+"region": 5,
+"eco": 2400,
+"mil": 2700,
+"k": 6100,
+"shares_start": [
+[
+23,
+65
+]
+],
+"free_pct": 35,
+"player_pct": 0,
+"price_per_pct_eco": 1200,
+"price_per_pct_mil": 1350,
+"contract_fee_per_pct": 1275,
+"buy_free_cost": 42075,
+"buy_free_infl_now": 106,
+"buy_free_infl_monthstart": 11,
+"gold_per_infl": 360,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 67,
+"name": "波多韋羅",
+"region": 6,
+"eco": 100,
+"mil": 200,
+"k": 1300,
+"shares_start": [
+[
+19,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 50,
+"price_per_pct_mil": 100,
+"contract_fee_per_pct": 75,
+"buy_free_cost": 4525,
+"buy_free_infl_now": 57,
+"buy_free_infl_monthstart": 10,
+"gold_per_infl": 68,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 71,
+"name": "卡恩內",
+"region": 6,
+"eco": 300,
+"mil": 200,
+"k": 1500,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 150,
+"price_per_pct_mil": 100,
+"contract_fee_per_pct": 125,
+"buy_free_cost": 10025,
+"buy_free_infl_now": 74,
+"buy_free_infl_monthstart": 45,
+"gold_per_infl": 84,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 70,
+"name": "特盧希優",
+"region": 6,
+"eco": 400,
+"mil": 300,
+"k": 1700,
+"shares_start": [
+[
+19,
+25
+]
+],
+"free_pct": 75,
+"player_pct": 0,
+"price_per_pct_eco": 200,
+"price_per_pct_mil": 150,
+"contract_fee_per_pct": 175,
+"buy_free_cost": 11275,
+"buy_free_infl_now": 62,
+"buy_free_infl_monthstart": 21,
+"gold_per_infl": 136,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 69,
+"name": "伯南布哥",
+"region": 6,
+"eco": 700,
+"mil": 900,
+"k": 2600,
+"shares_start": [],
+"free_pct": 100,
+"player_pct": 0,
+"price_per_pct_eco": 350,
+"price_per_pct_mil": 450,
+"contract_fee_per_pct": 400,
+"buy_free_cost": 35050,
+"buy_free_infl_now": 129,
+"buy_free_infl_monthstart": 85,
+"gold_per_infl": 164,
+"invest_actions": 6,
+"monopoly_after": true,
+"pump_gold_per_infl": 200
+},
+{
+"id": 64,
+"name": "牙買加",
+"region": 6,
+"eco": 800,
+"mil": 500,
+"k": 2300,
+"shares_start": [
+[
+18,
+15
+],
+[
+19,
+10
+]
+],
+"free_pct": 75,
+"player_pct": 0,
+"price_per_pct_eco": 400,
+"price_per_pct_mil": 250,
+"contract_fee_per_pct": 325,
+"buy_free_cost": 18825,
+"buy_free_infl_now": 86,
+"buy_free_infl_monthstart": 27,
+"gold_per_infl": 167,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 68,
+"name": "馬拉開波",
+"region": 6,
+"eco": 900,
+"mil": 700,
+"k": 2600,
+"shares_start": [
+[
+19,
+10
+]
+],
+"free_pct": 90,
+"player_pct": 0,
+"price_per_pct_eco": 450,
+"price_per_pct_mil": 350,
+"contract_fee_per_pct": 400,
+"buy_free_cost": 31550,
+"buy_free_infl_now": 116,
+"buy_free_infl_monthstart": 42,
+"gold_per_infl": 200,
+"invest_actions": 6,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 63,
+"name": "聖約翰",
+"region": 6,
+"eco": 700,
+"mil": 800,
+"k": 2500,
+"shares_start": [
+[
+18,
+20
+]
+],
+"free_pct": 80,
+"player_pct": 0,
+"price_per_pct_eco": 350,
+"price_per_pct_mil": 400,
+"contract_fee_per_pct": 375,
+"buy_free_cost": 28025,
+"buy_free_infl_now": 99,
+"buy_free_infl_monthstart": 34,
+"gold_per_infl": 211,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 62,
+"name": "聖多明尼加",
+"region": 6,
+"eco": 900,
+"mil": 700,
+"k": 2600,
+"shares_start": [
+[
+18,
+30
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 450,
+"price_per_pct_mil": 350,
+"contract_fee_per_pct": 400,
+"buy_free_cost": 24550,
+"buy_free_infl_now": 90,
+"buy_free_infl_monthstart": 26,
+"gold_per_infl": 212,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 66,
+"name": "美利達",
+"region": 6,
+"eco": 1400,
+"mil": 900,
+"k": 3300,
+"shares_start": [
+[
+19,
+30
+]
+],
+"free_pct": 70,
+"player_pct": 0,
+"price_per_pct_eco": 700,
+"price_per_pct_mil": 450,
+"contract_fee_per_pct": 575,
+"buy_free_cost": 31625,
+"buy_free_infl_now": 114,
+"buy_free_infl_monthstart": 29,
+"gold_per_infl": 221,
+"invest_actions": 5,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 61,
+"name": "哈瓦那",
+"region": 6,
+"eco": 1200,
+"mil": 1000,
+"k": 3200,
+"shares_start": [
+[
+18,
+50
+]
+],
+"free_pct": 50,
+"player_pct": 0,
+"price_per_pct_eco": 600,
+"price_per_pct_mil": 500,
+"contract_fee_per_pct": 550,
+"buy_free_cost": 25050,
+"buy_free_infl_now": 79,
+"buy_free_infl_monthstart": 15,
+"gold_per_infl": 266,
+"invest_actions": 4,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+},
+{
+"id": 65,
+"name": "委拉克路斯",
+"region": 6,
+"eco": 2300,
+"mil": 2500,
+"k": 5800,
+"shares_start": [
+[
+19,
+60
+]
+],
+"free_pct": 40,
+"player_pct": 0,
+"price_per_pct_eco": 1150,
+"price_per_pct_mil": 1250,
+"contract_fee_per_pct": 1200,
+"buy_free_cost": 46050,
+"buy_free_infl_now": 115,
+"buy_free_infl_monthstart": 15,
+"gold_per_infl": 354,
+"invest_actions": 3,
+"monopoly_after": false,
+"pump_gold_per_infl": null
+}
+]
+}
