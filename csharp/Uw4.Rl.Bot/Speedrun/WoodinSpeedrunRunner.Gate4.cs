@@ -595,7 +595,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool huntDryHere = _nwHuntFailTown == town && _nwHuntFails >= 2;
         bool wantHunt = target >= 0 && !huntDryHere && !need187BeforeWar19 && !willInvest && (needBattleToDeclare || finishCap || needBattleToOpen || tfTotal <= 6 || SpeedrunFlags.P8HuntAggr);
 
-        if (SpeedrunFlags.NewWorldSiegeOpen && healthy && needBattleToOpen && !willInvest && !need187BeforeWar19)
+        if (SpeedrunFlags.NewWorldSiegeOpen && healthy && (needBattleToOpen || (SpeedrunFlags.P8SiegeEager && caribLocked && warChest)) && !willInvest && !need187BeforeWar19)
         {
             int siegeO = PickNewWorldSiegeTarget(town, maxMil: 9000, onlyForce: tf, allowShared: true);
             if (siegeO >= 0)

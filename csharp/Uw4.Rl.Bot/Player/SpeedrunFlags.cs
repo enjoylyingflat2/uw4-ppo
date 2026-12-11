@@ -53,6 +53,10 @@ public static class SpeedrunFlags
     /// (Core NpcFleetRules.TownCaptured), so the port can then be squeezed by investing; a hunt only takes 2%. Shared ports count.
     /// Default off (= v10f).</summary>
     public static readonly bool NewWorldSiegeOpen = Env("UW4SR_P8_SIEGE_OPEN") == "1";
+    /// <summary>UW4SR_P8_SIEGE_EAGER=1 (R38): with P8_SIEGE_OPEN, siege a locked Caribbean port of the target force as soon as
+    /// we are not squeezing this visit, instead of only when every remaining port is locked. Rich s1 left Jamaica (44% #18, locked)
+    /// until d2141 while the capital sat at its floor for ~60 days.</summary>
+    public static readonly bool P8SiegeEager = Env("UW4SR_P8_SIEGE_EAGER") == "1";
 
     /// <summary>UW4SR_ATL_DIRECT=1 (R30): in P8, sail straight from Europe/West Africa to St John's #63 when the fleet's supply
     /// (at current crew) covers 1.3x the estimated leg + 4 days, the way the owner went Nantes -> St John's in 26 days. The default
