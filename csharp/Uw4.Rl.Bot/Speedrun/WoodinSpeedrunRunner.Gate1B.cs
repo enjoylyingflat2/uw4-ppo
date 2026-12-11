@@ -202,9 +202,13 @@ public sealed partial class WoodinSpeedrunRunner
         // Gate 4 跨大西洋與卡恩內/伯南布哥長段開啟 CommitLeg（避免水糧被 need+1 提前折返卡死千天）
         if (_phase >= 8 && (W.PlayerFleetDepartureTownId is 32 or 71 or 69 || _nav.Destination?.TownId is 71 or 69))
             _nav.CommitLeg = true;
-        // NAV_FIX: same leg turned back twice in 60 days for supply -> commit to it (PortManager rule; ~540 days/run lost to turn-back loops)
+        // NAV_FIX: same leg turned back twice in 60 days for supply -> commit to it, but only when the supplies cover it at the
+        // long-run speed (PortManager: sailable >= need + 2). A leg that is short even then just sails farther before the same turn-back.
         if (SpeedrunFlags.NavFix && _nav.Destination?.TownId is int dT && _nav.RecentTurnBacks(W.PlayerFleetDepartureTownId, dT, 60) >= 2)
-            _nav.CommitLeg = true;
+        {
+            (int fx, int fy) = _nav.FleetPos();
+            if (_nav.SailableDays() >= _nav.EstimateDays(fx, fy, dT, longRun: true) + 2) _nav.CommitLeg = true;
+        }
 
         // 只攔截「目的地為敵對獨佔港」（若正顯式攻打該港 _combat.SiegeTown == dstT 則放行！杜絕誤攔攻城！）
         if (_nav.Destination?.TownId is int dstT && IsHostileExclusiveTown(dstT) && _combat.SiegeTown != dstT)

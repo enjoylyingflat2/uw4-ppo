@@ -204,7 +204,7 @@ public sealed partial class SeaNavigator
     }
 
     /// <summary>從目前位置到港的估計航行天數（直線 × 1.35 繞路係數 ÷ 估計航速）。</summary>
-    public double EstimateDays(int fromX, int fromY, int town)
+    public double EstimateDays(int fromX, int fromY, int town, bool longRun = false)
     {
         TownStatic st = W.TownStatics[town];
         double d;
@@ -218,7 +218,7 @@ public sealed partial class SeaNavigator
         {
             d = PassMap.PixelDistance(fromX, fromY, st.SeaEntryX, st.SeaEntryY) * 1.5;
         }
-        return d / Math.Max(20, Math.Max(PixelsPerDay, LongPixelsPerDay * 0.9));
+        return d / Math.Max(20, longRun ? LongPixelsPerDay : Math.Max(PixelsPerDay, LongPixelsPerDay * 0.9));
     }
 
     /// <summary>Phase 3.7：這一段堅持走完（只在可航行 ≤ 4 天或估計明顯不夠時才緊急改道）；SetDestination 會清掉。</summary>
@@ -1023,6 +1023,9 @@ public sealed partial class SeaNavigator
             if (Destination?.TownId is int dt0 && (W.Towns[dt0].FacilityBitmask & 4u) != 0) return;
             int yard = NearestKnownTown(x, y, -1, needShipyard: true);
             if (yard >= 0 && EstimateDays(x, y, yard) <= Math.Max(3, days - 2)) nearest = yard;
+            // NAV_FIX: no shipyard in reach -> a port that cannot repair only starts a dock/depart loop
+            // (P5 Africa: 綠角／開普敦 without a shipyard, thousands of days at hull < 30%). Keep the planned leg.
+            else if (Uw4.Bot.Player.SpeedrunFlags.NavFix) return;
         }
         if (nearest < 0 || nearest == Destination?.TownId) return;
         double nd = EstimateDays(x, y, nearest);
