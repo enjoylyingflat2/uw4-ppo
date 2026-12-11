@@ -97,6 +97,14 @@ public static class SpeedrunFlags
     /// sails home to Basra in long legs. Default off.</summary>
     public static readonly bool LateFix = Env("UW4SR_LATE_FIX") == "1";
 
+    /// <summary>UW4SR_NAVAL_FIX=1, P2 battles only (Saeki; in P6/P7 it cost 60-84 days) (docs/claude_line/AD_佐伯一戰.md): an enemy stack that sits
+    /// still (a fleet docked at a pier, Saeki at Manila/Macau) is shot from anchor just outside its heavy guns (their range + 6,
+    /// 77px for Saeki) instead of the 84px orbit that drifted past the 192px battle boundary (Core: our retreat). Default off.</summary>
+    public static readonly bool NavalFix = Env("UW4SR_NAVAL_FIX") == "1";
+
+    /// <summary>UW4SR_NAVAL_STATION=N: NAVAL_FIX station distance in px (0 = default, the enemy heavy-gun range + 6).</summary>
+    public static readonly int NavalStation = int.TryParse(Env("UW4SR_NAVAL_STATION"), out int ns) ? ns : 0;
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 

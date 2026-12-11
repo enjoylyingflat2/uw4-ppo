@@ -130,6 +130,8 @@ public sealed class NavalBattleController
         _orbitSide = 1;
         _captureLogged = false;
         _evadeUntil = 0;
+        _targetTrack.Clear();
+        _station = null;
     }
 
     public PlayerAction NextAction(NavalBattleViewState? view)
@@ -219,7 +221,9 @@ public sealed class NavalBattleController
             && (V2 ? trueEnemyFlag == null || HullRatio(trueEnemyFlag) > 0.5 || _battleSteps > StalemateSteps + 900
                    : HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300))
             && !(EarlyBattle && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && Power(mine) >= Power(enemies) * 2
-                 && trueEnemyFlag != null && HullRatio(trueEnemyFlag) <= 0.75 && _bs.PlayerFleet.Fatigue < 40))
+                 && trueEnemyFlag != null && HullRatio(trueEnemyFlag) <= 0.75 && _bs.PlayerFleet.Fatigue < 40)
+            // NAVAL_FIX station fight: the escorts soak the shells first, so the flagship's hull says nothing; keep going while we are fine
+            && !(_station != null && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && _bs.PlayerFleet.Fatigue < 40))
         {
             if (!PureRapidKite && me.SailorCount >= enemyFlag0.SailorCount * 1.25 && me.SailorCount >= 80 && HullRatio(me) >= 0.5 && enemyFlag0.ShipTypeId is < 34 or > 37)
                 _boardFlag = true;
@@ -339,6 +343,14 @@ public sealed class NavalBattleController
             {
                 heading = toward;
             }
+            else if (StationFight && !PureRapidKite && kiteSnipe && wipeEscort == null && !captureCharge
+                     && StationHeading(sail, w, me, mine, trueEnemyFlag!, enemies, out PlayerAction? anchorAct) is int sth)
+            {
+                if (anchorAct != null) return anchorAct;
+                heading = sth;
+                if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh3) heading = unh3;
+                GunOrbitSteps++;
+            }
             else if (V2)
             {
                 heading = V2Heading(sail, w, me, mine, enemies, target);
@@ -381,6 +393,8 @@ public sealed class NavalBattleController
             heading = LockedFleeHeading(sail, mx, my2, ex, ey, retreatThreats);
         }
 
+        // NAVAL_FIX anchors only in StationHeading: any other branch weighs anchor first
+        if ((w.PlayerFleetNavControlFlags & 2) != 0) return new ToggleAnchor(false);
         // 調帆（海戰中也照風向；最多連調 8 次）
         if (_trims < 8)
         {
@@ -432,6 +446,9 @@ public sealed class NavalBattleController
     /// chase (d224-268). Without the hull and fatigue terms a 467-hull ship we could not dent held s11 for 2,400 steps and the
     /// fleet ran out of fatigue on the next leg.</summary>
     public bool EarlyBattle { get; set; }
+
+    /// <summary>NAVAL_FIX (set by the runner for P2, Saeki): shoot a still heavy-gun stack from anchor (StationHeading).</summary>
+    public bool StationFight { get; set; }
 
     private double Engage => PureRapidKite ? SpeedrunFlags.P8Engage : 1.8;
 
@@ -505,6 +522,110 @@ public sealed class NavalBattleController
     }
 
     private int _evadeHeading, _evadeUntil;
+
+    private readonly Queue<(int X, int Y)> _targetTrack = new();
+    private (int X, int Y)? _station;
+    private (int X, int Y) _stationFor;
+
+    /// <summary>NAVAL_FIX: a still enemy flagship (moved at most ~6px in the last 30 steps). A fleet docked at a pier barely moves
+    /// in battle and its escorts follow its trail, so all five ships sit on one pixel (s31 Saeki at Manila: (33416,8392) +-20px
+    /// for 390 steps). Our 84px orbit around that spot ran wide (ring 68-190px, half of it over land) until the enemy flagship
+    /// was 192px off on one axis: Core then ends the battle as our retreat (NavalBattleRules.Retreat.cs CheckBoundary, Side 2
+    /// flagship out and not panicked -> Retreat).</summary>
+    private bool TargetStill(int tx, int ty)
+    {
+        _targetTrack.Enqueue((tx, ty));
+        if (_targetTrack.Count > 30) _targetTrack.Dequeue();
+        (int ox, int oy) = _targetTrack.Peek();
+        return PassMap.PixelDistance(tx, ty, ox, oy) <= 2 + _targetTrack.Count * 0.15;
+    }
+
+    /// <summary>NAVAL_FIX: shoot a still enemy stack from anchor, just outside its heavy guns and inside ours. Saeki's #4/#2 reach
+    /// 71px (base 70 + gunner 126/75), our rapid-fire 86-99px; a #1 (98px) hits for only ~4. Anchored (ToggleAnchor; Core's
+    /// BattleManualTick skips the move) the fleet can't drift out to the 192px boundary. Shell scatter is +-0.375 x distance per
+    /// axis (NavalBattleRules.EmitShell), so at 77px about 1 shell in 9 lands on the stack. Weigh anchor when an enemy comes
+    /// within its heavy-gun range of one of our ships, the target leaves our flagship's broadside arc or it drifts off; otherwise
+    /// sail to a station on that circle (A* when far, OrbitHeading on the circle). Null = not this case (old tactics).</summary>
+    private int? StationHeading(SailingRules sail, World w, BattleShipView me, List<BattleShipView> mine, BattleShipView t,
+        List<BattleShipView> enemies, out PlayerAction? act)
+    {
+        act = null;
+        int mx = (int)me.FineX, my = (int)me.FineY, tx = (int)t.FineX, ty = (int)t.FineY;
+        bool anchored = (w.PlayerFleetNavControlFlags & 2) != 0;
+        int safe = enemies.Max(e => GunRange(w, e));
+        int r = SpeedrunFlags.NavalStation > 0 ? SpeedrunFlags.NavalStation : safe + 6;
+        // only a heavy-gun stack we outrange (no heavy gun: the old orbit is safe; anchoring at 38px off a 500-hull hulk let it touch us)
+        if (!TargetStill(tx, ty) || safe < 40 || r > MyRange(w) - 4)
+        {
+            _station = null;
+            if (anchored) act = new ToggleAnchor(false);
+            return anchored ? 0 : null;
+        }
+        double gap = mine.Min(s => enemies.Min(e => PassMap.PixelDistance((int)s.FineX, (int)s.FineY, (int)e.FineX, (int)e.FineY)));
+        double d = PassMap.PixelDistance(mx, my, tx, ty);
+        int rel = (sail.DirectionTo(mx, my, tx, ty) - me.Heading) & 255;
+        bool Broad(int m) => rel >= 32 + m && rel <= 96 - m || rel >= 160 + m && rel <= 224 - m;
+        if (anchored)
+        {
+            act = gap < safe + 1 || d > r + 14 || !Broad(2) ? new ToggleAnchor(false) : new SailStep(1);
+            return 0;
+        }
+        if (gap >= safe + 2 && d <= r + 8 && Broad(8))
+        {
+            if (_log.Count < 20000) _log.Add($"[海戰] NAVAL_FIX 第 {_battleSteps} 步 下錨：距敵旗艦 {d:F0}、舷側角 {rel}、最近敵我距 {gap:F0}（敵重砲射程 {safe}）");
+            act = new ToggleAnchor(true);
+            return 0;
+        }
+        // boarding contact starts at about 16px (ShipsInContact): step off anything closer than 30 (the battle opens at 16-47px)
+        BattleShipView? close = enemies.MinBy(e => PassMap.PixelDistance(mx, my, (int)e.FineX, (int)e.FineY));
+        if (close != null && PassMap.PixelDistance(mx, my, (int)close.FineX, (int)close.FineY) < 30)
+            return FleeHeading(sail, mx, my, sail.DirectionTo((int)close.FineX, (int)close.FineY, mx, my));
+        int h;
+        if (Math.Abs(d - r) <= 20) h = OrbitHeading(sail, mx, my, tx, ty, r, band: 4);
+        else
+        {
+            if (_station == null || PassMap.PixelDistance(tx, ty, _stationFor.X, _stationFor.Y) > 10)
+            {
+                _station = PickStation(sail, mx, my, tx, ty, r);
+                _stationFor = (tx, ty);
+                if (_log.Count < 20000) _log.Add($"[海戰] NAVAL_FIX 敵旗艦停在 ({tx},{ty}) → 站位 {(_station is { } s ? $"({s.X},{s.Y})" : "找不到")}（距 {r}）");
+            }
+            if (_station is not { } st) return null;
+            h = PatrolHeading(sail, mx, my, tx, ty, st.X, st.Y, r - 6, r + 8);
+        }
+        // never sail into their guns: a heading whose point 24px ahead is inside r - 20 of an enemy turns straight away from it
+        int ax = mx + sail.Dir(h) * 24 / 256, ay = my - sail.Dir((h + 64) & 255) * 24 / 256;
+        if (enemies.FirstOrDefault(e => PassMap.PixelDistance(ax, ay, (int)e.FineX, (int)e.FineY) < r - 20) is { } near)
+            h = FleeHeading(sail, mx, my, sail.DirectionTo((int)near.FineX, (int)near.FineY, mx, my));
+        return h;
+    }
+
+    /// <summary>Station: the open-water spot r px from the target (32 bearings) with room to patrol around it, nearest to us.</summary>
+    private static (int X, int Y)? PickStation(SailingRules sail, int mx, int my, int tx, int ty, int r)
+    {
+        PassMap map = PassMap.Shared(sail);
+        (int X, int Y)? best = null;
+        double bestS = double.MinValue;
+        for (int k = 0; k < 32; k++)
+        {
+            int h = k * 8;
+            int px = tx + sail.Dir(h) * r / 256, py = ty - sail.Dir((h + 64) & 255) * r / 256;
+            int open = 0;
+            for (int a = 0; a < 8; a++)
+            {
+                int ah = a * 32;
+                if (map.LineClear((px, py), (px + sail.Dir(ah) * 24 / 256, py - sail.Dir((ah + 64) & 255) * 24 / 256))) open++;
+            }
+            if (open < 6) continue;
+            double s = open - PassMap.PixelDistance(mx, my, px, py) / 40.0;
+            if (s > bestS)
+            {
+                bestS = s;
+                best = (px, py);
+            }
+        }
+        return best;
+    }
 
     private int EvadeHeading(SailingRules sail, World w, BattleShipView me, BattleShipView threat, double worst)
     {
@@ -768,7 +889,7 @@ public sealed class NavalBattleController
     /// 在射擊點附近時，從「舷側對得到港口」的航向（與港口方位夾 ±36..±96）裡挑：估計船速高、不把船帶離射擊點、前方 30 像素不撞陸，
     /// 離港 &lt; 32 像素偏好拉開、&gt; 50 像素偏好靠近。第一版固定 ±64 來回，逆風那一舷走不動、被風推出 192 像素邊界判撤退。
     /// </summary>
-    private int PatrolHeading(SailingRules sail, int x, int y, int cx, int cy, int sx, int sy)
+    private int PatrolHeading(SailingRules sail, int x, int y, int cx, int cy, int sx, int sy, int near = 32, int far = 50)
     {
         PassMap map = PassMap.Shared(sail);
         double d = PassMap.PixelDistance(x, y, cx, cy);
@@ -812,8 +933,8 @@ public sealed class NavalBattleController
                 double hx = sail.Dir(h) / 256.0, hy = -sail.Dir((h + 64) & 255) / 256.0;
                 double away = hx * ax + hy * ay;
                 double sc = v - (ds > 12 ? away * ds / 18 : 0);
-                if (d < 32 && off < 64) sc -= 0.6;
-                if (d > 50 && off > 64) sc -= 0.6;
+                if (d < near && off < 64) sc -= 0.6;
+                if (d > far && off > 64) sc -= 0.6;
                 if (sign == _patrolSide) sc += 0.08;
                 if (sc > bestS)
                 {
