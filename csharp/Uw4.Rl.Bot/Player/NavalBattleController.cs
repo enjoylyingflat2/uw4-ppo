@@ -194,10 +194,11 @@ public sealed class NavalBattleController
             _boardFlag = boardable && !kiteDominant;
             if (V2)
             {
-                // NAVAL_V2: fight only a kite we can hold outside the enemy flagship's guns; never board.
+                // NAVAL_V2: never board; fight a kite (or a 1.8x edge) when our flagship outranges the enemy flagship.
                 boardable = false;
                 _boardFlag = false;
-                _fight = !preserveStores && kiteDominant && (trueEnemyFlag == null || MyRange(w) >= DangerRadius(w, trueEnemyFlag) + 2);
+                _fight = !preserveStores && (kiteDominant || (my >= en * 1.8 && HullRatio(me) > 0.6))
+                         && (trueEnemyFlag == null || MyRange(w) >= GunRange(w, trueEnemyFlag) + 2);
             }
             if (kiteDominant) _bs.P41.Add("battle.kitedom");
             if (!_fight.Value && en >= my * 1.5) LastDangerDay = _bs.ElapsedDays;
@@ -210,7 +211,9 @@ public sealed class NavalBattleController
         bool soloOutnumbered = !Phase42Flags.NoEscape42 && _battleSteps > 600 && mine.Count == 1 && enemies.Count >= 2 && HullRatio(me) < 0.8;
         // Phase 4.2d：迎戰僵持破局——打了 1,200 步敵旗艦耐久仍在 50% 以上（華梅種子 1 打 2,200 步把疲勞燒到 100 斷糧），
         // 水手占優就改接舷快結，否則撤退保糧。
-        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > StalemateSteps && (HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300)))
+        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > StalemateSteps
+            && (V2 ? trueEnemyFlag == null || HullRatio(trueEnemyFlag) > 0.5 || _battleSteps > StalemateSteps + 900
+                   : HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300)))
         {
             if (!PureRapidKite && me.SailorCount >= enemyFlag0.SailorCount * 1.25 && me.SailorCount >= 80 && HullRatio(me) >= 0.5 && enemyFlag0.ShipTypeId is < 34 or > 37)
                 _boardFlag = true;
@@ -226,9 +229,11 @@ public sealed class NavalBattleController
             if (_log.Count < 20000) _log.Add($"[海戰] 旗艦耐久 {me.Durability}/{me.MaxDurability}、水手 {me.SailorCount} → 改撤退");
         }
 
-        // NAVAL_V2: a ship under 40% hull while the enemy flagship still has 40%+ -> leave before we lose it (a sunk rapid ship = 200-400 days).
-        if (V2 && _fight == true && !_escortFight && trueEnemyFlag != null && HullRatio(trueEnemyFlag) > 0.4
-            && mine.FirstOrDefault(s => HullRatio(s) < 0.4) is { } hurt)
+        // NAVAL_V2: a rapid-fire ship under 40% hull while the enemy flagship still has 35%+ -> leave before we lose it
+        // (a sunk rapid ship = 200-400 days); other escorts may take damage, and a nearly dead flagship is finished.
+        // Known gap: the retreat takes 100-250 frames under fire, so a ship already at 5-9 hull often sinks anyway (s11 d3665, s18 d4804).
+        if (V2 && _fight == true && !_escortFight && trueEnemyFlag != null && HullRatio(trueEnemyFlag) > 0.35
+            && mine.FirstOrDefault(s => CannonIdOf(s.ShipSlot) == 5 && HullRatio(s) < 0.4) is { } hurt)
         {
             _fight = false;
             if (_log.Count < 20000) _log.Add($"[海戰] NAVAL_V2 我方 #{hurt.MobileSlot} 耐久 {hurt.Durability}/{hurt.MaxDurability}、敵旗艦 {trueEnemyFlag.Durability}/{trueEnemyFlag.MaxDurability} → 撤退保船");
@@ -425,17 +430,26 @@ public sealed class NavalBattleController
         return EffRange(CannonRange(flag), _bs.Queries.For(w).Ability.GetRoleStat(9, 6, 0));
     }
 
-    /// <summary>NAVAL_V2 distance to keep from an enemy ship. Heavy shells (power >= 3: #2/#3/#4/#5) -> its effective range
-    /// (fleet commander is the gunner) + 8. #1 (power 2, range 99-100) can't be outranged and hits for ~10, so only the
-    /// contact reach that starts boarding (about 16px, NavalBattleRules.Contact.cs) gets a wide margin.</summary>
-    private int DangerRadius(World w, BattleShipView e)
+    /// <summary>Effective range of an enemy's heavy gun (power >= 3: #2/#3/#4/#5; its fleet commander is the gunner), 0 for #1
+    /// (power 2, range 99-100: can't be outranged, ~10 per hit).</summary>
+    private int GunRange(World w, BattleShipView e)
     {
         int cid = CannonIdOf(e.ShipSlot);
         var spec = _bs.Data.Texts.Battle.CannonSpecs.FirstOrDefault(c => c.CannonId == cid);
-        if (spec == null || spec.BasePower < 3) return 34;
+        if (spec == null || spec.BasePower < 3) return 0;
         int cmd = e.FleetId < w.Fleets.Length ? w.Fleets[e.FleetId].CommanderPersonId : Uw4Constants.NO_PERSON;
         int ab = cmd < w.Persons.Length ? _bs.Queries.For(w).Ability.GetPersonStat(cmd, 6, 24, 0) : 0;
-        return EffRange(spec.BaseRange, ab) + 8;
+        return EffRange(spec.BaseRange, ab);
+    }
+
+    /// <summary>NAVAL_V2 distance to keep from an enemy ship. Everyone: 40 (contact/boarding starts at ~16px, Loop.cs:631).
+    /// The target (enemy flagship): 58, just outside where a #3 ship stops chasing bow-on and starts circling broadside
+    /// (0.8 x base range = 56, NpcAi.cs:243-255). Other heavy guns: their range - 8 (shells at the edge scatter +-27px).</summary>
+    private int DangerRadius(World w, BattleShipView e, BattleShipView target)
+    {
+        int g = GunRange(w, e);
+        if (e == target && ((e.BattleFlags & 1) != 0 || HullRatio(e) < 0.25)) return 40;
+        return g == 0 ? 40 : e == target ? Math.Max(40, g * 4 / 5) : Math.Max(40, g - 8);
     }
 
     /// <summary>NAVAL_V2 kite: if any enemy is inside its danger radius of any of our ships, open the range: 92 (of 256) off the line
@@ -448,7 +462,7 @@ public sealed class NavalBattleController
         double worst = 0;
         foreach (BattleShipView e in enemies)
         {
-            int r = DangerRadius(w, e);
+            int r = DangerRadius(w, e, target);
             foreach (BattleShipView s in mine)
             {
                 // Distance only. Ignoring heavy guns that chase bow-on (they can't broadside) let them close on the trailing
@@ -459,9 +473,12 @@ public sealed class NavalBattleController
         }
         if (threat == null)
         {
-            int tr = DangerRadius(w, target);
-            // heavy gun: 5px outside its danger radius (13 outside its range); #1 (radius 34, can't be outranged): just inside our range
-            int orbit = tr > 34 ? Math.Min(tr + 5, MyRange(w) - 2) : MyRange(w) - 6;
+            // commit to the flagship kill: orbit at the edge of its heavy gun (scatter there is +-27px, mostly a miss) and well
+            // inside ours (the round-1 orbit at range+13 hit a chasing flagship so rarely that 12-18 battles a run hit the stalemate)
+            // a panicked (hull < 1/4) target runs from us, and past 192px it escapes with no victory (Retreat.cs:29-87): close in
+            int tg = GunRange(w, target);
+            int orbit = (target.BattleFlags & 1) != 0 || HullRatio(target) < 0.25 ? 48
+                : tg > 0 ? Math.Min(tg - 2, MyRange(w) - 4) : MyRange(w) - 10;
             return OrbitHeading(sail, mx, my, (int)target.FineX, (int)target.FineY, orbit, band: 3);
         }
         _bs.P41.Add("battle.v2evade");
@@ -484,6 +501,9 @@ public sealed class NavalBattleController
         // Always fleeing straight never shoots: s14 went 30 -> 4 wins, P8 1,850 -> 4,500+ days (stalemate retreats).
         double Opening(int h) => _nav.EstimateSpeed(h, mx, my) * Math.Cos(SeaNavigator.SignedAngle(h - away) * Math.PI / 128);
         int flee = FleeHeading(sail, mx, my, away);
+        // Tried: turn broadside whenever fleeing opens the range at under half our best speed (s11 d3663 crawled away 27-36px
+        // from the enemy flagship for 240 steps without shooting it). Worse: 2 seeds went 33-43 -> 93-106 battles, contact
+        // frames 127-190 -> 377-452, 4 sunk + 9 captured. Staying close to shoot back invites boarding.
         if (worst < -15) return flee;
         double fleeV = Opening(flee);
         PassMap map = PassMap.Shared(sail);

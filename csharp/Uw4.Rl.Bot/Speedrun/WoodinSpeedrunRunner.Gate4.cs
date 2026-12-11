@@ -296,7 +296,7 @@ public sealed partial class WoodinSpeedrunRunner
                 else if (chainWhy.StartsWith("gate")) orders.Add(NewOrder(town, OrderKind.EnterFacility, "#187 chain Veracruz gate ruin 20", facilityId: 11));
                 // "enter" steps (E97 / E121) need a fresh town entry: leave and come back
             }
-            int hop = town == chainTown ? NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray()) : chainTown;
+            int hop = town == chainTown ? NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).DefaultIfEmpty(town).ToArray()) : chainTown;
             if (town == chainTown && !chainWhy.StartsWith("enter") && !(SpeedrunFlags.KnifeSheath && chainWhy == "tavern E187"))
                 hop = Chain187NextTownAfter(chainWhy, hop);
             hop = RouteNewWorldStep(town, hop);
@@ -375,7 +375,7 @@ public sealed partial class WoodinSpeedrunRunner
             // ECON: nearest by sailing route, skipping angry ports (their shipyard is shut after a siege)
             int repYard = econ
                 ? yards.Where(t => (W.Towns[t].TownFlags & 4) == 0).OrderBy(t => RouteDistance.Pixels(W, _bs.Data.Texts.SailRoutes, town, t)).DefaultIfEmpty(-1).First()
-                : NearestOwnedOrAnyTown(yards);
+                : yards.Length > 0 ? NearestOwnedOrAnyTown(yards) : -1; // NearestOwnedOrAnyTown throws on an empty list (most likely the NAVAL_V2-alone Colab crash: non-econ path, no open yard)
             if (repYard >= 0 && repYard != town)
             {
                 int repHop = RouteNewWorldStep(town, repYard);
@@ -856,7 +856,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (nextEx < 0)
             {
                 int[] regionPool = exInNs ? NorthSeaTowns : (exInAf ? AfricaTowns : NorthSeaTowns);
-                nextEx = NearestOwnedOrAnyTown(regionPool.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray());
+                nextEx = NearestOwnedOrAnyTown(regionPool.Where(t => t != town && !IsHostileExclusiveTown(t)).DefaultIfEmpty(town).ToArray());
             }
             if (inNs && exInNs) nextEx = RouteNorthSeaStep(town, nextEx);
             else if (inAf && exInAf) nextEx = RouteAfricaStep(town, nextEx);
