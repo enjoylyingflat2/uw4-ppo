@@ -29,6 +29,9 @@ public static class SpeedrunFlags
     /// (no E188 Portobelo round trip), then enters the Veracruz gate in the same stop (ruin 20; E121 fires on the way back to the street).</summary>
     public static readonly bool KnifeSheath = Env("UW4SR_KNIFE") == "1";
 
+    /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
+    public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;

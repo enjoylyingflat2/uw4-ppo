@@ -200,6 +200,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             _inTitle = false;
         }
 
+        if (SpeedrunFlags.StartGold > 0) W.Forces[W.PlayerForceId].TreasuryGold = SpeedrunFlags.StartGold; // diagnostic only
         _ui = new UiDriver(_bs, _log);
         _nav = new SeaNavigator(_bs, _bs.Queries, _log);
         _planner = new TradePlanner(_bs, _nav, _cfg.Seed);
