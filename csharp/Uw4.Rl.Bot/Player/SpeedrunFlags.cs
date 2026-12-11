@@ -68,6 +68,11 @@ public static class SpeedrunFlags
     /// <summary>R31: gold at which a normal-money P8 run strikes #19 in stages (port by port) instead of waiting for the whole
     /// squeeze cost, which grows with #19 and is never caught at ~1,100 gold a day; 0 keeps the old all-at-once war chest.</summary>
     public static readonly long P8Stage = long.TryParse(Env("UW4SR_P8_STAGE"), out long ps) ? ps : 0;
+    /// <summary>R32: before crossing to the New World, trade a North Sea 2-port loop until gold reaches this (0 = off).</summary>
+    public static readonly long P8Earn = long.TryParse(Env("UW4SR_P8_EARN"), out long pe) ? pe : 0;
+    public static readonly int P8EarnMaxDays = int.TryParse(Env("UW4SR_P8_EARN_MAXD"), out int pem) ? pem : 900;
+    /// <summary>R32: squeeze a New World force's shares in any non-New-World port we stand in (stops the 71-69-Cape Verde bounce).</summary>
+    public static readonly bool P8Fix = Env("UW4SR_P8_FIX") == "1";
     /// <summary>R31: P7 anti-stall (Iberia trade never targets a North Sea port; war allowed when the North Sea has no free share).</summary>
     public static readonly bool P7Unstick = Env("UW4SR_P7_UNSTICK") == "1";
     public static readonly bool P5Dbg = Env("UW4SR_P5_DBG") == "1";

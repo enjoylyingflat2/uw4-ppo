@@ -29,6 +29,7 @@ public sealed partial class WoodinSpeedrunRunner
     private int _landfallTries;
     private long _proof195Day = -1;
     private int _p8SupplyRefitCount;
+    private long _p8EarnStart = -1; private bool _p8EarnDone;
     private bool _p9SupplyRefitDone;
     private int _nwHuntFailTown = -1;
     private int _nwHuntFails;
@@ -160,6 +161,40 @@ public sealed partial class WoodinSpeedrunRunner
 
     // ───────────────────────── P8: New World #198 ─────────────────────────
 
+    // R32: normal money cannot fund the #19 squeeze from Caribbean trade (~400 gold/day measured), so fill the war chest
+    // first on the best North Sea loop (London-Bruges ~6k/day modelled), then cross once.
+    private bool PlanP8Earn(int town, List<PortOrder> orders)
+    {
+        if (SpeedrunFlags.P8Earn <= 0 || _p8EarnDone) return false;
+        if (_p8EarnStart < 0) _p8EarnStart = _bs.ElapsedDays;
+        if (_bs.Gold >= SpeedrunFlags.P8Earn || _bs.ElapsedDays - _p8EarnStart > SpeedrunFlags.P8EarnMaxDays)
+        {
+            _p8EarnDone = true;
+            if (_log.Count < 4000) _log.Add($"[P8EARN] d{_bs.ElapsedDays} done gold={_bs.Gold} days={_bs.ElapsedDays - _p8EarnStart}");
+            return false;
+        }
+        int[][] pairs = { new[] { 0, 3 }, new[] { 6, 9 }, new[] { 2, 5 } };
+        int[]? pair = pairs.FirstOrDefault(p => p.All(t => TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t)
+            && (_planner.Share(t) > 0 || AvailableShareRoom(t) > 0)));
+        if (pair == null) { _p8EarnDone = true; return false; }
+        int other = town == pair[0] ? pair[1] : town == pair[1] ? pair[0] : -1;
+        if (other < 0)
+        {
+            int go = NearestOwnedOrAnyTown(pair);
+            if (_planner.Share(town) > 0 && _planner.HeldCargo().Count > 0)
+                orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, "P8 earn: clear cargo", destinationTownId: go, reserveGold: 15000, sellOnly: true));
+            orders.Add(NewOrder(town, OrderKind.Depart, $"P8 earn -> {_bs.TownName(go)}", destinationTownId: go, allowAutoSail: true));
+            LogPort(town, "P8", go, orders, $"P8EARN go gold={_bs.Gold}");
+            return true;
+        }
+        if (_planner.Share(town) <= 0 && AvailableShareRoom(town) > 0 && _bs.Gold >= 3000)
+            orders.Add(NewOrder(town, OrderKind.ContractTown, $"P8 earn contract {_bs.TownName(town)}", maxBags: 1, reserveGold: 1000));
+        orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P8 earn trade -> {_bs.TownName(other)}", destinationTownId: other, reserveGold: Math.Min(15000, _bs.Gold / 4)));
+        orders.Add(NewOrder(town, OrderKind.Depart, $"P8 earn -> {_bs.TownName(other)}", destinationTownId: other, allowAutoSail: true));
+        LogPort(town, "P8", other, orders, $"P8EARN loop gold={_bs.Gold}");
+        return true;
+    }
+
     private void PlanPhase8NewWorld(int town, List<PortOrder> orders)
     {
         bool inNw = Array.IndexOf(NewWorldTowns, town) >= 0;
@@ -178,6 +213,12 @@ public sealed partial class WoodinSpeedrunRunner
             return;
         }
 
+        if (!inNw && PlanP8Earn(town, orders)) return;
+        if (SpeedrunFlags.P8Fix && !inNw && AvailableShareRoom(town) > 0)
+        {
+            int fHere = new[] { 19, 18 }.FirstOrDefault(f => ForceAlive(f) && ShareOf(town, f) > 0, -1);
+            if (fHere >= 0) { PlanEscapedForcePursuit(town, orders, fHere, town, inNw: false); return; }
+        }
         if (!inNw)
         {
             int hop = AtlanticWestStep(town);
