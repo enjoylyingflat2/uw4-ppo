@@ -65,6 +65,7 @@ switch (command)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(logOut))!);
                 File.WriteAllLines(logOut, runner.Log, new UTF8Encoding(false));
+                File.WriteAllLines(logOut + ".ms.tsv", runner.Milestones, new UTF8Encoding(false));
             }
             var jopts = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
             Console.WriteLine("SPEEDRUN_JSON:" + System.Text.Json.JsonSerializer.Serialize(res, jopts));

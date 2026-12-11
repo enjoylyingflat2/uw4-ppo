@@ -53,6 +53,7 @@ public sealed partial class WoodinSpeedrunRunner
 
     private int AvailableShareRoom(int town)
     {
+        if (RichAvoidsTown(town)) return 0;
         int unocc = UnoccupiedShare(town);
         // Core 鐵律（PalaceRules.cs:87-96）：持股 0% 時簽約只能吃真正未佔領份額 unocc 且必須有空槽！
         // 絕不能用 _planner.FreeSharePoints（它含交戰敵佔，會讓 0% 滿港簽約報 1343 失敗＋商業投資白燒幾十萬金！）
@@ -201,7 +202,6 @@ public sealed partial class WoodinSpeedrunRunner
         // Gate 4 跨大西洋與卡恩內/伯南布哥長段開啟 CommitLeg（避免水糧被 need+1 提前折返卡死千天）
         if (_phase >= 8 && (W.PlayerFleetDepartureTownId is 32 or 71 or 69 || _nav.Destination?.TownId is 71 or 69))
             _nav.CommitLeg = true;
-
         // 只攔截「目的地為敵對獨佔港」（若正顯式攻打該港 _combat.SiegeTown == dstT 則放行！杜絕誤攔攻城！）
         if (_nav.Destination?.TownId is int dstT && IsHostileExclusiveTown(dstT) && _combat.SiegeTown != dstT)
         {
@@ -393,7 +393,7 @@ public sealed partial class WoodinSpeedrunRunner
         // 追殺佐伯 #4 用 1.32× 戰鬥水手；P3 東南亞交戰維持 1.25× 兼顧長續航（30d+）與零戰敗，搭配 96% 修船門檻防戰損！
         bool combatMode = _phase == 2 && CountRapidGunShips() >= 3 && !OwnsItem(188);
         bool seaWarMode = _phase == 3 && (AtWar(15) || AtWar(16));
-        double wantCrewFactor = combatMode ? 1.32 : (seaWarMode ? 1.25 : 1.05);
+        double wantCrewFactor = combatMode ? (Rich ? RichCombatCrew : 1.32) : (seaWarMode ? 1.25 : 1.05);
 
         // 0. 怒氣港先 1 袋解怒（嚴守亞丁 #39 / 索哥德拉 #76 零軍投硬規則！）
         if ((W.Towns[town].TownFlags & 4) != 0 && !SpeedrunGuards.IsMilitaryInvestForbidden(town)
@@ -570,6 +570,8 @@ public sealed partial class WoodinSpeedrunRunner
             if (town != 81 && R.Ruins.IsDiscovered(81) && !Played(229) && (W.Towns[town].FacilityBitmask & (1u << 4)) != 0)
                 orders.Add(NewOrder(town, OrderKind.EnterFacility, "軍投完順手酒館觸發E229", facilityId: 4));
         }
+
+        if (_phase == 3 && inSea && seaInf < 2050) RichPump(town, 4, 2050, orders, contractedHere);
 
         // 5. 若已持 #159 且在離 #196 最近的非敵對獨佔港（安勃那 #53 / 德爾納特 #52 / 馬納多 #93）→ 直接出海探索 #196！
         bool readySearch196 = (OwnsItem(159) || (inSea && willHave178 && willHave185)) && !OwnsItem(196);
@@ -757,7 +759,7 @@ public sealed partial class WoodinSpeedrunRunner
             // 杭州軍投提早啟動：吃掉杭州/澳門/泉州（eaInf >= 1100）或免費空額耗盡（修掉 s20 死鎖！）即直接拉杭州武裝 7,000！
             if (W.Towns[54].MilitaryDev < 7000 && (eaInf >= 1100 || TotalAvailableShare(EaTowns) < 15) && _bs.Gold >= 95000)
             {
-                orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州軍投衝7000(現{W.Towns[54].MilitaryDev})", maxBags: 100, reserveGold: 55000));
+                orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州軍投衝7000(現{W.Towns[54].MilitaryDev})", maxBags: Rich ? 200 : 100, reserveGold: 55000));
             }
             else if (W.Towns[54].MilitaryDev >= 7000 && W.Towns[54].MilitaryDev < 9800 && rapidShips >= 3 && eaInf < 2010 && TotalAvailableShare(EaTowns) < 15 && _bs.Gold >= 130000)
             {
@@ -767,7 +769,7 @@ public sealed partial class WoodinSpeedrunRunner
             else if (W.Towns[54].MilitaryDev < 7000 && _bs.Gold >= 220000)
             {
                 // 現金極充裕時順手拉杭州軍投
-                orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州順手軍投(現{W.Towns[54].MilitaryDev})", maxBags: 100, reserveGold: 120000));
+                orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州順手軍投(現{W.Towns[54].MilitaryDev})", maxBags: Rich ? 200 : 100, reserveGold: 120000));
             }
             // #94 精製火藥秘傳書（50k）等到 3 艘連射砲都造齊再買，絕不跟改造搶本金導致破產（修掉 s06 d579 剩 2086 金死鎖！）
             if (!OwnsItem(94) && rapidShips >= 3 && _bs.Gold >= 80000)
@@ -781,14 +783,14 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(54, OrderKind.CrewAlloc, "新大船分配水手", crewFactor: 1.25));
             }
             // 升級到 3 艘連射砲 #5 戰艦（最小改動省 6 萬改造費！留足 ≥50k 商本絕不破產！）
-            if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < 3 && _bs.Gold >= 165000)
+            if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < RapidGoal && _bs.Gold >= 165000)
             {
                 if (_planner.Share(54) > 0 && _planner.HeldCargo().Count > 0)
                     orders.Add(NewOrder(54, OrderKind.TradeSingleVisit, "改造前清倉賣貨", destinationTownId: 54, reserveGold: 0, sellOnly: true));
                 int canDo = _bs.Gold >= 380000 ? 3 : (_bs.Gold >= 265000 ? 2 : 1);
-                EnqueueRapidFireUpgrade(orders, maxNew: Math.Min(3 - rapidShips, canDo));
-                orders.Add(NewOrder(54, OrderKind.RecruitSailors, "杭州募戰備水手", allowTreatAll: true, crewFactor: 1.32));
-                orders.Add(NewOrder(54, OrderKind.CrewAlloc, "戰備水手分配", crewFactor: 1.32));
+                EnqueueRapidFireUpgrade(orders, maxNew: Rich ? RapidGoal - rapidShips : Math.Min(3 - rapidShips, canDo));
+                orders.Add(NewOrder(54, OrderKind.RecruitSailors, "杭州募戰備水手", allowTreatAll: true, crewFactor: Rich ? RichCombatCrew : 1.32));
+                orders.Add(NewOrder(54, OrderKind.CrewAlloc, "戰備水手分配", crewFactor: Rich ? RichCombatCrew : 1.32));
                 orders.Add(NewOrder(54, OrderKind.ApplyDeck, "套用模板B(戰鬥)", deckMode: DeckTemplate.Combat));
             }
             if (OwnsItem(169) && !R.Ruins.IsDiscovered(54))
@@ -843,6 +845,8 @@ public sealed partial class WoodinSpeedrunRunner
             orders.Add(NewOrder(town, OrderKind.ContractTown, $"1袋開通{_bs.TownName(town)}", maxBags: 1, reserveGold: 15000));
         }
 
+        if (inEa && eaInf < 2050) RichPump(town, 5, 2050, orders, contractedEa);
+
         // 若東亞空額被 AI 搶光且仍不足 1,800（如 s20 極端種子）或杭州已滿 9800 仍不足 2,000 → 公會 0 天宣戰東亞對手擠市佔
         if (inEa && rapidShips >= 3 && eaInf < 2000 && TotalAvailableShare(EaTowns) < 15 && (eaInf < 1750 || W.Towns[54].MilitaryDev >= 9800))
         {
@@ -866,7 +870,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         //    (b) 已備 3 艘連射砲 #5 風箏戰艦：只主動攔截佐伯艦隊 #4（E6 → #188），絕不無故招惹來島 #17！
-        bool willHave3Rapid = rapidShips >= 3 || (town == 54 && W.Towns[54].MilitaryDev >= 7000 && rapidShips >= 2 && _bs.Gold >= 175000);
+        bool willHave3Rapid = rapidShips >= RapidGoal || (!Rich && town == 54 && W.Towns[54].MilitaryDev >= 7000 && rapidShips >= 2 && _bs.Gold >= 175000);
         int eaHuntTarget = -1;
         if (willHave3Rapid && !OwnsItem(188) && 4 < W.Fleets.Length && IsNpcFleetAtSea(W.Fleets[4]))
         {
@@ -945,7 +949,7 @@ public sealed partial class WoodinSpeedrunRunner
             target = PickNextInvestOrTradePort(town, EaTowns, needInfluence: true, preferredHub: 54); // 先吃杭州/澳門/泉州核心大港！
         else if (W.Towns[54].MilitaryDev < 7000 && _bs.Gold >= 145000 && town != 54)
             target = 54; // 帶錢回杭州衝軍投 7,000！
-        else if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < 3)
+        else if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < RapidGoal)
             target = town == 54 ? 56 : 54; // 杭州 7,000 一達標立刻鎖死杭州⇄澳門黃金印鈔線（10 萬/趟！40 天造齊 3 艘連射戰艦！）
         else if (eaInf < 2050 && TotalAvailableShare(EaTowns) >= 15)
             target = PickNextInvestOrTradePort(town, EaTowns, needInfluence: true, preferredHub: 54); // 補吃其餘東亞免費港衝破 2,050！
@@ -955,7 +959,7 @@ public sealed partial class WoodinSpeedrunRunner
             target = 54; // 杭州觸發 E127 + E222 取 #179
         else if (eaInf >= 2000 && OwnsItem(188) && OwnsItem(189) && R.Ruins.IsDiscovered(54) && !Played(125))
             target = town == 55 ? 54 : (town == 54 ? 59 : 54); // 異於泉州的東亞港入港觸發 E125
-        else if (rapidShips >= 3 && !OwnsItem(188) && 4 < W.Fleets.Length && W.Fleets[4].CurrentTownId < 97)
+        else if (rapidShips >= RapidGoal && !OwnsItem(188) && 4 < W.Fleets.Length && W.Fleets[4].CurrentTownId < 97)
         {
             // E6 擊沉佐伯 #4 不需等 eaInf >= 2000，造好 3 艘連射戰艦立刻直撲佐伯！
             int docked = W.Fleets[4].CurrentTownId;
@@ -1000,7 +1004,7 @@ public sealed partial class WoodinSpeedrunRunner
 
             // 最小改艙策略（每船僅把 3 格改為砲台，不動其餘物資倉/貨艙 → 每艘省 5 萬改造費且保留 22 貨艙高印鈔速度！）
             int wantCargo = sh.ShipTypeId is 26 or 29 or 15 ? 4 : 2;
-            byte[] wantRooms = BuildHybridWarshipCabins(sh.RoomTypes, targetGuns: 3, targetCargo: wantCargo, minSupply: 3);
+            byte[] wantRooms = Rich ? RichWarshipCabins(sh.RoomTypes) : BuildHybridWarshipCabins(sh.RoomTypes, targetGuns: 3, targetCargo: wantCargo, minSupply: 3);
             byte[]? wantSails = null;
             if (townId == 54 || _bs.Gold >= 230000)
             {

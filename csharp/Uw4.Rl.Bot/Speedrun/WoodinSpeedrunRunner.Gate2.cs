@@ -316,7 +316,7 @@ public sealed partial class WoodinSpeedrunRunner
         {
             declaredWarHere = TryQueueGuildDeclareWar(town, orders, 11);
         }
-        else if (inAf && needAfInf && (AtWar(11) || !f11HasAf) && maxAfPortAvail < 5 && allAfMilMaxed && !AtWar(12) && _bs.Gold >= 150000)
+        else if (inAf && needAfInf && (AtWar(11) || !f11HasAf) && maxAfPortAvail < 5 && allAfMilMaxed && !AtWar(12) && _bs.Gold >= 150000 && !Rich)
         {
             declaredWarHere = TryQueueGuildDeclareWar(town, orders, 12);
         }
@@ -346,6 +346,8 @@ public sealed partial class WoodinSpeedrunRunner
             if (town != 29 && !willHaveE189)
                 orders.Add(NewOrder(town, OrderKind.EnterFacility, "軍投完順手碼頭試觸E189", facilityId: 3));
         }
+
+        if (inAf && needAfInf) RichPump(town, 2, targetAfInf, orders, contractedHere);
 
         // 5. 若已持 #157 且在希拉雷奧湟 (#72，距 #194 僅 91px！) 或綠角 (#32) → 立刻出海探索 #194！
         bool readySearch194 = willHave157 && !OwnsItem(194);

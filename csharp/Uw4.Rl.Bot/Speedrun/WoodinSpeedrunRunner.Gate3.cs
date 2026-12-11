@@ -232,6 +232,8 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(town, OrderKind.EnterFacility, "投完順手廣場試觸E170", facilityId: 0));
         }
 
+        if (inNs && needNsInf) RichPump(town, 0, 2050, orders, contractedHere);
+
         // 3. 北海軍港補滿 4–5 艘連射砲 #5 戰艦（備戰 Gate 4 新大陸滅 #18/#19！）
         //    注意：造船廠買船／改造連射砲不需要本港持股（0% 照樣可做！），僅軍事投資拉 7,000 需要 Share > 0！
         int rapidShips = CountRapidGunShips();

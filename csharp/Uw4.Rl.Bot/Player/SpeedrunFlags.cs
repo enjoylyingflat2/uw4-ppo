@@ -62,6 +62,10 @@ public static class SpeedrunFlags
     /// reaches N or UW4SR_SAVE_MAXDAYS (default 900) days have passed (WoodinSpeedrunRunner.Save.cs). Default off.</summary>
     public static readonly uint SaveGold = uint.TryParse(Env("UW4SR_SAVE_GOLD"), out uint sg) ? sg : 0;
 
+    /// <summary>UW4SR_RICH=1: rich-player play when the treasury is huge (5M+; meant for UW4SR_START_GOLD=99990000):
+    /// no trading, influence bought by pouring development into owned ports, no war on Africa's #12 (WoodinSpeedrunRunner.Rich.cs). Default off.</summary>
+    public static readonly bool Rich = Env("UW4SR_RICH") == "1";
+
     public static readonly int SaveMaxDays = int.TryParse(Env("UW4SR_SAVE_MAXDAYS"), out int sd) ? sd : 900;
 
     private static HashSet<int> ParsePhases(string spec, string fallback)

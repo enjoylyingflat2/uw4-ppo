@@ -92,11 +92,15 @@ public sealed class SpeedrunPortExecutor
     private RuleBook R => _bs.Queries.For(W);
     private int Town => _bs.CurrentTown;
 
+    /// <summary>Rich mode: drop every trade order (each costs a day); sell-only clears before a refit stay.</summary>
+    public bool SkipTrade { get; set; }
+
     public void BeginVisit(IEnumerable<PortOrder> orders)
     {
         _visitSerial = _bs.ArrivalSerial;
         _queue.Clear();
-        foreach (PortOrder o in orders) _queue.Enqueue(o);
+        foreach (PortOrder o in orders)
+            if (!(SkipTrade && o.Kind == OrderKind.TradeSingleVisit && !o.SellOnly)) _queue.Enqueue(o);
         _current = null;
         _entered = false;
         _treatedAllThisVisit = false;
