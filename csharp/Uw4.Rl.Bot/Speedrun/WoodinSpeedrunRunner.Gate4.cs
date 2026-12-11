@@ -255,6 +255,12 @@ public sealed partial class WoodinSpeedrunRunner
         int chainTown = Chain187Town(out string chainWhy);
         if (chainTown >= 0 && (!f18 || nwTotal18 == 0) && !IsHostileExclusiveTown(chainTown) && !(chainTown == 65 && AtWar(19) && _planner.Share(65) <= 0))
         {
+            // 19-first runs reach the #187 chain after both forces died: Portobelo's E88 entry then holds the fleet until the inn
+            // (E159) / gate (E161) step is taken, so take those steps here instead of looping on a rejected departure.
+            if (SpeedrunFlags.NewWorld19First && town == 67 && Played(88) && !Played(159))
+                orders.Add(NewOrder(67, OrderKind.EnterFacility, "Portobelo inn E159", facilityId: 8));
+            if (SpeedrunFlags.NewWorld19First && town == 67 && Played(89) && !Played(161))
+                orders.Add(NewOrder(67, OrderKind.EnterFacility, "Portobelo gate E161", facilityId: 11));
             if (town == chainTown)
             {
                 if (chainWhy.StartsWith("tavern")) orders.Add(NewOrder(town, OrderKind.EnterFacility, $"#187 chain {chainWhy}", facilityId: 4));
@@ -349,9 +355,14 @@ public sealed partial class WoodinSpeedrunRunner
         bool healthy = rapid >= 3 && _nav.MinHullRatio() >= 0.80 && _bs.PlayerFleet.Fatigue < 40;
         // One force at a time: #18 first if it still has New World shares, else #19 (if #18 escaped to North Sea, don't stall!)
         int tf = (f18 && nwTotal18 > 0) ? 18 : (f19 ? 19 : 18);
+        if (SpeedrunFlags.NewWorld19First)
+        {
+            int nwTotal19 = f19 ? NewWorldTowns.Where(t => TownQueries.IsActive(W, t)).Sum(t => ShareOf(t, 19)) : 0;
+            tf = (f19 && nwTotal19 > 0) ? 19 : (f18 ? 18 : 19);
+        }
 
         // Before declaring war on #19, finish #187 chain while Veracruz #65 is still peaceful!
-        bool need187BeforeWar19 = tf == 19 && !AtWar(19) && !OwnsItem(187) && !Played(121) && !Played(263);
+        bool need187BeforeWar19 = !SpeedrunFlags.NewWorld19First && tf == 19 && !AtWar(19) && !OwnsItem(187) && !Played(121) && !Played(263);
         if (need187BeforeWar19 && NwInfluence() < 1000 && town is not (69 or 71))
         {
             int ownedInf = CaribbeanTowns.Count(t => _planner.Share(t) > 0);

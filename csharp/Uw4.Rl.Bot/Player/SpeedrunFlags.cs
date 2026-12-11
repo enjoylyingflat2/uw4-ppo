@@ -25,6 +25,14 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_P8_TRADE_BOUNCE=0 restores v10e's Caribbean trade departures.</summary>
     public static readonly bool NewWorldTradeBounce = Env("UW4SR_P8_TRADE_BOUNCE") is "" or "1";
 
+    /// <summary>UW4SR_START_GOLD (R29 diagnostic only, never a champion default): when set, the player treasury is set to this
+    /// value once at the Basra opening, the same way the owner's 99,990,000 test game did. Default empty = untouched.</summary>
+    public static readonly long StartGold = long.TryParse(Env("UW4SR_START_GOLD"), out long g) ? g : -1;
+
+    /// <summary>UW4SR_NW19FIRST=1 (R29 B): in P8 squeeze/destroy Escante #19 before Maldonado #18, the order the owner used
+    /// (12/11 run: #19 gone d1776, #18 d1877), and drop the "finish #187 before war on #19" detour. Default off (= v10f).</summary>
+    public static readonly bool NewWorld19First = Env("UW4SR_NW19FIRST") == "1";
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;

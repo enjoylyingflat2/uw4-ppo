@@ -587,6 +587,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         if (!_openingDone && town == 38)
         {
             _openingDone = true;
+            if (SpeedrunFlags.StartGold >= 0)
+                W.Forces[W.PlayerForceId].TreasuryGold = (uint)Math.Min(SpeedrunFlags.StartGold, (long)Uw4Constants.MAX_GOLD);
             EnqueueBasraOpening(orders);
         }
 
