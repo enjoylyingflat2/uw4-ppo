@@ -141,10 +141,17 @@ public sealed partial class WoodinSpeedrunRunner
 
         // 2. war on every foe still at peace (also after #19 accepts a truce mid-campaign, seed 1 sat 870 days at peace):
         //    guild letter here, else on meeting one of its fleets, else sail to the nearest port that can send the letter
-        if (atPeace.Length > 0 && !TryQueueGuildDeclareWar(town, orders, atPeace))
+        //    LATE_FIX: at a guild, one letter per foe in the same visit (Havana and Veracruz are the only New World guilds; a second
+        //    trip took 40-80 days), only while a Caribbean port stays open to us (LateOpenAfterWar: rich s11 closed every port).
+        //    Elsewhere war at sea on a fleet of any foe at peace (the owner attacks on sight) before a letter trip.
+        bool lettered = SpeedrunFlags.LateFix ? LateQueueLetters(town, orders, atPeace)
+            : atPeace.Length > 0 && TryQueueGuildDeclareWar(town, orders, atPeace);
+        if (atPeace.Length > 0 && !lettered)
         {
-            if (canHunt && V2Hunt(town, orders, atPeace[0], SpeedrunFlags.P8DeclareDist, "declare")) return;
-            int letter = NewWorldTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && !V2Avoided(t)
+            bool letterOk = !SpeedrunFlags.LateFix || atPeace.Any(f => LateOpenAfterWar(new[] { f }));
+            if (canHunt && (SpeedrunFlags.LateFix ? atPeace.Any(f => V2Hunt(town, orders, f, SpeedrunFlags.P8DeclareDist, "declare"))
+                    : V2Hunt(town, orders, atPeace[0], SpeedrunFlags.P8DeclareDist, "declare"))) return;
+            int letter = !letterOk ? -1 : NewWorldTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && !V2Avoided(t)
                 && !P8Banned("letter", t) && TryQueueGuildDeclareWar(t, new List<PortOrder>(), atPeace)).OrderBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
             if (letter >= 0)
             {

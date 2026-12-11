@@ -161,7 +161,9 @@ public sealed partial class WoodinSpeedrunRunner
     {
         _nav.AvoidHostilePortZones = _phase >= 7;
         _nav.SuppressAvoid = false;
-        _nav.SuppressVillageDetour = false;
+        // LATE_FIX (P8): no supply-village detours (rich s31: an Azores detour that failed cost 11 days; the owner never stops).
+        // Not in P9: Luanda -> Cape Town needs the Kalibib village (rich s31 turned back to Luanda 8 times without it).
+        _nav.SuppressVillageDetour = SpeedrunFlags.LateFix && _phase == 8;
         _nav.AllowedSiegeTown = _combat.SiegeTown != Uw4Constants.NO_TOWN ? _combat.SiegeTown : -1;
 
         // 若剛遭非攻城目標之敵對獨佔港攔截砲擊（如英吉利海峽倫敦 #0 128px 封鎖圈）：立刻清航線重算；
@@ -202,6 +204,8 @@ public sealed partial class WoodinSpeedrunRunner
         // Gate 4 跨大西洋與卡恩內/伯南布哥長段開啟 CommitLeg（避免水糧被 need+1 提前折返卡死千天）
         if (_phase >= 8 && (W.PlayerFleetDepartureTownId is 32 or 71 or 69 || _nav.Destination?.TownId is 71 or 69))
             _nav.CommitLeg = true;
+        // LATE_FIX: every P8/P9 leg is committed (turn back for supply only at <= 5 days left, not at need + 1)
+        if (SpeedrunFlags.LateFix && _phase >= 8) _nav.CommitLeg = true;
         // NAV_FIX: same leg turned back twice in 60 days for supply -> commit to it, but only when the supplies cover it at the
         // long-run speed (PortManager: sailable >= need + 2). A leg that is short even then just sails farther before the same turn-back.
         if (SpeedrunFlags.NavFix && _nav.Destination?.TownId is int dT && _nav.RecentTurnBacks(W.PlayerFleetDepartureTownId, dT, 60) >= 2)
@@ -211,7 +215,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 只攔截「目的地為敵對獨佔港」（若正顯式攻打該港 _combat.SiegeTown == dstT 則放行！杜絕誤攔攻城！）
-        if (_nav.Destination?.TownId is int dstT && IsHostileExclusiveTown(dstT) && _combat.SiegeTown != dstT)
+        if (_nav.Destination?.TownId is int dstT && IsHostileExclusiveTown(dstT) && _combat.SiegeTown != dstT && dstT != _lateDockTown)
         {
             if (_activeSearchItem >= 0 || _activeHuntFleet >= 0)
             {

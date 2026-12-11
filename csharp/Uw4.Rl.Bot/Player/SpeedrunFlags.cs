@@ -91,6 +91,12 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_EARLY_FIX=1: early-game (P0-P7) time savers, docs/claude_line/AB_前段修正.md. Default off.</summary>
     public static readonly bool EarlyFix = Env("UW4SR_EARLY_FIX") == "1";
 
+    /// <summary>UW4SR_LATE_FIX=1, P8/P9 only (docs/claude_line/AA_後段修正.md): P8 refuses #18/#19 truce offers, sends every war
+    /// letter in one guild visit and otherwise declares on contact at sea, skips supply villages; P8/P9 legs are committed; P9
+    /// docks at an enemy-held African port when every port ahead is one (normal s3 looped Luanda/Sao Tome to day 8,000) and
+    /// sails home to Basra in long legs. Default off.</summary>
+    public static readonly bool LateFix = Env("UW4SR_LATE_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 

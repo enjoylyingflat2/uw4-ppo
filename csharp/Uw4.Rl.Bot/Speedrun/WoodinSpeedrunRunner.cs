@@ -608,6 +608,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     public bool? Decide(YesNoAsk ask)
     {
         if (_port.DecideYesNo(ask) is bool p) return p;
+        if (LateTruceAnswer(ask) is bool lateTruce) return lateTruce;
         // 主動追擊目標艦隊（如佐伯艦隊 #4）時允許對該對象宣戰
         if (_combat.Active && _combat.AllowDeclareWar && (ask.MsgId is >= 1730 and <= 1744 || ask.Has("宣戰")))
         {
@@ -630,7 +631,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         {
             for (int t = 0; t < Uw4Constants.TOWN_COUNT && t < W.Towns.Length; t++)
             {
-                if (!IsHostileExclusiveTown(t) || t == _combat.SiegeTown) continue;
+                if (!IsHostileExclusiveTown(t) || t == _combat.SiegeTown || t == _lateDockTown && _nav.Destination?.TownId == t) continue;
                 string hName = _bs.TownName(t);
                 if (!string.IsNullOrEmpty(hName) && ask.Text.Contains(hName, StringComparison.Ordinal))
                     return false;
