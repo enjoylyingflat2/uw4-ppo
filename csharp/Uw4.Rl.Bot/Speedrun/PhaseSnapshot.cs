@@ -33,6 +33,7 @@ internal static class PhaseSnapshot
         typeof(BotSession), typeof(UiDriver), typeof(Nav.SeaNavigator), typeof(Player.TradePlanner), typeof(Player.CombatIntent),
         typeof(Player.NavalBattleController), typeof(Player.NavalBattleTracker), typeof(SpeedrunPortExecutor), typeof(BotSession.GameData), typeof(SpeedrunConfig),
         typeof(CoreQueries), typeof(GameSession), typeof(Player.WarPower), typeof(Video.TapeWriter), typeof(ActionTape), typeof(List<string>), typeof(Queue<string>),
+        typeof(DecisionLog), // UW4SR_DECISION_LOG writer: a file handle, opened anew by the resumed run
     };
 
     public static void Write(string path, int seed, int phase, long day, GameSession s, IReadOnlyDictionary<string, object> objects)

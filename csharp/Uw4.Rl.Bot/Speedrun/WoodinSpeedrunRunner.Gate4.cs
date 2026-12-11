@@ -1127,6 +1127,7 @@ public sealed partial class WoodinSpeedrunRunner
         // E113 fires on any port entry once all 7 proofs are held; E114 on Basra entry.
         bool allProofs = Enumerable.Range(192, 7).All(OwnsItem);
         bool inIndia = Array.IndexOf(IndiaTowns, town) >= 0;
+        _lateDockTown = -1;
 
         // P9 endgame speedrun refit: no more trading needed! Convert spare cargo/misc rooms to supply rooms (type 9)
         // at the first shipyard on the way home so sailable days jumps to 40+d -> zero Luanda<->Cape Town / Atlantic bounces!
@@ -1332,7 +1333,11 @@ public sealed partial class WoodinSpeedrunRunner
     private int RouteIndiaStep(int cur, int goal)
     {
         if (cur == goal) return goal;
-        double D(int a, int b) => PassMap.PixelDistance(W.TownStatics[a].SeaEntryX, W.TownStatics[a].SeaEntryY, W.TownStatics[b].SeaEntryX, W.TownStatics[b].SeaEntryY);
+        if (LateIndiaStep(cur, goal) is int late and >= 0) return late;
+        // LATE_FIX: sailing-route length, not the straight line across India (Karachi -> Masulipatam is 1,351px straight but
+        // 3,057px round the cape: rich s31 turned back twice on it)
+        double D(int a, int b) => SpeedrunFlags.LateFix && _phase == 9 ? V2Route(a, b)
+            : PassMap.PixelDistance(W.TownStatics[a].SeaEntryX, W.TownStatics[a].SeaEntryY, W.TownStatics[b].SeaEntryX, W.TownStatics[b].SeaEntryY);
         if (D(cur, goal) <= 1450 && !IsHostileExclusiveTown(goal)) return goal;
         int iCur = Array.IndexOf(IndiaHopChain, cur);
         int iGoal = Array.IndexOf(IndiaHopChain, goal);
@@ -1366,7 +1371,7 @@ public sealed partial class WoodinSpeedrunRunner
         if (Array.IndexOf(AfricaTowns, town) >= 0)
         {
             if (town == 37) return !IsHostileExclusiveTown(76) ? 76 : 39;
-            return RouteAfricaStep(town, 37);
+            return LateAfricaHomeStep(town, 37);
         }
         if (town is 76 or 39) return !IsHostileExclusiveTown(40) ? 40 : 38;
         if (town is 11 or 12 or 13 or 30 or 31) return 32;
