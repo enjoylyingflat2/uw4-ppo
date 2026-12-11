@@ -55,6 +55,9 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_DUMP_PHASES=dir: write a resumable snapshot s&lt;seed&gt;_p&lt;phase&gt;.json on first entry to each phase (dev benchmark only).</summary>
     public static readonly string DumpPhasesDir = Env("UW4SR_DUMP_PHASES");
 
+    /// <summary>UW4SR_RESUME_GOLD=N sets the treasury when resuming a phase snapshot (diagnostic). Default off.</summary>
+    public static readonly uint ResumeGold = uint.TryParse(Env("UW4SR_RESUME_GOLD"), out uint rg) ? rg : 0;
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
