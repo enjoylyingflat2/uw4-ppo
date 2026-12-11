@@ -407,7 +407,7 @@ public sealed partial class WoodinSpeedrunRunner
         if ((W.Towns[town].TownFlags & 4) != 0 && !SpeedrunGuards.IsMilitaryInvestForbidden(town)
             && _planner.Share(town) > 0 && _bs.Gold >= 15000)
         {
-            orders.Add(NewOrder(town, OrderKind.InvestMil, "1袋解怒", maxBags: 1, reserveGold: 5000));
+            orders.Add(NewOrder(town, OrderKind.InvestMil, "1袋解怒", maxBags: RichDeAngerBags(1), reserveGold: 5000));
         }
 
         // 0.5 疲勞過高先在旅館睡 1 天歸零（戰鬥態壓到 ≥20 就睡，杜絕帶疲勞打佐伯打到疲勞100回標題！）
@@ -535,7 +535,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool p15HasSea = SeaTowns.Any(t => W.Towns[t].ForceShares.Any(s => s.ForceId == 15 && s.SharePercent > 0));
         bool readyWar15Here = availSeaNow < 60 || maxSeaPortAvail < 12 || (town is 47 or 80 or 81 && seaInf >= 900);
         bool declaredWarHere = false;
-        if (_phase == 3 && inSea && seaInf < 2050 && CountRapidGunShips() >= 2 && readyWar15Here)
+        if (_phase == 3 && inSea && seaInf < 2050 && CountRapidGunShips() >= 2 && readyWar15Here && !Rich)
         {
             int[] seaRivals = RankRegionRivals(SeaTowns);
             if (!AtWar(15) && seaRivals.Contains(15))
@@ -597,7 +597,7 @@ public sealed partial class WoodinSpeedrunRunner
 
         // 6. P3 (SEA2) 攔截弱勢力 #15 普雷依拉開戰：待免費大港吃乾，或已站在麻六甲 #47/阿鎮 #80 且 seaInf >= 900 時就近(≤1000px)順手攔截開戰！
         bool nearMalaccaIntercept = town is 47 or 80 && seaInf >= 900 && !AtWar(15) && p15HasSea;
-        if (_phase == 3 && !declaredWarHere && seaInf < 2000 && CountRapidGunShips() >= 2 && (availSeaNow < 30 || maxSeaPortAvail < 12 || nearMalaccaIntercept))
+        if (_phase == 3 && !declaredWarHere && seaInf < 2000 && CountRapidGunShips() >= 2 && (availSeaNow < 30 || maxSeaPortAvail < 12 || nearMalaccaIntercept) && !Rich)
         {
             int targetFleet = -1;
             double maxInterceptDist = (availSeaNow < 30 || maxSeaPortAvail < 12) ? 2000 : 1000;
@@ -658,6 +658,9 @@ public sealed partial class WoodinSpeedrunRunner
             return 47;
         }
 
+        // Rich P1 at Jiadin (Charlie + ruin 24 are queued this visit): go straight on, never back to Malacca
+        if (_phase == 1 && Rich && town == 81) return RichNextAfterJiadin();
+
         int target;
         if (readySearch196)
         {
@@ -695,7 +698,7 @@ public sealed partial class WoodinSpeedrunRunner
                 .First();
             target = milPort >= 0 ? milPort : PickNextInvestOrTradePort(town, SeaTowns, needInfluence: true, preferredHub: 47);
         }
-        else if (_phase == 3 && seaInf < 2050 && TotalAvailableShare(SeaTowns) < 60 && town != 47 && !IsHostileExclusiveTown(47))
+        else if (_phase == 3 && seaInf < 2050 && TotalAvailableShare(SeaTowns) < 60 && town != 47 && !IsHostileExclusiveTown(47) && !Rich)
             target = 47; // 進麻六甲公會 0 天宣戰打開大港！
         else
             target = PickNextInvestOrTradePort(town, SeaTowns, needInfluence: seaInf < 2050, preferredHub: 47);
@@ -765,7 +768,7 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(54, OrderKind.ContractTown, "杭州簽約", maxBags: 20, reserveGold: 20000));
             }
             // 杭州軍投提早啟動：吃掉杭州/澳門/泉州（eaInf >= 1100）或免費空額耗盡（修掉 s20 死鎖！）即直接拉杭州武裝 7,000！
-            if (W.Towns[54].MilitaryDev < 7000 && (eaInf >= 1100 || TotalAvailableShare(EaTowns) < 15) && _bs.Gold >= 95000)
+            if (W.Towns[54].MilitaryDev < 7000 && (eaInf >= 1100 || TotalAvailableShare(EaTowns) < 15) && _bs.Gold >= 95000 && !RichRapidReady)
             {
                 orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州軍投衝7000(現{W.Towns[54].MilitaryDev})", maxBags: Rich ? 200 : 100, reserveGold: 55000));
             }
@@ -774,7 +777,7 @@ public sealed partial class WoodinSpeedrunRunner
                 // 僅在 3 連射砲戰艦已造完且 eaInf 還差幾十點破 2,000 時，小批量補 25 袋杭州軍投和平破 2,010（絕不卡死等自然長！）
                 orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州和平補東亞勢力(eaInf={eaInf})", maxBags: 25, reserveGold: 60000));
             }
-            else if (W.Towns[54].MilitaryDev < 7000 && _bs.Gold >= 220000)
+            else if (W.Towns[54].MilitaryDev < 7000 && _bs.Gold >= 220000 && !RichRapidReady)
             {
                 // 現金極充裕時順手拉杭州軍投
                 orders.Add(NewOrder(54, OrderKind.InvestMil, $"杭州順手軍投(現{W.Towns[54].MilitaryDev})", maxBags: Rich ? 200 : 100, reserveGold: 120000));
@@ -936,6 +939,8 @@ public sealed partial class WoodinSpeedrunRunner
 
     private int ChooseNextP2(int town, int eaInf, int rapidShips, bool readySearch197)
     {
+        if (RichSaekiFirst(town) is int saeki and >= 0) return saeki;
+
         // 跨區續航防呆：若目前人不在東亞（例如追佐伯滑落東南亞巴鄰旁/馬尼拉），必先經吉阿丁(#81)→澳門(#56)北返！
         if (Array.IndexOf(EaTowns, town) < 0)
             return (town is 81 or 49 or 48 or 47) ? 56 : 81;
@@ -955,7 +960,7 @@ public sealed partial class WoodinSpeedrunRunner
             target = 54; // 杭州城門開遺跡 16
         else if (eaInf < 1150 && TotalAvailableShare(EaTowns) >= 15)
             target = PickNextInvestOrTradePort(town, EaTowns, needInfluence: true, preferredHub: 54); // 先吃杭州/澳門/泉州核心大港！
-        else if (W.Towns[54].MilitaryDev < 7000 && _bs.Gold >= 145000 && town != 54)
+        else if (W.Towns[54].MilitaryDev < 7000 && _bs.Gold >= 145000 && town != 54 && !RichRapidReady)
             target = 54; // 帶錢回杭州衝軍投 7,000！
         else if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < RapidGoal)
             target = town == 54 ? 56 : 54; // 杭州 7,000 一達標立刻鎖死杭州⇄澳門黃金印鈔線（10 萬/趟！40 天造齊 3 艘連射戰艦！）

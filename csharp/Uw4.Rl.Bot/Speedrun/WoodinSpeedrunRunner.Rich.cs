@@ -52,6 +52,56 @@ public sealed partial class WoodinSpeedrunRunner
         return res;
     }
 
+    /// <summary>Rich de-anger: each palace military investment clears the angry flag when bags >= roll(0..99), at most 20 bags a
+    /// transaction (PalaceRules.cs:15, :164-170), one day each; the executor stops as soon as the flag is gone. One 20-bag try per
+    /// visit made Hamburg (guild closed, E179 #162) cost six London-Hamburg round trips (s11 rich d1545-d1645).</summary>
+    private int RichDeAngerBags(int normal) => Rich ? 400 : normal;
+
+    /// <summary>Rich, P0: still looping the Persian Gulf until Basra's rapid-fire refit is done (gives up on day 100).</summary>
+    private bool RichWaitsBasraRapid => Rich && _phase == 0 && CountRapidGunShips() < RapidGoal && _bs.ElapsedDays < 100;
+
+    /// <summary>Rich, P0 at Basra: the rapid-fire cannon (#5) needs a shipyard town with military 7000
+    /// (data/cannons.json remodel_required_military_dev, ShipyardRules.AvailableCannonTypesCount). Basra (shipyard + palace, mil 3600)
+    /// is where we start and the Gulf loop comes back to it, so pour military into it on day 0 (pool converts on the 1st, day 31,
+    /// TownEconomyRules.cs:124-131) and refit all five ships there. The Saeki hunt then needs no Hangzhou detour
+    /// (s11 before: Hangzhou mil 3800 -> 9999 and refits took d237-d285, then free-share pumping to Osaka/Nagasaki until d421).</summary>
+    private void RichBasraRapid(List<PortOrder> orders)
+    {
+        if (!Rich || CountRapidGunShips() >= RapidGoal) return;
+        if (W.Towns[38].MilitaryDev >= 7000)
+        {
+            EnqueueRapidFireUpgrade(orders, RapidGoal - CountRapidGunShips(), townId: 38);
+            orders.Add(NewOrder(38, OrderKind.RecruitSailors, "rich rapid refit crew", allowTreatAll: true, crewFactor: 1.05));
+            orders.Add(NewOrder(38, OrderKind.CrewAlloc, "rich rapid refit crew alloc", crewFactor: 1.05));
+            return;
+        }
+        if (SpeedrunGuards.MilitaryDevNextMonth(W, 38) >= 7000) return;
+        if (_planner.Share(38) <= 0 && AvailableShareRoom(38) > 0)
+            orders.Add(NewOrder(38, OrderKind.ContractTown, "rich Basra contract", maxBags: 20, reserveGold: 1_000_000));
+        orders.Add(NewOrder(38, OrderKind.InvestMil, "rich shipyard mil 7000 (Basra)", maxBags: 400, reserveGold: 1_000_000));
+    }
+
+    /// <summary>Rich and the rapid-fire fleet is already built (Basra): Hangzhou's military 7000 is no longer needed.</summary>
+    private bool RichRapidReady => Rich && CountRapidGunShips() >= RapidGoal;
+
+    /// <summary>Saeki towns: E154 plays at the pier of Brunei 48 / Manila 49 / Manado 93 (data/event_all_triggers_5.json trg[153], flag4).</summary>
+    private static readonly int[] SaekiPierTowns = { 48, 49, 93 };
+
+    /// <summary>Rich P1 leaving Jiadin: with the fleet ready, Saeki first (Manila pier E154, he is usually docked there), else East Asia.</summary>
+    private int RichNextAfterJiadin()
+        => RichRapidReady && !OwnsItem(188) && !Played(154) ? 49 : 56;
+
+    /// <summary>Rich P2: with the rapid-fire fleet ready, #188 (Saeki) comes before any East Asia share or influence work:
+    /// E125 needs East Asia influence 2000 only after #188, and Saeki gets stronger every year (E154). -1 = no opinion.</summary>
+    private int RichSaekiFirst(int town)
+    {
+        if (!RichRapidReady || OwnsItem(188) || 4 >= W.Fleets.Length) return -1;
+        if (!Played(154)) return Array.IndexOf(SaekiPierTowns, town) >= 0 ? 56 : 49;
+        int docked = W.Fleets[4].CurrentTownId;
+        if (docked >= Uw4Constants.TOWN_COUNT) return -1;
+        return docked == town ? 56 : docked;
+    }
+
     /// <summary>Influence the player gets in this sea area at the next month start from the towns' current investment pools.</summary>
     private int PendingInfluence(int region)
     {

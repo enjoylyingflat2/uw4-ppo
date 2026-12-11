@@ -87,7 +87,7 @@ public sealed partial class WoodinSpeedrunRunner
         if ((W.Towns[town].TownFlags & 4) != 0 && !SpeedrunGuards.IsMilitaryInvestForbidden(town)
             && _planner.Share(town) > 0 && _bs.Gold >= 15000)
         {
-            orders.Add(NewOrder(town, OrderKind.InvestMil, "1袋解怒", maxBags: 1, reserveGold: 5000));
+            orders.Add(NewOrder(town, OrderKind.InvestMil, "1袋解怒", maxBags: RichDeAngerBags(1), reserveGold: 5000));
         }
 
         // 0.5 疲勞歸零（戰前壓至 20，遠洋長航壓至 28 避免斷水疲勞爆表）
