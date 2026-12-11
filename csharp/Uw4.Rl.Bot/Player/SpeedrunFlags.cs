@@ -49,6 +49,12 @@ public static class SpeedrunFlags
     /// that keep failing are skipped for a while. Implies the P8_ECON resupply/repair/kite-cap/#187-chain rules. Default off.</summary>
     public static readonly bool NewWorldV2 = Env("UW4SR_P8_V2") == "1";
 
+    /// <summary>UW4SR_NAVAL_V2=1: "never lose a ship" naval mode for the pure rapid-fire kite phases (P8/P9): no boarding,
+    /// fight only when our flagship outranges the enemy flagship, keep every ship outside each heavy gun's range (+8px),
+    /// leave when one of our ships drops under 40% hull; in New World combat ports fill the flagship gun rooms and give every
+    /// rapid-fire escort an officer captain (range 86 -> 99/100, reload 51 -> ~42 frames). Default off.</summary>
+    public static readonly bool NavalV2 = Env("UW4SR_NAVAL_V2") == "1";
+
     /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
     public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
 

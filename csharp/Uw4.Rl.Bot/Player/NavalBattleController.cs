@@ -127,6 +127,7 @@ public sealed class NavalBattleController
         _engageStill = 0;
         _orbitSide = 1;
         _captureLogged = false;
+        _evadeUntil = 0;
     }
 
     public PlayerAction NextAction(NavalBattleViewState? view)
@@ -191,6 +192,13 @@ public sealed class NavalBattleController
             bool boardable = me.SailorCount >= enemyFlag0.SailorCount * (hunting ? 1.6 : 2.5) && (Phase39Flags.OldBoard || (me.SailorCount >= 100 && enemyFlag0.ShipTypeId is < 34 or > 37)) && HullRatio(me) > 0.5 && (hunting || my >= en * 1.2);
             _fight = !preserveStores && ((my >= en * (hunting ? 1.35 : 1.8) && HullRatio(me) > 0.6) || boardable || kiteDominant);
             _boardFlag = boardable && !kiteDominant;
+            if (V2)
+            {
+                // NAVAL_V2: fight only a kite we can hold outside the enemy flagship's guns; never board.
+                boardable = false;
+                _boardFlag = false;
+                _fight = !preserveStores && kiteDominant && (trueEnemyFlag == null || MyRange(w) >= DangerRadius(w, trueEnemyFlag) + 2);
+            }
             if (kiteDominant) _bs.P41.Add("battle.kitedom");
             if (!_fight.Value && en >= my * 1.5) LastDangerDay = _bs.ElapsedDays;
             if (_fight.Value) Engaged++; else Fled++;
@@ -198,7 +206,7 @@ public sealed class NavalBattleController
         }
         // 旗艦危險 → 改撤退（但敵旗艦還是比我們弱很多時，繼續接舷比背對敵人挨打更安全）
         // Phase 3.9：海怪（船型 34..37）不能接舷；旗艦耐久 < 25% 也不再硬拚接舷（華梅種子 1 旗艦耐久 1/80 還在「迎戰」耐久 276 的海怪，下一場戰敗）。
-        bool stillBoardable = me.SailorCount >= enemyFlag0.SailorCount * 1.5 && (Phase39Flags.OldBoard || (enemyFlag0.ShipTypeId is < 34 or > 37 && HullRatio(me) >= 0.25));
+        bool stillBoardable = !V2 && me.SailorCount >= enemyFlag0.SailorCount * 1.5 && (Phase39Flags.OldBoard || (enemyFlag0.ShipTypeId is < 34 or > 37 && HullRatio(me) >= 0.25));
         bool soloOutnumbered = !Phase42Flags.NoEscape42 && _battleSteps > 600 && mine.Count == 1 && enemies.Count >= 2 && HullRatio(me) < 0.8;
         // Phase 4.2d：迎戰僵持破局——打了 1,200 步敵旗艦耐久仍在 50% 以上（華梅種子 1 打 2,200 步把疲勞燒到 100 斷糧），
         // 水手占優就改接舷快結，否則撤退保糧。
@@ -216,6 +224,14 @@ public sealed class NavalBattleController
         {
             _fight = false;
             if (_log.Count < 20000) _log.Add($"[海戰] 旗艦耐久 {me.Durability}/{me.MaxDurability}、水手 {me.SailorCount} → 改撤退");
+        }
+
+        // NAVAL_V2: a ship under 40% hull while the enemy flagship still has 40%+ -> leave before we lose it (a sunk rapid ship = 200-400 days).
+        if (V2 && _fight == true && !_escortFight && trueEnemyFlag != null && HullRatio(trueEnemyFlag) > 0.4
+            && mine.FirstOrDefault(s => HullRatio(s) < 0.4) is { } hurt)
+        {
+            _fight = false;
+            if (_log.Count < 20000) _log.Add($"[海戰] NAVAL_V2 我方 #{hurt.MobileSlot} 耐久 {hurt.Durability}/{hurt.MaxDurability}、敵旗艦 {trueEnemyFlag.Durability}/{trueEnemyFlag.MaxDurability} → 撤退保船");
         }
 
         // BattleShipView.FineX／FineY 已經是世界像素（Core 先除過 128；NavalBattleRules.BuildBattleView）。
@@ -312,6 +328,12 @@ public sealed class NavalBattleController
             {
                 heading = toward;
             }
+            else if (V2)
+            {
+                heading = V2Heading(sail, w, me, mine, enemies, target);
+                if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh2) heading = unh2;
+                GunOrbitSteps++;
+            }
             else if (board || (!kiteSnipe && HullRatio(target) < 0.25))
             {
                 // 水手優勢（或目標快沉）：直接衝上去接舷／一騎討，一次拿下。和撤退同一套選向（考慮風、避開陸地），卡住就加偏轉。
@@ -390,6 +412,89 @@ public sealed class NavalBattleController
     private int _stallSteps;
     private int _lastSentStep;
     private int _microSince = -99;
+
+    private bool V2 => SpeedrunFlags.NavalV2 && PureRapidKite;
+
+    /// <summary>Core effective cannon range (NavalBattleRules.cs CanFireAndComputeCannonShot): gunner ability <=100 -> base-12, <=300 -> +ab/75, else +ab/30.</summary>
+    private static int EffRange(int baseRange, int ab) => ab <= 100 ? baseRange - 12 : ab <= 300 ? baseRange + ab / 75 : baseRange + ab / 30;
+
+    /// <summary>Our flagship's range: its cannon with the first gun-room gunner (GetRoleStat(9,6,0), the slot-0 gunner in Core).</summary>
+    private int MyRange(World w)
+    {
+        byte flag = _bs.PlayerFleet.ShipInstanceIds[0];
+        return EffRange(CannonRange(flag), _bs.Queries.For(w).Ability.GetRoleStat(9, 6, 0));
+    }
+
+    /// <summary>NAVAL_V2 distance to keep from an enemy ship. Heavy shells (power >= 3: #2/#3/#4/#5) -> its effective range
+    /// (fleet commander is the gunner) + 8. #1 (power 2, range 99-100) can't be outranged and hits for ~10, so only the
+    /// contact reach that starts boarding (about 16px, NavalBattleRules.Contact.cs) gets a wide margin.</summary>
+    private int DangerRadius(World w, BattleShipView e)
+    {
+        int cid = CannonIdOf(e.ShipSlot);
+        var spec = _bs.Data.Texts.Battle.CannonSpecs.FirstOrDefault(c => c.CannonId == cid);
+        if (spec == null || spec.BasePower < 3) return 34;
+        int cmd = e.FleetId < w.Fleets.Length ? w.Fleets[e.FleetId].CommanderPersonId : Uw4Constants.NO_PERSON;
+        int ab = cmd < w.Persons.Length ? _bs.Queries.For(w).Ability.GetPersonStat(cmd, 6, 24, 0) : 0;
+        return EffRange(spec.BaseRange, ab) + 8;
+    }
+
+    /// <summary>NAVAL_V2 kite: if any enemy is inside its danger radius of any of our ships, open the range: 92 (of 256) off the line
+    /// to it when the wind allows (it stays on our broadside, we stay on its bow: an approaching ship can't broadside), else straight away;
+    /// otherwise orbit the target just outside its danger radius and inside our range (tangent = broadside on).</summary>
+    private int V2Heading(SailingRules sail, World w, BattleShipView me, List<BattleShipView> mine, List<BattleShipView> enemies, BattleShipView target)
+    {
+        int mx = (int)me.FineX, my = (int)me.FineY;
+        BattleShipView? threat = null;
+        double worst = 0;
+        foreach (BattleShipView e in enemies)
+        {
+            int r = DangerRadius(w, e);
+            foreach (BattleShipView s in mine)
+            {
+                // Distance only. Ignoring heavy guns that chase bow-on (they can't broadside) let them close on the trailing
+                // escort: 4 seeds went 0 sunk / 2 captured -> 1 sunk / 7 captured, so every gun range counts in every direction.
+                double gap = PassMap.PixelDistance((int)s.FineX, (int)s.FineY, (int)e.FineX, (int)e.FineY) - r;
+                if (gap < worst) { worst = gap; threat = e; }
+            }
+        }
+        if (threat == null)
+        {
+            int tr = DangerRadius(w, target);
+            // heavy gun: 5px outside its danger radius (13 outside its range); #1 (radius 34, can't be outranged): just inside our range
+            int orbit = tr > 34 ? Math.Min(tr + 5, MyRange(w) - 2) : MyRange(w) - 6;
+            return OrbitHeading(sail, mx, my, (int)target.FineX, (int)target.FineY, orbit, band: 3);
+        }
+        _bs.P41.Add("battle.v2evade");
+        // Hold an evade heading 6 steps (18 frames): re-picking every step between flee and broadside kept the ship turning in
+        // place (s6 d5868: started 38px off, closed to 10px in 80 steps, 2 escorts boarded).
+        if (_battleSteps < _evadeUntil) return _evadeHeading;
+        _evadeUntil = _battleSteps + 6;
+        return _evadeHeading = EvadeHeading(sail, w, me, threat, worst);
+    }
+
+    private int _evadeHeading, _evadeUntil;
+
+    private int EvadeHeading(SailingRules sail, World w, BattleShipView me, BattleShipView threat, double worst)
+    {
+        int mx = (int)me.FineX, my = (int)me.FineY;
+        int toT = sail.DirectionTo(mx, my, (int)threat.FineX, (int)threat.FineY);
+        int away = (toT + 128) & 255;
+        // Broadside evade while it still opens the range at 30%+ of the best flee heading's speed; straight away when it doesn't
+        // (an upwind evade let s14 d3571 sit still while the flagship closed from 83 to 9px and boarded) or when 15px+ inside.
+        // Always fleeing straight never shoots: s14 went 30 -> 4 wins, P8 1,850 -> 4,500+ days (stalemate retreats).
+        double Opening(int h) => _nav.EstimateSpeed(h, mx, my) * Math.Cos(SeaNavigator.SignedAngle(h - away) * Math.PI / 128);
+        int flee = FleeHeading(sail, mx, my, away);
+        if (worst < -15) return flee;
+        double fleeV = Opening(flee);
+        PassMap map = PassMap.Shared(sail);
+        foreach (int side in new[] { _orbitSide, -_orbitSide })
+        {
+            int h = (toT + side * 92) & 255;
+            int tx = mx + sail.Dir(h) * 40 / 256, ty = my - sail.Dir((h + 64) & 255) * 40 / 256;
+            if (Opening(h) >= fleeV * 0.3 && map.LineClear((mx, my), (tx, ty)) && BattleClear(sail, mx, my, h, w, me)) { _orbitSide = side; return h; }
+        }
+        return flee;
+    }
 
     private static readonly bool BattleCollide = Environment.GetEnvironmentVariable("UW4BOT_BATTLECOLLIDE") == "1";
 
@@ -693,12 +798,12 @@ public sealed class NavalBattleController
     /// 太遠用 ±36（斜著靠近、舷側仍對得到）、太近用 ±92（斜著拉開）、剛好 ±64（正橫）。前方 40 像素撞陸或這個方向幾乎沒風就換邊；
     /// 10 步沒動也換邊。
     /// </summary>
-    private int OrbitHeading(SailingRules sail, int x, int y, int cx, int cy, int radius)
+    private int OrbitHeading(SailingRules sail, int x, int y, int cx, int cy, int radius, int band = 12)
     {
         PassMap map = PassMap.Shared(sail);
         double d = PassMap.PixelDistance(x, y, cx, cy);
         int toC = sail.DirectionTo(x, y, cx, cy);
-        int off = d > radius + 12 ? 36 : d < radius - 12 ? 92 : 64;
+        int off = d > radius + band ? 36 : d < radius - band ? 92 : 64;
         if (_stillNow) _orbitStill++;
         else _orbitStill = 0;
         // Phase 4.2c：迎戰繞射貼岸卡住（≥6 步原地不動）在翻邊歸零前先往外海拉出，直到真的移動才恢復繞射（4.2b 在 >=10 就歸零導致只拉 2 步又撞回岸）。

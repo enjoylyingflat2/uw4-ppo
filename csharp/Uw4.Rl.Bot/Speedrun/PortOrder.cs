@@ -20,6 +20,8 @@ public enum OrderKind
     RestAtInn,
     EnterFacility,
     Depart,
+    /// <summary>Shipyard dock: give escort TargetShipId an officer captain (picked at the person list, see SpeedrunPortExecutor.PickCaptain).</summary>
+    AppointCaptain,
 }
 
 public enum DeckTemplate

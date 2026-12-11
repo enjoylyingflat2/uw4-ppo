@@ -31,7 +31,7 @@ internal static class PhaseSnapshot
     private static readonly HashSet<Type> SkipTypes = new()
     {
         typeof(BotSession), typeof(UiDriver), typeof(Nav.SeaNavigator), typeof(Player.TradePlanner), typeof(Player.CombatIntent),
-        typeof(Player.NavalBattleController), typeof(SpeedrunPortExecutor), typeof(BotSession.GameData), typeof(SpeedrunConfig),
+        typeof(Player.NavalBattleController), typeof(Player.NavalBattleTracker), typeof(SpeedrunPortExecutor), typeof(BotSession.GameData), typeof(SpeedrunConfig),
         typeof(CoreQueries), typeof(GameSession), typeof(Player.WarPower), typeof(Video.TapeWriter), typeof(ActionTape), typeof(List<string>), typeof(Queue<string>),
     };
 
