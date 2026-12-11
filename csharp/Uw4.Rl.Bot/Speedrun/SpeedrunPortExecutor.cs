@@ -65,6 +65,7 @@ public sealed class SpeedrunPortExecutor
     private bool _investDone;
     private bool _facilityDone;
     private bool _guildBought;
+    private bool _captainMenu, _captainShipPicked;
 
     private readonly Dictionary<int, int> _deckTarget = new();
     private readonly HashSet<int> _deckTried = new();
@@ -120,6 +121,7 @@ public sealed class SpeedrunPortExecutor
     {
         _entered = false;
         _menuPicks = 0;
+        _captainMenu = _captainShipPicked = false;
         _remodelClicksTotal = 0;
         Array.Clear(_remodelRoomClicks);
         Array.Clear(_remodelSailClicks);
@@ -245,7 +247,7 @@ public sealed class SpeedrunPortExecutor
 
     private int FacilityFor(PortOrder o) => o.Kind switch
     {
-        OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.BuyNewShip or OrderKind.RepairAll => 2,
+        OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.BuyNewShip or OrderKind.RepairAll or OrderKind.AppointCaptain => 2,
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
         OrderKind.RecruitSailors => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
@@ -299,6 +301,8 @@ public sealed class SpeedrunPortExecutor
                 return _entered;
             case OrderKind.Depart:
                 return false;
+            case OrderKind.AppointCaptain:
+                return _facilityDone || HasOfficerCaptain(o.TargetShipId);
             default:
                 return _entered;
         }
@@ -329,7 +333,21 @@ public sealed class SpeedrunPortExecutor
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "修理")) return true;
                 }
+                if (o.Kind == OrderKind.AppointCaptain && !IsOrderSatisfied(o) && _menuPicks == 0)
+                {
+                    _menuPicks++;
+                    if (_ui.ChooseByText(p, "船塢")) return true;
+                }
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+
+            case ScreenId.DockMenu:
+                if (o.Kind == OrderKind.AppointCaptain && !_captainMenu)
+                {
+                    _captainMenu = true;
+                    if (_ui.ChooseByText(p, "任命艦長")) return true;
+                }
+                _facilityDone = true;
+                return _ui.ChooseByText(p, "離開", "取消", "返回") || _ui.LeaveMenu(p);
 
             case ScreenId.ShipyardBuyMenu:
                 if (o.Kind == OrderKind.BuyCustomShip && _bs.ShipCount < 5 && _menuPicks == 0)
@@ -551,6 +569,39 @@ public sealed class SpeedrunPortExecutor
         }
     }
 
+    /// <summary>Captain is a real officer (not empty, not a sailor deputy 167..175; ShipyardRules.Dock.cs).</summary>
+    public bool HasOfficerCaptain(int shipId)
+        => shipId >= 0 && shipId < W.Ships.Length && W.Ships[shipId].CaptainPersonId is var c && c != Uw4Constants.NO_PERSON && c is < 167 or > 175;
+
+    private static readonly int[] KeyRooms = { 3, 4, 5, 6, 7, 13, 15, 19, 20 };
+
+    /// <summary>
+    /// Who can leave the flagship to captain an escort: in the dock list (flagship cabins + captains), not the hero, a protected
+    /// companion, a refuser (ShipyardRules.CaptainRefusalLine) or another ship's captain; sitting in a spare cabin (not a key room
+    /// such as surveyor/helm/purser) and, in a gun room, never the best or the last gunner. Highest gunnery (stat 6) wins:
+    /// a captain is the escort's gunner (NavalBattleRules.GunnerPersonForSlot), otherwise the ship clerk (~58: range 86).
+    /// </summary>
+    public int? PickCaptain(IReadOnlyList<int> choices)
+    {
+        int flagId = _bs.PlayerFleet.ShipInstanceIds[0];
+        if (flagId == Uw4Constants.NO_SHIP || flagId >= W.Ships.Length) return null;
+        byte[] rooms = W.Ships[flagId].RoomTypes;
+        int Room(int pid) => Array.IndexOf(W.FlagshipCabinPersonIds, (byte)pid) is int k && k >= 0 && k < rooms.Length ? rooms[k] : -1;
+        int Gun(int pid) => R.Ability.GetPersonStat(pid, 6, 24, 0);
+        var gunners = Enumerable.Range(0, Math.Min(rooms.Length, W.FlagshipCabinPersonIds.Length))
+            .Where(k => rooms[k] == 8 && W.FlagshipCabinPersonIds[k] != Uw4Constants.NO_PERSON)
+            .Select(k => (int)W.FlagshipCabinPersonIds[k]).ToList();
+        int bestGunner = gunners.Count > 0 ? gunners.MaxBy(Gun) : -1;
+        var fleetCaptains = _bs.PlayerFleet.ShipInstanceIds.Where(id => id != Uw4Constants.NO_SHIP && id < W.Ships.Length)
+            .Select(id => (int)W.Ships[id].CaptainPersonId).ToHashSet();
+        var ok = choices.Where(pid => pid != Uw4Constants.NO_PERSON && pid != W.ProtagonistId && !SpeedrunGuards.IsProtectedCompanion(pid)
+                && R.Shipyard.CaptainRefusalLine(pid) == null && !fleetCaptains.Contains(pid)
+                && Room(pid) is int rt && rt >= 0 && Array.IndexOf(KeyRooms, rt) < 0
+                && (rt != 8 || (pid != bestGunner && gunners.Count > 1)))
+            .ToList();
+        return ok.Count > 0 ? ok.MaxBy(Gun) : null;
+    }
+
     private bool IsAtWarWith(int forceId)
     {
         if (forceId < 0 || forceId >= W.Forces.Length || forceId == W.PlayerForceId) return false;
@@ -669,7 +720,22 @@ public sealed class SpeedrunPortExecutor
                 {
                     return _ui.Do(new SelectShipSlot(list.Count > 0 ? 0 : -1), "修船");
                 }
+                if (p.ShipKind == ShipSelectKind.DockCaptain && o.Kind == OrderKind.AppointCaptain && !_captainShipPicked)
+                {
+                    _captainShipPicked = true;
+                    int idx = list.ToList().FindIndex(c => c.ShipId == o.TargetShipId);
+                    if (idx >= 0) return _ui.Do(new SelectShipSlot(idx), $"任命艦長 #{o.TargetShipId}");
+                }
                 return _ui.Do(new SelectShipSlot(-1));
+
+            case PendingKind.Person when p.Screen == ScreenId.CaptainSelectView && o.Kind == OrderKind.AppointCaptain:
+                _facilityDone = true;
+                if (PickCaptain(p.PersonChoices ?? Array.Empty<int>()) is int cap)
+                {
+                    if (_log.Count < 4000) _log.Add($"[艦長] d{_bs.ElapsedDays} #{o.TargetShipId} ← 人物 {cap}（命中 {R.Ability.GetPersonStat(cap, 6, 24, 0)}）");
+                    return _ui.Do(new SelectPerson(cap), "任命艦長");
+                }
+                return _ui.Do(new CancelPersonSelect());
 
             case PendingKind.Text:
                 return _ui.Do(new ConfirmShipName(null), "特訂預設船名");

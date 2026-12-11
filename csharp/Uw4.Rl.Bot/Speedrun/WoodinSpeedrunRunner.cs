@@ -72,7 +72,9 @@ public sealed record Gate1AResult(
     long Proof195Day = -1,
     bool Ending = false,
     bool Gate4Ok = false,
-    long[]? PhaseDays = null);
+    long[]? PhaseDays = null,
+    NavalBattleStats? Naval = null,
+    SortedDictionary<int, NavalBattleStats>? NavalByPhase = null);
 
 /// <summary>
 /// 伍丁專用單圈分段速通引擎（07 v2 實作，獨立於 QuestPlayer／PortManager.NewVisit）。
@@ -91,6 +93,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     private TradePlanner _planner = null!;
     private CombatIntent _combat = null!;
     private NavalBattleController _battle = null!;
+    private NavalBattleTracker _battleStats = null!; // per process run: a resumed snapshot counts only its own segment
     private SpeedrunPortExecutor _port = null!;
 
     private int _nextOrderId = 1;
@@ -225,6 +228,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 || (_phase == 8 && AvailableShareRoom(t) > 0));
         _combat = new CombatIntent();
         _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
+        _battleStats = new NavalBattleTracker(_bs);
+        _battleStats.Attach(_bs.Session);
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);
         if (snap != null)
         {
@@ -326,6 +331,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             }
         }
 
+        EndBattle(); // a battle still open at the stop (GameOver, time limit) is counted too
         UpdateMilestones();
         bool evanActive = CheckEvanProxyActive();
         bool gate1aOk = _malaccaDay >= 0 && _e243Day >= 0 && (_item167Day >= 0 || _item184Day >= 0) && !gameOver && !returnedTitle;
@@ -380,7 +386,15 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             Proof195Day: _proof195Day,
             Ending: ending,
             Gate4Ok: gate4Ok,
-            PhaseDays: (long[])_phaseDays.Clone());
+            PhaseDays: (long[])_phaseDays.Clone(),
+            Naval: _battleStats.Total,
+            NavalByPhase: _battleStats.ByPhase);
+    }
+
+    private void EndBattle()
+    {
+        _inBattle = false;
+        if (_battleStats.Finish(_phase) is string line && _log.Count < 20000) _log.Add(line);
     }
 
     private Dictionary<string, object> SnapshotObjects() => new()
@@ -525,14 +539,14 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 if (_port.HandleMenu(p)) return;
                 _ui.HandleDefault(p);
                 return;
-            case PendingKind.Ship or PendingKind.Text or PendingKind.Amount or PendingKind.AutoSailTarget or PendingKind.Remodel or PendingKind.Item:
+            case PendingKind.Ship or PendingKind.Text or PendingKind.Amount or PendingKind.AutoSailTarget or PendingKind.Remodel or PendingKind.Item or PendingKind.Person:
                 if (_port.HandleOther(p)) return;
                 _ui.HandleDefault(p);
                 return;
             case PendingKind.Action:
                 if (p.Screen == ScreenId.TownSceneView)
                 {
-                    _inBattle = false;
+                    EndBattle();
                     if (_wasAtSea) { _wasAtSea = false; _port.OnDeparted(); _combat.Clear(); _activeSearchItem = -1; _searchTries = 0; _activeHuntFleet = -1; _activeSiegeTown = -1; _siegeSpot = null; }
                     if (_port.VisitSerial != _bs.ArrivalSerial || !_port.HasOrders)
                     {
@@ -554,7 +568,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 }
                 if (p.Screen == ScreenId.OceanSceneView)
                 {
-                    _inBattle = false;
+                    EndBattle();
                     if (!_wasAtSea) { _wasAtSea = true; _port.OnDeparted(); }
                     StepOceanGate1B();
                     return;

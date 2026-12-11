@@ -109,6 +109,18 @@ public sealed partial class WoodinSpeedrunRunner
         if (_proof195Day < 0 && OwnsItem(195)) _proof195Day = _bs.ElapsedDays;
     }
 
+    /// <summary>NAVAL_V2: the flagship has an empty gun room, or idle officers could be seated for escort captaincy.</summary>
+    private bool NeedsCombatDeck(bool escortsNeedCaptain)
+    {
+        int flagId = _bs.PlayerFleet.ShipInstanceIds[0];
+        if (flagId == Uw4Constants.NO_SHIP || flagId >= W.Ships.Length) return false;
+        byte[] rooms = W.Ships[flagId].RoomTypes;
+        var gunRooms = Enumerable.Range(0, Math.Min(rooms.Length, W.FlagshipCabinPersonIds.Length)).Where(k => rooms[k] == 8).ToList();
+        bool noGunner = gunRooms.Count > 0 && gunRooms.All(k => W.FlagshipCabinPersonIds[k] == Uw4Constants.NO_PERSON);
+        var cands = R.Deck.RankCandidates(8).Where(pid => pid != W.ProtagonistId).ToList();
+        return noGunner && cands.Count > 0 || escortsNeedCaptain && cands.Any(pid => Array.IndexOf(W.FlagshipCabinPersonIds, (byte)pid) < 0);
+    }
+
     private void PlanOrdersForGate4()
     {
         int town = _bs.CurrentTown;
@@ -151,8 +163,16 @@ public sealed partial class WoodinSpeedrunRunner
             orders.Add(NewOrder(town, OrderKind.CrewAlloc, overCrewed ? "trim crew" : "allocate crew", crewFactor: wantCrewFactor));
         }
 
-        if (NeedsDeckUpdate())
+        // NAVAL_V2 fleet setup: the combat deck fills every flagship gun room (the first one is the flagship's gunner: range 86 -> 99,
+        // reload 112 -> ~97 frames) and seats idle officers; then each rapid-fire escort gets an officer captain from a spare cabin.
+        var needCaptain = SpeedrunFlags.NavalV2 && nwCombat
+            ? _bs.PlayerFleet.ShipInstanceIds.Skip(1).Where(id => id != Uw4Constants.NO_SHIP && id < W.Ships.Length
+                && W.Ships[id].CannonId == 5 && !_port.HasOfficerCaptain(id)).Select(id => (int)id).ToList()
+            : new List<int>();
+        if (NeedsDeckUpdate() || (SpeedrunFlags.NavalV2 && nwCombat && NeedsCombatDeck(needCaptain.Count > 0)))
             orders.Add(NewOrder(town, OrderKind.ApplyDeck, "deck", deckMode: nwCombat ? DeckTemplate.Combat : DeckTemplate.SailTrade));
+        if ((W.Towns[town].FacilityBitmask & (1u << 2)) != 0)
+            foreach (int id in needCaptain) orders.Add(NewOrder(town, OrderKind.AppointCaptain, "NAVAL_V2 escort captain", targetShipId: id));
 
         bool econRules = (SpeedrunFlags.NewWorldEcon || SpeedrunFlags.NewWorldV2) && _phase == 8;
         _port.FullResupply = econRules;
@@ -292,7 +312,7 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Insert(0, NewOrder(67, OrderKind.EnterFacility, "Portobelo gate E161", facilityId: 11));
                 if (!Played(159)) orders.Insert(0, NewOrder(67, OrderKind.EnterFacility, "Portobelo inn E159", facilityId: 8));
             }
-            int hop = town == chainTown ? NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray()) : chainTown;
+            int hop = town == chainTown ? NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).DefaultIfEmpty(town).ToArray()) : chainTown;
             if (town == chainTown && !chainWhy.StartsWith("enter") && !(SpeedrunFlags.KnifeSheath && chainWhy == "tavern E187"))
                 hop = Chain187NextTownAfter(chainWhy, hop);
             hop = RouteNewWorldStep(town, hop);
@@ -371,7 +391,7 @@ public sealed partial class WoodinSpeedrunRunner
             // ECON: nearest by sailing route, skipping angry ports (their shipyard is shut after a siege)
             int repYard = econ
                 ? yards.Where(t => (W.Towns[t].TownFlags & 4) == 0).OrderBy(t => RouteDistance.Pixels(W, _bs.Data.Texts.SailRoutes, town, t)).DefaultIfEmpty(-1).First()
-                : NearestOwnedOrAnyTown(yards);
+                : yards.Length > 0 ? NearestOwnedOrAnyTown(yards) : -1; // NearestOwnedOrAnyTown throws on an empty list (most likely the NAVAL_V2-alone Colab crash: non-econ path, no open yard)
             if (repYard >= 0 && repYard != town)
             {
                 int repHop = RouteNewWorldStep(town, repYard);
@@ -852,7 +872,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (nextEx < 0)
             {
                 int[] regionPool = exInNs ? NorthSeaTowns : (exInAf ? AfricaTowns : NorthSeaTowns);
-                nextEx = NearestOwnedOrAnyTown(regionPool.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray());
+                nextEx = NearestOwnedOrAnyTown(regionPool.Where(t => t != town && !IsHostileExclusiveTown(t)).DefaultIfEmpty(town).ToArray());
             }
             if (inNs && exInNs) nextEx = RouteNorthSeaStep(town, nextEx);
             else if (inAf && exInAf) nextEx = RouteAfricaStep(town, nextEx);
