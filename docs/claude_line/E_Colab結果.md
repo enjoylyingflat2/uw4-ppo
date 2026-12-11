@@ -122,3 +122,16 @@ trial 9：DECLARE_DIST 2700、DRY_HUNTS 5、ENGAGE 1.53、FB_BAN 30、FB_MISSES 
 
 旗標（best5 全開）：`UW4SR_KNIFE=1 UW4SR_P8_V2=1 UW4SR_NAV_FIX=1 UW4SR_AFRICA_FIX=1 UW4SR_EARLY_FIX=1 UW4SR_LATE_FIX=1 UW4SR_NAVAL_FIX=1 UW4SR_SAIL_FIX=1`（＋無限錢 `UW4SR_START_GOLD=99990000 UW4SR_RICH=1`／正常 `UW4SR_SAVE_GOLD=1500000 UW4SR_SAVE_MAXDAYS=600`）。
 best6（＋迴圈修正 `UW4SR_LOOP_FIX=1`，分支 claude-loops）32 種子已排在 runtime 2。
+
+## 12/12：best6（＋迴圈修正 LOOP_FIX）整局 32 種子
+
+| 變體 | 通關 | 最快 | 通關中位 | 3,650 天內 |
+|---|---:|---:|---:|---:|
+| b5-rich | 32/32 | 2,315 | 2,628 | 29 |
+| b6-rich | 32/32 | 2,315 | 2,628 | **31** |
+| b5-save15 | 18/32 | 4,089 | 4,739 | 0 |
+| b6-save15 | 18/32 | 4,089 | 4,827 | 0 |
+
+迴圈修正主要救回長尾（無限錢 10 年內通關 29→31），中位數不變。best7（＋新大陸戰爭 P8W_FIX）已排在 runtime 2。
+
+公平對照（75 個 P8 快照，從 P8 到通關，未通關記 5,000）：預設＋存 1.5M＝平均 2,860、51/75 通關（Optuna trial 0 的 4,083 是沒存錢）。其餘兩組還在跑。
