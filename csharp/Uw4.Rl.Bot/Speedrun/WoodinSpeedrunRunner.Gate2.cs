@@ -277,7 +277,7 @@ public sealed partial class WoodinSpeedrunRunner
         int targetAfInf = (!OwnsItem(165) && !Played(196)) ? 1850 : 2050;
         bool needAfInf = afInf < targetAfInf && !Played(124) && !OwnsItem(183) && !OwnsItem(194);
         bool inWestAf = Array.IndexOf(AfricaWestTowns, town) >= 0;
-        bool capeBlocked = SpeedrunFlags.WestAfrica11 && (IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35));
+        bool capeBlocked = CapeBlocked();
         int[] activeAfPool = (inWestAf && capeBlocked) ? AfricaWestTowns : AfricaTowns;
         int availAf = TotalAvailableShare(activeAfPool);
         int maxAfPortAvail = activeAfPool.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();
@@ -544,12 +544,16 @@ public sealed partial class WoodinSpeedrunRunner
         return cur;
     }
 
+    /// <summary>Sofala or Cape Town held 100% by an enemy at war: no supply stop past the Cape, so West Africa invests in its own
+    /// ports (UW4SR_WAF11, and UW4SR_AFRICA_FIX: Luanda -> Madagascar round the closed Cape turned back for 300+ days).</summary>
+    private bool CapeBlocked() => (SpeedrunFlags.WestAfrica11 || SpeedrunFlags.AfricaFix) && (IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35));
+
     private int PickNextAfricaInvestPort(int curTown)
     {
         TownStatic cur = W.TownStatics[curTown];
         int afInf = W.Forces[W.PlayerForceId].SeaAreaInfluence[2];
         bool inWestAf = Array.IndexOf(AfricaWestTowns, curTown) >= 0;
-        bool capeBlocked = SpeedrunFlags.WestAfrica11 && (IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35));
+        bool capeBlocked = CapeBlocked();
         int[] pool = (inWestAf && capeBlocked) ? AfricaWestTowns : AfricaTowns;
         int totalAvail = TotalAvailableShare(pool);
         int maxAvail = pool.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();

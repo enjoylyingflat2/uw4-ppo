@@ -39,6 +39,9 @@ public sealed partial class SeaNavigator
         else if (_villageTarget < 0) _bs.P40.Add("village.stop.other");
     }
 
+    /// <summary>v11b docking fix (UW4SR_VILLAGE=1), and with AFRICA_FIX always for Kalibib (9 of 15 baseline stops gave up outside its dock ring).</summary>
+    private static bool VillageFixFor(int village) => SpeedrunFlags.VillageFix || (SpeedrunFlags.AfricaFix && village == KalibibVillage);
+
     /// <summary>連續航行天數（Core：從 PlayerFleetVoyageStartTick 起算，每天 48 tick）。</summary>
     private int VoyageDays() => (int)((W.WorldTick - W.PlayerFleetVoyageStartTick) / (uint)BotSession.TicksPerDay);
 
@@ -61,7 +64,7 @@ public sealed partial class SeaNavigator
             }
             double since = (W.WorldTick - _villageSince) / (double)BotSession.TicksPerDay;
             double distSpot = PassMap.PixelDistance(x, y, Destination.X, Destination.Y);
-            bool fix = SpeedrunFlags.VillageFix;
+            bool fix = VillageFixFor(_villageTarget);
             // v11b（第 24 節）：23/24 座沿岸補給村的停靠海格距村心 25.3px（Core 停靠圈 32px）；舊的 dist<24 在距村心 33~49px 就成立，
             // 再用「總繞行時間 since>1.5」判放棄 → 卡里比布 #9 停靠圈外 1.6px 放棄回開普敦餓死。改成真正到停靠海格（<10px）或進 Core 停靠圈才起算 1.5 天。
             bool near;
@@ -86,7 +89,8 @@ public sealed partial class SeaNavigator
             {
                 double spd = Math.Max(20, Math.Max(PixelsPerDay, LongPixelsPerDay * 0.8));
                 double toVillage = distSpot * 1.3 / spd + 1;
-                if ((fix && distSpot < 80 && SailableDays() >= 2) || (toVillage < EstimateDays(x, y, rt) && SailableDays() >= toVillage * 1.15))
+                if ((fix && distSpot < 80 && SailableDays() >= 2) || (toVillage < EstimateDays(x, y, rt) && SailableDays() >= toVillage * 1.15)
+                    || (SpeedrunFlags.AfricaFix && _villageTarget == KalibibVillage && toVillage + 1 <= StarveReach()))
                 {
                     _villageExtends++;
                     _villageSince = W.WorldTick;
@@ -109,7 +113,8 @@ public sealed partial class SeaNavigator
                 if (fix && !docked)
                 {
                     // 沒停成：這座村 180 天內不再選；剩餘水糧撐不到原目的港就改停最近港，不硬衝餓死。
-                    _villageFailed[id] = _bs.ElapsedDays + 180;
+                    // AFRICA_FIX: Kalibib is the only refill on the Cape leg; a missed stop must not shut it for half a year.
+                    if (!(SpeedrunFlags.AfricaFix && id == KalibibVillage)) _villageFailed[id] = _bs.ElapsedDays + 180;
                     if (back?.TownId is int bt0 && SailableDays() < EstimateDays(x, y, bt0) + 2)
                     {
                         int safeAlt = NearestKnownTown(x, y);
@@ -140,7 +145,9 @@ public sealed partial class SeaNavigator
         bool ailing = status is 0 or 1 or 23;
         bool want = fat >= 40 || ailing || (voyage >= 12 && remain >= 5) || (fat >= 25 && remain >= 10)
             || (!Uw4.Bot.Player.Phase43Flags.NoCommit43 && remain >= 5 && SailableDays() < remain * 1.25)
-            || (villageQuest && (SailableDays() < remain * 1.2 || remain >= 15));
+            || (villageQuest && (SailableDays() < remain * 1.2 || remain >= 15))
+            // AFRICA_FIX: a long African leg always takes the free refill on the way (Luanda -> Cape Town passes Kalibib).
+            || (SpeedrunFlags.AfricaFix && remain >= 10 && AfricaLeg());
         if (!want) return;
         string destLabel = Destination.TownId is int dl ? _bs.TownName(dl) : Destination.Why;
         int best = -1;
@@ -153,7 +160,7 @@ public sealed partial class SeaNavigator
             int cx = v.X + 16, cy = v.Y + 16;
             if (villageQuest && PassMap.PixelDistance(cx, cy, tx0, ty0) < 80) continue;
             (int X, int Y) spot;
-            if (Map.LevelAtPixel(cx, cy) > 0 && (!SpeedrunFlags.VillageFix
+            if (Map.LevelAtPixel(cx, cy) > 0 && (!VillageFixFor(v.Id)
                 || !Sail.IsBlocked(cx * Uw4Constants.FINE_SCALE + Uw4Constants.FINE_SCALE / 2, cy * Uw4Constants.FINE_SCALE + Uw4Constants.FINE_SCALE / 2)))
                 spot = (cx, cy);
             else if (Map.NearestSea(cx, cy, 2) is (int tx, int ty))

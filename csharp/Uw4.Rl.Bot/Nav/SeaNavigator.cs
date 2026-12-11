@@ -502,7 +502,7 @@ public sealed partial class SeaNavigator
     private int CollisionSafeHeading(int x, int y, int desired)
     {
         // v11b: within 40px of a supply village probe only 6px, otherwise the 12px probe stops the ship 1px outside the 32px dock ring.
-        int probe = Uw4.Bot.Player.SpeedrunFlags.VillageFix && _villageTarget >= 0 && Destination is SeaDestination vd
+        int probe = VillageFixFor(_villageTarget) && _villageTarget >= 0 && Destination is SeaDestination vd
             && PassMap.PixelDistance(x, y, vd.X, vd.Y) < 40 ? 6 : 12;
         if (HeadingClear(x, y, desired, probe)) return desired;
         for (int off = 8; off <= 96; off += 8)
@@ -849,9 +849,7 @@ public sealed partial class SeaNavigator
             _fatSamples.Add((_bs.ElapsedDays, fatNow));
             if (_fatSamples.Count > 4) _fatSamples.RemoveAt(0);
         }
-        // 疲勞增速：最近幾天實測（高緯度、長航程時每天 4～6），至少 1.6。
-        double fatRate = _fatSamples.Count >= 2 && _fatSamples[^1].Day > _fatSamples[0].Day
-            ? Math.Max(1.6, (double)(_fatSamples[^1].Fat - _fatSamples[0].Fat) / (_fatSamples[^1].Day - _fatSamples[0].Day)) : 1.6;
+        double fatRate = FatigueRate();
         if (!Uw4.Bot.Player.Phase39Flags.NoFatigue && Destination != null && fatNow >= 50)
         {
             int? fd = Destination.TownId;
@@ -973,12 +971,13 @@ public sealed partial class SeaNavigator
         // Phase 3.6：走了 8 天以上就用「實際每天縮短的直線距離」估剩下要幾天（逆風搶風、繞岬角時比名目航速慢很多）；
         // 蒂雅橫渡大西洋估 47 天、走了 61 天還沒到、只剩 7 天水糧才發現。
         legDays = (W.WorldTick - _destSetTick) / (double)BotSession.TicksPerDay;
+        double progressNeed = 0;
         if (Destination != null && legDays >= 8)
         {
             double rem = Destination.TownId is int t2 ? PassMap.PixelDistance(x, y, W.TownStatics[t2].SeaEntryX, W.TownStatics[t2].SeaEntryY) : PassMap.PixelDistance(x, y, Destination.X, Destination.Y);
             double rate = (_destStartPx - rem) / legDays;
             // 只在「確實在接近」時用（繞好望角這類航線一開始會先遠離目標，淨進度為負，不能拿來判斷）。
-            if (rate > 2) need = Math.Max(need, Math.Min(rem / rate + 1, 999));
+            if (rate > 2) need = Math.Max(need, progressNeed = Math.Min(rem / rate + 1, 999));
         }
         // Phase 3.7：已經在目的港外面脫困 6 次以上（入口繞不進去）→ 水糧要夠到「最近的其他港」才算夠，
         // 否則等到只剩 3 天才改道，已經到不了別的港（赫德拉姆班加西外海斷糧）。
@@ -1000,6 +999,25 @@ public sealed partial class SeaNavigator
             int nearSea = NearestKnownTown(x, y);
             double margin = !Uw4.Bot.Player.Phase44Flags.NoVillage44 && Destination.Why.Contains("補給村") ? 2.5 : 5;
             if (nearSea >= 0 && EstimateDays(x, y, nearSea) + margin < days) lowSupply = false;
+        }
+        if (lowSupply && Uw4.Bot.Player.SpeedrunFlags.AfricaFix && AfricaLeg() && _destReplans < 3)
+        {
+            // AFRICA_FIX: with no water and food left only fatigue grows faster (+3/day, FleetDailyRules); sailors are lost at 100.
+            // Keep sailing while the leg ends below the fatigue limit; the Kalibib detour keeps room for the half after the village.
+            // Not once the fleet has had to work itself loose on this leg (stuck off a cape or a port entrance).
+            // Remaining days at the long-run speed (or the measured progress after 8 days): the speed just out of port is not the leg's.
+            double longNeed = Math.Max(progressNeed, Destination?.TownId is int lt ? EstimateDays(x, y, lt, longRun: true)
+                : PassMap.PixelDistance(x, y, Destination!.X, Destination.Y) * 1.3 / Math.Max(20, LongPixelsPerDay) + 1);
+            double reach = StarveReach();
+            if (longNeed + 1 <= reach)
+            {
+                lowSupply = false;
+                if (_bs.ElapsedDays != _starveLogDay && _log.Count < 20000)
+                {
+                    _starveLogDay = _bs.ElapsedDays;
+                    _log.Add($"[非洲] 第 {_bs.ElapsedDays} 天 ({x},{y}) 可航行 {days} 天、還要約 {longNeed:F0} 天；疲勞 {_bs.PlayerFleet.Fatigue}（每天 +{fatRate:F1}），斷糧後還能走約 {reach:F0} 天 → 繼續往 {Destination?.Why}");
+                }
+            }
         }
         bool hull = MinHullRatio() < 0.3;
         bool fatigue = _bs.PlayerFleet.Fatigue >= 90;
@@ -1053,6 +1071,33 @@ public sealed partial class SeaNavigator
         _log.Add($"[導航] 第 {_bs.Steps} 步 {why} → 改去 {_bs.TownName(nearest)}");
         SetDestination(SeaDestination.Town(W, nearest, why));
     }
+
+    private long _starveLogDay = -1;
+
+    /// <summary>疲勞增速：最近幾天實測（高緯度、長航程時每天 4～6），至少 1.6。</summary>
+    private double FatigueRate() => _fatSamples.Count >= 2 && _fatSamples[^1].Day > _fatSamples[0].Day
+        ? Math.Max(1.6, (double)(_fatSamples[^1].Fat - _fatSamples[0].Fat) / (_fatSamples[^1].Day - _fatSamples[0].Day)) : 1.6;
+
+    /// <summary>AFRICA_FIX: days the fleet can sail before fatigue reaches 85, counting +3/day once water and food are gone
+    /// (also for the Kalibib detour: a lower limit there kept the slower normal fleet turning back, see X_非洲航段.md).</summary>
+    private double StarveReach()
+    {
+        const double limit = 85;
+        double rate = FatigueRate();
+        int fat0 = _bs.PlayerFleet.Fatigue, days = SailableDays();
+        double dryFat = fat0 + rate * days;
+        return dryFat >= limit ? (limit - fat0) / rate : days + (limit - dryFat) / (rate + 3);
+    }
+
+    /// <summary>AFRICA_FIX: a leg from an African port to an African port (directly or through the Kalibib village detour).</summary>
+    private bool AfricaLeg()
+    {
+        int? dest = Destination?.TownId ?? (_villageTarget == KalibibVillage ? _villageResume?.TownId : null);
+        int from = W.PlayerFleetDepartureTownId;
+        return dest is int d && from < W.Towns.Length && TownQueries.RegionOf(W, from) == AfricaRegion && TownQueries.RegionOf(W, d) == AfricaRegion;
+    }
+
+    private const int AfricaRegion = 2, KalibibVillage = 9;
 
     private void TrackSpeed(int x, int y)
     {

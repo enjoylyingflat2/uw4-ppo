@@ -81,6 +81,13 @@ public static class SpeedrunFlags
     /// Default off (the saving loop always has it: SpeedrunPortExecutor.DestOnAutoSailFail).</summary>
     public static readonly bool NavFix = Env("UW4SR_NAV_FIX") == "1";
 
+    /// <summary>UW4SR_AFRICA_FIX=1: legs inside Africa (Luanda -> Cape Town against the north wind) no longer turn back just because
+    /// water and food run out before the port: running dry only adds fatigue (+3/day), so the leg goes on while fatigue stays
+    /// below the limit (not after the fleet got stuck on the leg). Long African legs always detour to the Kalibib supply village,
+    /// docked with the v11b fix and without the 180-day ban after a miss. With Sofala or Cape Town closed by war, P5 invests in
+    /// West Africa (as UW4SR_WAF11). Default off.</summary>
+    public static readonly bool AfricaFix = Env("UW4SR_AFRICA_FIX") == "1";
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
