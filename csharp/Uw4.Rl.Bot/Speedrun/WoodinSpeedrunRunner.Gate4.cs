@@ -258,11 +258,14 @@ public sealed partial class WoodinSpeedrunRunner
             if (town == chainTown)
             {
                 if (chainWhy.StartsWith("tavern")) orders.Add(NewOrder(town, OrderKind.EnterFacility, $"#187 chain {chainWhy}", facilityId: 4));
+                if (SpeedrunFlags.KnifeSheath && chainWhy == "tavern E187")
+                    orders.Add(NewOrder(town, OrderKind.EnterFacility, "#187 chain Veracruz gate ruin 20 (E187 #173)", facilityId: 11));
                 else if (chainWhy.StartsWith("gate")) orders.Add(NewOrder(town, OrderKind.EnterFacility, "#187 chain Veracruz gate ruin 20", facilityId: 11));
                 // "enter" steps (E97 / E121) need a fresh town entry: leave and come back
             }
             int hop = town == chainTown ? NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray()) : chainTown;
-            if (town == chainTown && !chainWhy.StartsWith("enter")) hop = Chain187NextTownAfter(chainWhy, hop);
+            if (town == chainTown && !chainWhy.StartsWith("enter") && !(SpeedrunFlags.KnifeSheath && chainWhy == "tavern E187"))
+                hop = Chain187NextTownAfter(chainWhy, hop);
             hop = RouteNewWorldStep(town, hop);
             if (_planner.Share(town) > 0 && (_planner.Share(hop) > 0 || _planner.HeldCargo().Count > 0))
                 orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P8 trade -> {_bs.TownName(hop)}", destinationTownId: hop, reserveGold: Math.Min(15000, _bs.Gold / 4)));

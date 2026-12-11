@@ -463,6 +463,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 if (p.Screen == ScreenId.EventChoiceMenu)
                 {
                     // 實測 Core 驗證之所有劇情問答正解（先精確比對 E254 亞力山卓收謝爾與 E228 免費答題，避免全形數字子字串誤中！）：
+                    // E183 [0] / E185 [2] / E187 [1]: scr E187 skips flag70 only for (0,2,1), so E187 gives #173 directly
+                    if (SpeedrunFlags.KnifeSheath && TryChooseExactEventOption(p, "山上小屋的屋簷", "平穩和協調", "朋友")) return;
                     if (TryChooseExactEventOption(p, "三個全都明白了", "２", "８", "３４", "自己做", "２０", "２９", "５３", "８５", "９８")) return;
                     // E197 / E93 / E164 / E169 / E162 / E222 / E191(聖喬治面具滿分)：
                     if (_ui.ChooseByText(p, "水牛仰望著候鳥", "悔恨", "兩邊都不是", "青蛙", "戰", "人", "行", "靜", "周", "唐", "秦", "向右走")) return;

@@ -25,6 +25,10 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_P8_TRADE_BOUNCE=0 restores v10e's Caribbean trade departures.</summary>
     public static readonly bool NewWorldTradeBounce = Env("UW4SR_P8_TRADE_BOUNCE") is "" or "1";
 
+    /// <summary>UW4SR_KNIFE=1 answers the New World #187 chain (E183, E185, E187) with (0,2,1) so E187 hands over #173 at once
+    /// (no E188 Portobelo round trip), then enters the Veracruz gate in the same stop (ruin 20; E121 fires on the way back to the street).</summary>
+    public static readonly bool KnifeSheath = Env("UW4SR_KNIFE") == "1";
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
