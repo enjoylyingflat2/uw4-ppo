@@ -21,6 +21,8 @@ public sealed class NavalBattleController
     private readonly CombatIntent _combat;
 
     private bool? _fight;
+    /// <summary>Current engage (true) / avoid (false) choice of this battle; null before the first look (decision log).</summary>
+    public bool? Fight => _fight;
     private int _battleSteps;
     private int _trims;
 

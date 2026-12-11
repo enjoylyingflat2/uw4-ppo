@@ -333,6 +333,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         }
 
         EndBattle(); // a battle still open at the stop (GameOver, time limit) is counted too
+        if (_dl != null) Console.WriteLine("DECISION_SUMMARY:" + _dl.Close());
         UpdateMilestones();
         bool evanActive = CheckEvanProxyActive();
         bool gate1aOk = _malaccaDay >= 0 && _e243Day >= 0 && (_item167Day >= 0 || _item184Day >= 0) && !gameOver && !returnedTitle;
@@ -396,6 +397,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     {
         _inBattle = false;
         if (_battleStats.Finish(_phase) is string line && _log.Count < 20000) _log.Add(line);
+        DlBattleEnd();
     }
 
     private Dictionary<string, object> SnapshotObjects() => new()
@@ -559,11 +561,13 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                             if (_phase > _maxPhase) OnPhaseRaised();
                         }
                         _port.SkipTrade = Rich;
+                        DlBeforePlan();
                         if (_phase == 0) PlanOrdersForCurrentPort();
                         else if (_phase <= 3) PlanOrdersForGate1B();
                         else if (_phase <= 6) PlanOrdersForGate2();
                         else if (_phase <= 7) PlanOrdersForGate3();
                         else PlanOrdersForGate4();
+                        DlAfterPlan();
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);
                     return;
@@ -571,16 +575,19 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 if (p.Screen == ScreenId.OceanSceneView)
                 {
                     EndBattle();
-                    if (!_wasAtSea) { _wasAtSea = true; _port.OnDeparted(); }
+                    if (!_wasAtSea) { _wasAtSea = true; _port.OnDeparted(); DlDeparted(); }
                     StepOceanGate1B();
+                    DlAfterSeaStep();
                     return;
                 }
                 if (p.Screen == ScreenId.NavalBattleView)
                 {
-                    if (!_inBattle) { _inBattle = true; _battle.OnBattleStart(); ApplyPhaseKite(); }
+                    if (!_inBattle) { _inBattle = true; _battle.OnBattleStart(); ApplyPhaseKite(); DlBattleStart(); }
                     if (W.UnderFireTownId != Uw4Constants.NO_TOWN && W.UnderFireTownId != _combat.SiegeTown)
                         _lastUnwantedSiegeTown = W.UnderFireTownId;
+                    int dlMark = _log.Count;
                     _ui.Do(_battle.NextAction(_bs.Session.Screen.NavalBattle), "海戰");
+                    DlBattleStep(dlMark);
                     return;
                 }
                 if (p.Screen == ScreenId.TradingView) { _port.HandleTrade(p); return; }
@@ -602,7 +609,10 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         if (_port.DecideYesNo(ask) is bool p) return p;
         // 主動追擊目標艦隊（如佐伯艦隊 #4）時允許對該對象宣戰
         if (_combat.Active && _combat.AllowDeclareWar && (ask.MsgId is >= 1730 and <= 1744 || ask.Has("宣戰")))
+        {
+            _dl?.Exec(_phase, "WAR"); // declaring war on contact executes the hunt decision
             return true;
+        }
         // 攻城戰嚴格限縮於顯式指定之 _combat.SiegeTown（Gate 1A/1B/2 永遠為 NO_TOWN 維持 100% 拒絕；Gate 3/4 顯式攻城才放行！）
         if (ask.BaseScreen == ScreenId.OceanSceneView && (ask.MsgId is >= 2028 and <= 2035 || ask.Has("攻打") || ask.Has("進攻") || ask.Has("砲擊城市")))
         {

@@ -156,9 +156,11 @@ public sealed partial class WoodinSpeedrunRunner
         {
             // 4. sweep: nearest open port above its keep level that the purse covers for a day of bags; the capital last (its
             //    resting fleets buy back there while we sweep the rest)
-            int goal = ports.Where(t => t != town && Excess(t) > 0 && !IsHostileExclusiveTown(t) && !_nav.AngryBlocked(t) && !V2Avoided(t)
+            int[] sweep = ports.Where(t => t != town && Excess(t) > 0 && !IsHostileExclusiveTown(t) && !_nav.AngryBlocked(t) && !V2Avoided(t)
                     && goldAfter >= reserve + DayCost(t))
-                .OrderBy(t => t == cap ? 1 : 0).ThenBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
+                .OrderBy(t => t == cap ? 1 : 0).ThenBy(t => V2Route(town, t)).ToArray();
+            int goal = sweep.DefaultIfEmpty(-1).First();
+            if (_dl != null) _dlAlts += $"sweep[{string.Join(" ", sweep.Select(t => $"{t}{(t == cap ? "c" : "")}:x{Excess(t)}/d{V2Route(town, t):F0}"))}] ";
             if (goal >= 0)
             {
                 V2Depart(town, orders, RouteNewWorldStep(town, goal), $"sweep -> {_bs.TownName(goal)}", Status());
@@ -202,6 +204,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool war = AtWar(tf);
         int best = -1;
         double bestScore = double.MaxValue;
+        List<(double Score, string Text)>? dlCands = _dl != null ? new() : null;
         for (int i = 0; i < W.Fleets.Length; i++)
         {
             Fleet f = W.Fleets[i];
@@ -212,8 +215,10 @@ public sealed partial class WoodinSpeedrunRunner
             double ratio = _nav.FleetPower(f) / my;
             if (d > maxDist || ratio > _v2MaxRatio) continue;
             double sc = d + ratio * 500;
+            dlCands?.Add((sc, $"#{i}f{rf}:d{d:F0}/r{ratio:F1}"));
             if (sc < bestScore) { bestScore = sc; best = i; }
         }
+        if (dlCands != null) _dlAlts += $"hunt[{string.Join(" ", dlCands.OrderBy(c => c.Score).Take(8).Select(c => c.Text))}] ";
         return best;
     }
 

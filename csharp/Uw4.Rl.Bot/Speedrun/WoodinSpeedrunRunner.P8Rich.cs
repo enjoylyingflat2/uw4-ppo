@@ -158,8 +158,10 @@ public sealed partial class WoodinSpeedrunRunner
         //    ports before sieges (a 100% port of forces all at war with us), the capitals last; a guarded port only when nothing else
         //    is left (a siege there fights the resting fleets too, NavalBattleRules.Siege.cs RollTownDefenders; seed 28 sat 3,000
         //    days when guarded sieges were ruled out); a few % bought back at a capital are left to the finishing victories.
-        int goal = ports.Where(t => t != town && Workable(t))
-            .OrderBy(t => IsCap(t) ? 1 : 0).ThenBy(t => Guarded(t) ? 1 : 0).ThenBy(t => Open(t) ? 0 : 1).ThenBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
+        int[] sweep = ports.Where(t => t != town && Workable(t))
+            .OrderBy(t => IsCap(t) ? 1 : 0).ThenBy(t => Guarded(t) ? 1 : 0).ThenBy(t => Open(t) ? 0 : 1).ThenBy(t => V2Route(town, t)).ToArray();
+        int goal = sweep.DefaultIfEmpty(-1).First();
+        if (_dl != null) _dlAlts += $"sweep[{string.Join(" ", sweep.Select(t => $"{t}{(IsCap(t) ? "c" : "")}{(Guarded(t) ? "g" : "")}{(Open(t) ? "" : "s")}:x{Excess(t)}/d{V2Route(town, t):F0}"))}] ";
 
         // landfall ports: Pernambuco -> Cayenne -> the Caribbean hub with the shortest sailing route
         if (town is 69 or 71 && !(goal is 69 or 71))
