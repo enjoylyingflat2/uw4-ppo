@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Uw4.Bot.Nav;
+using Uw4.Bot.Player;
+using Uw4.Core.Rules;
+using Uw4.Data;
+
+namespace Uw4.Bot.Speedrun;
+
+/// <summary>
+/// P8 V2 with ample money (UW4SR_P8_V2=1 and 1M+ in hand), the way a human with money plays it. War on #18 and #19 at once;
+/// every non-capital port of either is squeezed to 0% and filled to 100% in one visit (no share and no free room = no buyback,
+/// NpcFleetRules.Tick.cs:671-688); a 100% port is opened by siege (we get 10%, TownCaptured via NavalBattleRules.Siege.cs:128);
+/// ports they take outside the New World are chased there; each capital, squeezed to its fleet floor, falls to victories over
+/// anything at war (-2% at every port of every warring force within 3,333px, NavalBattleRules.Loot.cs:367). The #187 chain
+/// runs once #19 is gone (Gate4 holds it while we are at war with #19).
+/// docs/claude_line/O_新大陸有錢版.md has the stall modes this replaces and the single-run results.
+/// </summary>
+public sealed partial class WoodinSpeedrunRunner
+{
+    private bool _v2RichOn;
+
+    /// <summary>Rich mode from 1M in hand, kept down to 300k (a campaign costs 1-2M; dropping out midway would truce #19).</summary>
+    private bool V2Rich => _v2RichOn = _bs.Gold >= (_v2RichOn ? 300_000 : 1_000_000);
+
+    private int[] V2Foes() => NewWorldEnemies.Where(f => ForceAlive(f)
+        && Enumerable.Range(0, W.Towns.Length).Any(t => TownQueries.IsActive(W, t) && ShareOf(t, f) > 0)).ToArray();
+
+    /// <summary>Nearest port outside the New World where one of forces holds a share; -1 when none.</summary>
+    private int V2OutsidePort(int[] forces, out int force)
+    {
+        (int fx, int fy) = _nav.FleetPos();
+        force = -1;
+        int best = -1;
+        double bestD = double.MaxValue;
+        for (int t = 0; t < W.Towns.Length; t++)
+        {
+            if (!TownQueries.IsActive(W, t) || Array.IndexOf(NewWorldTowns, t) >= 0) continue;
+            int f = forces.FirstOrDefault(f => ShareOf(t, f) > 0, -1);
+            double d = PassMap.PixelDistance(fx, fy, W.TownStatics[t].MapX, W.TownStatics[t].MapY);
+            if (f >= 0 && d < bestD) { bestD = d; best = t; force = f; }
+        }
+        return best;
+    }
+
+    private void PlanPhase8Rich(int town, List<PortOrder> orders)
+    {
+        int[] foes = V2Foes();
+        int[] atWar = foes.Where(AtWar).ToArray();
+        int[] atPeace = foes.Where(f => !AtWar(f)).ToArray();
+        _v2Tf = atWar.Contains(19) || atPeace.Contains(19) ? 19 : 18;
+        bool IsCap(int t) => foes.Any(f => W.Forces[f].CapitalTownId == t);
+        // the capital cannot be squeezed below its fleet floor (TownShareRules.cs:270-277); everything else goes to 0%
+        int Keep(int t, int f) => W.Forces[f].CapitalTownId == t ? CountActiveForceFleets(f) : 0;
+        int Excess(int t) => atWar.Sum(f => Math.Max(0, ShareOf(t, f) - Keep(t, f)));
+        int[] ports = NewWorldTowns.Where(t => TownQueries.IsActive(W, t) && foes.Any(f => ShareOf(t, f) > 0)).ToArray();
+        // two rapid-fire ships are enough: a third that will not refit (seed 28: REFIT left rapid=2 three times) must not stop
+        // every siege and hunt for 1,600 days while money piles up
+        bool healthy = CountRapidGunShips() >= 2 && _nav.MinHullRatio() >= 0.80 && _bs.PlayerFleet.Fatigue < 40;
+        if (_v2HuntEngaged >= 0) { _v2DryHunts = _battle.Engaged > _v2HuntEngaged ? 0 : _v2DryHunts + 1; _v2HuntEngaged = -1; }
+        if (town != _v2HuntTown) _v2DryHunts = 0;
+        bool canHunt = healthy && _v2DryHunts < 2;
+        _v2MaxRatio = 2.0;
+        string Status() => $"rich war={string.Join("/", atWar)} peace={string.Join("/", atPeace)} dry={_v2DryHunts} {NwStatus()}";
+
+        // 1. squeeze this port: every foe at war down to its keep, then fill to 100% (contract first at 0%: it only takes free room)
+        int ex = Excess(town);
+        if (ex > 0 && AvailableShareRoom(town) > 0)
+        {
+            int fill = _planner.Share(town) > 0 ? UnoccupiedShare(town) : 0;
+            if (_planner.Share(town) <= 0)
+                orders.Add(NewOrder(town, OrderKind.ContractTown, $"rich contract {_bs.TownName(town)}", maxBags: 20, reserveGold: 25_000));
+            orders.Add(NewOrder(town, V2Bag(town), $"rich squeeze {_bs.TownName(town)} -{ex}% +{fill}%", maxBags: ex + fill, reserveGold: 25_000));
+        }
+
+        // 2. war on every foe still at peace (also after #19 accepts a truce mid-campaign, seed 1 sat 870 days at peace):
+        //    guild letter here, else on meeting one of its fleets, else sail to the nearest port that can send the letter
+        if (atPeace.Length > 0 && !TryQueueGuildDeclareWar(town, orders, atPeace))
+        {
+            if (canHunt && V2Hunt(town, orders, atPeace[0], 1800, "declare")) return;
+            int letter = NewWorldTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && !V2Avoided(t)
+                && TryQueueGuildDeclareWar(t, new List<PortOrder>(), atPeace)).OrderBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
+            if (letter >= 0)
+            {
+                V2Depart(town, orders, RouteNewWorldStep(town, letter), $"declare letter -> {_bs.TownName(letter)}", Status());
+                return;
+            }
+        }
+
+        // 3. sweep: nearest port above its keep level, open ports before sieges (a 100% port of forces all at war with us), the
+        //    capitals last; a few % bought back at a capital are left to the finishing victories
+        bool Siegeable(int t) => IsHostileExclusiveTown(t) && W.Towns[t].ForceShares.All(s => s.ForceId == Uw4Constants.NO_FORCE || s.SharePercent <= 0 || AtWar(s.ForceId));
+        bool Open(int t) => !IsHostileExclusiveTown(t) && !_nav.AngryBlocked(t);
+        int goal = ports.Where(t => t != town && Excess(t) > 0 && !V2Avoided(t) && (Open(t) || healthy && Siegeable(t)) && !(IsCap(t) && Excess(t) <= 4))
+            .OrderBy(t => IsCap(t) ? 1 : 0).ThenBy(t => Open(t) ? 0 : 1).ThenBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
+
+        // landfall ports: Pernambuco -> Cayenne -> the Caribbean hub with the shortest sailing route
+        if (town is 69 or 71 && !(goal is 69 or 71))
+        {
+            int hub = town == 69 && !IsHostileExclusiveTown(71) ? 71
+                : new[] { 68, 62, 63, 64, 67 }.Where(t => !IsHostileExclusiveTown(t) && !V2Avoided(t)).OrderBy(t => V2Route(town, t)).DefaultIfEmpty(68).First();
+            V2Depart(town, orders, hub, "landfall", Status(), trade: false);
+            return;
+        }
+
+        // their ports outside the New World (#19 takes West African ports or moves its capital there) are chased before the
+        // capitals' finishing victories (seed 2 waited 1,500 days in Havana while #19 held Cape Verde and Sao Jorge)
+        int outsideForce = -1;
+        int outside = goal < 0 || IsCap(goal) ? V2OutsidePort(atWar, out outsideForce) : -1;
+        if (outside >= 0)
+        {
+            PlanEscapedForcePursuit(town, orders, outsideForce, outside, inNw: true);
+            return;
+        }
+        if (goal >= 0)
+        {
+            if (Open(goal)) V2Depart(town, orders, RouteNewWorldStep(town, goal), $"sweep -> {_bs.TownName(goal)}", Status());
+            else V2Siege(town, orders, goal, Status());
+            return;
+        }
+
+        // 4. finish: every port at its keep level (or blocked), so a victory over anything at war is worth a harder fight
+        _v2MaxRatio = 3.0;
+        _battle.MaxKiteEnemyRatio = 3.2;
+        if (canHunt && atWar.Length > 0 && V2Hunt(town, orders, atWar[0], 2600, "finish")) return;
+        int stage = CaribbeanTowns.Where(t => t != town && TownQueries.IsActive(W, t) && Open(t) && !V2Avoided(t))
+            .OrderBy(t => ports.Select(p => V2Route(t, p)).DefaultIfEmpty(0).Min()).DefaultIfEmpty(-1).First();
+        if (stage < 0) stage = NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town).ToArray());
+        V2Depart(town, orders, RouteNewWorldStep(town, stage), "stage", Status());
+    }
+
+    /// <summary>Siege a 100% port from up to 1,500px away (farther: one hop closer first). The siege loop in Gate1B docks there
+    /// once it opens.</summary>
+    private void V2Siege(int town, List<PortOrder> orders, int goal, string status)
+    {
+        TownStatic gst = W.TownStatics[goal];
+        int hop = RouteNewWorldStep(town, goal);
+        if (PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, gst.MapX, gst.MapY) > 1500 && hop != town && hop != goal)
+        {
+            V2Depart(town, orders, hop, $"siege approach -> {_bs.TownName(goal)}", status);
+            return;
+        }
+        _siegeSpot = NavalBattleController.FiringSpot(PassMap.Shared(R.Sailing), W, goal) ?? (gst.SeaEntryX, gst.SeaEntryY);
+        _activeSiegeTown = goal;
+        _chaseStartDay = _bs.ElapsedDays;
+        _combat.BeginSiege(goal, $"rich siege {_bs.TownName(goal)}");
+        orders.Add(NewOrder(town, OrderKind.Depart, $"rich siege {_bs.TownName(goal)}", destX: _siegeSpot.Value.X, destY: _siegeSpot.Value.Y, allowAutoSail: false));
+        LogPort(town, "P8V2", -1, orders, $"SIEGE {_bs.TownName(goal)}({goal}) {status}");
+    }
+}

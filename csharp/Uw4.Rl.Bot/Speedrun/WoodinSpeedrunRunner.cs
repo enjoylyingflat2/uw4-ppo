@@ -220,7 +220,9 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         _nav.AllowAngryDock = t => !SpeedrunGuards.IsMilitaryInvestForbidden(t)
             && t >= 0 && t < W.Towns.Length
             && ((W.Towns[t].FacilityBitmask & ((1u << 6) | (1u << 7))) != 0)
-            && _bs.Gold >= 25000 && (_planner.Share(t) > 0 || (_phase >= 7 && t is 0 or 2 or 5 or 7));
+            && _bs.Gold >= 25000 && (_planner.Share(t) > 0 || (_phase >= 7 && t is 0 or 2 or 5 or 7)
+                // P8: a port we sieged stays angry; with free share its palace still takes a contract (seed 28: Jamaica 33% free)
+                || (_phase == 8 && AvailableShareRoom(t) > 0));
         _combat = new CombatIntent();
         _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);

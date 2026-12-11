@@ -187,6 +187,13 @@ public sealed partial class WoodinSpeedrunRunner
             return;
         }
 
+        // V2 rich: chasing #18/#19 ports outside the New World (PlanPhase8Rich sent us here)
+        if (SpeedrunFlags.NewWorldV2 && !inNw && _v2Tf >= 0 && V2Rich && V2OutsidePort(V2Foes().Where(AtWar).ToArray(), out int outsideForce) is int outside and >= 0)
+        {
+            PlanEscapedForcePursuit(town, orders, outsideForce, outside, inNw: false);
+            return;
+        }
+
         if (!inNw)
         {
             if (PlanSaveVisit(town, orders)) return;
@@ -265,9 +272,10 @@ public sealed partial class WoodinSpeedrunRunner
         // 0. #187 side chain (needed by E263 = #180 + #187 -> #198 map). Run once #18 has no New World shares left
         //    (so #18 doesn't retake ports while we run 6 tavern hops) and while Veracruz #65 is peaceful (before #19 war) or after #19 dies.
         //    ECON: once the #19 war is on, finish #19 first (the chain's 6 hops would leave the swept ports to in-port buy-back).
+        //    V2 rich: only after #19 falls (a truce mid-campaign sent seed 24 into a 1,900-day loop short of Veracruz).
         int chainTown = Chain187Town(out string chainWhy);
         if (chainTown >= 0 && (!f18 || nwTotal18 == 0) && !IsHostileExclusiveTown(chainTown) && !(chainTown == 65 && AtWar(19) && _planner.Share(65) <= 0)
-            && !(econ && f19 && AtWar(19)))
+            && !(econ && f19 && AtWar(19)) && !(SpeedrunFlags.NewWorldV2 && f19 && V2Rich))
         {
             if (town == chainTown)
             {
@@ -276,6 +284,13 @@ public sealed partial class WoodinSpeedrunRunner
                     orders.Add(NewOrder(town, OrderKind.EnterFacility, "#187 chain Veracruz gate ruin 20 (E187 #173)", facilityId: 11));
                 else if (chainWhy.StartsWith("gate")) orders.Add(NewOrder(town, OrderKind.EnterFacility, "#187 chain Veracruz gate ruin 20", facilityId: 11));
                 // "enter" steps (E97 / E121) need a fresh town entry: leave and come back
+            }
+            // both forces gone before the chain ends (V2 rich runs it after #19 falls): entering Portobelo plays E88; once E89
+            // has played, its pier replays E160 (back to the street) until the gate E161 (seed 24 sat there for 270k steps)
+            if (town == 67 && Played(88) && !Played(161))
+            {
+                orders.Insert(0, NewOrder(67, OrderKind.EnterFacility, "Portobelo gate E161", facilityId: 11));
+                if (!Played(159)) orders.Insert(0, NewOrder(67, OrderKind.EnterFacility, "Portobelo inn E159", facilityId: 8));
             }
             int hop = town == chainTown ? NearestOwnedOrAnyTown(CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t)).ToArray()) : chainTown;
             if (town == chainTown && !chainWhy.StartsWith("enter") && !(SpeedrunFlags.KnifeSheath && chainWhy == "tavern E187"))

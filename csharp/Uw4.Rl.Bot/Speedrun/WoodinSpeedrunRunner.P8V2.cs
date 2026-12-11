@@ -55,6 +55,7 @@ public sealed partial class WoodinSpeedrunRunner
 
     private void PlanPhase8V2(int town, List<PortOrder> orders)
     {
+        if (V2Rich) { PlanPhase8Rich(town, orders); return; }
         bool f18 = ForceAlive(18);
         int nw18 = f18 ? NewWorldTowns.Where(t => TownQueries.IsActive(W, t)).Sum(t => ShareOf(t, 18)) : 0;
         int tf = f18 && nw18 > 0 ? 18 : 19;
