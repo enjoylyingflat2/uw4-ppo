@@ -444,6 +444,10 @@ public sealed partial class WoodinSpeedrunRunner
         //    若索法拉 #34 或好望角中繼港開普敦 #35 被交戰中的 #12 獨佔封鎖，先回聖喬治 #29 試停戰並防無限跨海折返！
         if (Played(124) && !has183)
         {
+            // LOOP_FIX rich: Sofala / Cape Town held by a force at war can still be docked at (as LATE_FIX in P9); no truce trips to
+            // Sao Jorge (normal s1: Sao Jorge <-> Sao Tome d1835-d2204, a truce letter every visit). Not with normal money: those
+            // trips also traded (+330k), and P7 entered with 362k instead of 666k and took 2,250 days instead of 541.
+            if (SpeedrunFlags.LoopFix && Rich) return LateAfricaHomeStep(town, 34);
             if ((IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35)) && AtWar(12))
                 return town == 29 ? 73 : RouteAfricaStep(town, 29);
             return RouteAfricaStep(town, 34);

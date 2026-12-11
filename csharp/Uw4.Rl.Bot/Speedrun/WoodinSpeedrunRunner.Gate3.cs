@@ -90,8 +90,17 @@ public sealed partial class WoodinSpeedrunRunner
 
     // ───────────────────────── P7：北海（#192 哈爾舒塔的供品車 ＋ 補滿 4–5 連射戰艦） ─────────────────────────
 
+    /// <summary>LOOP_FIX: a quest port held 100% by a force at war can still be docked at (Core OceanFlow.DockCheckAsync; only the
+    /// bot refused, as LATE_FIX found in P9). Rich s6 waited 1,000+ days for Hamburg (E219, #181) to open, hunting F5 fleets it never
+    /// caught, Nantes &lt;-&gt; Brest; claude-sail rich s11 4,500 days. RouteNorthSeaStep marks the port in _lateDockTown.
+    /// Rich only: its guns fire on the way in, every approach; a normal-money fleet (2 rapid ships) lost its crew there in four
+    /// port battles and the game (normal s1, day 2,639). Normal play keeps hunting the port open.</summary>
+    private bool DockEnemyQuestPorts => SpeedrunFlags.LoopFix && Rich;
+    private bool QuestPortOpen(int t) => DockEnemyQuestPorts || !IsHostileExclusiveTown(t);
+
     private void PlanPhase7NorthSea(int town, List<PortOrder> orders)
     {
+        if (SpeedrunFlags.LoopFix) _lateDockTown = -1;
         int nsInf = W.Forces[W.PlayerForceId].SeaAreaInfluence[0];
         bool inNs = Array.IndexOf(NorthSeaTowns, town) >= 0;
         bool contractedHere = false;
@@ -318,13 +327,16 @@ public sealed partial class WoodinSpeedrunRunner
         int[] warRivals = new[] { 1, 2, 5, 4 }.Where(f => AtWar(f) && NorthSeaTowns.Any(t => W.Towns[t].ForceShares.Any(s => s.ForceId == f && s.SharePercent > 0))).ToArray();
         int[] huntPool = safeNsRivals.Concat(warRivals).Distinct().ToArray();
         // 僅在「現在就卡在該任務港」時才為任務港主動開戰（絕不在 nsInf=260 且 av=276 時提早狂打 7 場無謂海戰損船，徹底修掉 s09/s13/s24！）
-        bool needHostileQuestOpen = (willHaveE171 && !willHaveE173 && !willHave162 && IsHostileExclusiveTown(2))
+        bool questPortClosed = (willHaveE171 && !willHaveE173 && !willHave162 && IsHostileExclusiveTown(2))
             || (((nsInf >= 1400 && !willHaveR3) || (willHaveE173 && !willHaveE175 && !willHave162) || (Played(123) && !willHaveE218 && !willHave181)) && IsHostileExclusiveTown(7))
             || (((nsInf >= 1000 && !willHaveE171 && !willHave162) || (willHaveE177 && !willHave162) || (willHaveE218 && !willHave181)) && IsHostileExclusiveTown(5))
             || (((willHaveE175 && !willHaveE177 && !willHave162) || (willHave162 && !willHave174)) && IsHostileExclusiveTown(0));
+        // LOOP_FIX: a closed quest port gets a truce letter (its guns shoot the fleet on the way in: rich s6 replay, flagship at
+        // 5/70 hull); rich no longer hunts it open, it docks there anyway (QuestPortOpen)
+        bool needHostileQuestOpen = questPortClosed && !DockEnemyQuestPorts;
         // 若勢力值已達標（或已拿 #192）且所有任務港已解鎖、卻還和敵勢力交戰導致艦隊被反覆攔截（如 s14/s17/s19/s20）→ 順路在公會簽停戰保船！
         if (inNs && (!needNsInf || OwnsItem(192)) && !needHostileQuestOpen && warRivals.Length > 0
-            && (_bs.ShipCount < 5 || rapidShips < 4) && (W.Towns[town].FacilityBitmask & (1u << 5)) != 0)
+            && (_bs.ShipCount < 5 || rapidShips < 4 || SpeedrunFlags.LoopFix && questPortClosed) && (W.Towns[town].FacilityBitmask & (1u << 5)) != 0)
         {
             TryQueueGuildTruce(town, orders, warRivals[0]);
         }
@@ -455,29 +467,29 @@ public sealed partial class WoodinSpeedrunRunner
             return RouteNorthSeaStep(town, town == 0 ? 2 : 0);
 
         // E. 已持 #162 但還沒拿 #174 → 直奔倫敦 (#0) 城門開 Ruin 0！
-        if (has162 && !has174 && !IsHostileExclusiveTown(0))
+        if (has162 && !has174 && QuestPortOpen(0))
             return RouteNorthSeaStep(town, 0);
 
         // F. 同時檢查漢堡 (#5) 可一次收尾的任務：E179(#162) 或 E219(#181) 或 E171！
         bool hamburgHasWork = (hasE177 && !has162) || (hasE218 && !has181) || (hasE170 && !hasE171 && !has162);
-        if (hamburgHasWork && town != 5 && !IsHostileExclusiveTown(5))
+        if (hamburgHasWork && town != 5 && QuestPortOpen(5))
         {
             // 若斯德哥爾摩 (#7) 也有 E218 待觸發且人已在波羅的海側，順手先點 #7 再回漢堡一趟雙收！
-            if (Played(123) && !hasE218 && Array.IndexOf(NorthSeaBalticTowns, town) >= 0 && !IsHostileExclusiveTown(7))
+            if (Played(123) && !hasE218 && Array.IndexOf(NorthSeaBalticTowns, town) >= 0 && QuestPortOpen(7))
                 return RouteNorthSeaStep(town, 7);
             return RouteNorthSeaStep(town, 5);
         }
 
         // G. 象棋信件鏈進度優先推進（漢堡#5 → 阿姆斯特丹#2 → 斯德哥爾摩#7 → 倫敦#0 → 漢堡#5）
-        if (hasE171 && !hasE173 && !has162 && !IsHostileExclusiveTown(2))
+        if (hasE171 && !hasE173 && !has162 && QuestPortOpen(2))
             return RouteNorthSeaStep(town, 2);
-        if (hasE173 && !hasE175 && !has162 && !IsHostileExclusiveTown(7))
+        if (hasE173 && !hasE175 && !has162 && QuestPortOpen(7))
             return RouteNorthSeaStep(town, 7);
-        if (hasE175 && !hasE177 && !has162 && !IsHostileExclusiveTown(0))
+        if (hasE175 && !hasE177 && !has162 && QuestPortOpen(0))
             return RouteNorthSeaStep(town, 0);
 
         // H. 若已觸發 E123 還沒解 E218 → 去斯德哥爾摩 (#7) 教堂！
-        if (Played(123) && !hasE218 && !IsHostileExclusiveTown(7))
+        if (Played(123) && !hasE218 && QuestPortOpen(7))
             return RouteNorthSeaStep(town, 7);
 
         // I. 若 nsInf >= 1,000 還沒觸發 E170 → 跳最近德/北歐港（漢堡 #5 首選，同港廣場+公會一次做完 E170+E171！）
@@ -485,7 +497,7 @@ public sealed partial class WoodinSpeedrunRunner
             return RouteNorthSeaStep(town, !IsHostileExclusiveTown(5) ? 5 : 6);
 
         // J. 還沒開斯德哥爾摩 Ruin 3（且已到達波羅的海附近或 nsInf >= 1,500）→ 順路開 Ruin 3！
-        if (!hasR3 && (nsInf >= 1400 || Array.IndexOf(NorthSeaBalticTowns, town) >= 0) && !IsHostileExclusiveTown(7))
+        if (!hasR3 && (nsInf >= 1400 || Array.IndexOf(NorthSeaBalticTowns, town) >= 0) && QuestPortOpen(7))
             return RouteNorthSeaStep(town, 7);
 
         // K. 衝北海勢力值至 2,050（使用估計投完餘額 estGoldAfter；若為已持股對已持股商路（如 4↔6 / 4↔11），直接直飛不經 0% 持股中繼港，確保 TradeSingleVisit 滿艙賺差價！）
@@ -502,7 +514,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // L. 若條件皆齊（Ruin 3 + nsInf >= 2,000）還沒觸發 E123 → 進任一最近非敵獨佔北海港街道即觸發（絕不回傳自身造成原地卡死！）
-        if (!hasR3 && !IsHostileExclusiveTown(7)) return RouteNorthSeaStep(town, 7);
+        if (!hasR3 && QuestPortOpen(7)) return RouteNorthSeaStep(town, 7);
         int hop = NorthSeaTowns.FirstOrDefault(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t));
         int stepped = RouteNorthSeaStep(town, hop);
         if (stepped == town)
@@ -510,11 +522,24 @@ public sealed partial class WoodinSpeedrunRunner
         return GuardBounce(stepped, NorthSeaTowns, town);
     }
 
-    /// <summary>北海沿海與日德蘭半島安全分段導航：#6/#7/#9/#10 為波羅的海側，跨海峽必經 #9(哥本哈根) ↔ #5(漢堡)/#2(阿姆斯特丹)，徹底杜絕 6↔9 乒乓！</summary>
+    /// <summary>LOOP_FIX: a transit port in city anger (we attacked it) is refused by the navigator, which sails for the nearest
+    /// other port instead, here the one we left (normal s3: Hamburg -> Copenhagen -> Hamburg every 5 days for 400 days, on the way
+    /// to Stockholm for E175). Then sail for the goal itself.</summary>
     private int RouteNorthSeaStep(int cur, int goal)
     {
+        int step = NorthSeaStep(cur, goal);
+        return SpeedrunFlags.LoopFix && step != goal && step != cur && _nav.AngryBlocked(step) ? goal : step;
+    }
+
+    /// <summary>北海沿海與日德蘭半島安全分段導航：#6/#7/#9/#10 為波羅的海側，跨海峽必經 #9(哥本哈根) ↔ #5(漢堡)/#2(阿姆斯特丹)，徹底杜絕 6↔9 乒乓！</summary>
+    private int NorthSeaStep(int cur, int goal)
+    {
         if (cur == goal) return goal;
-        if (IsHostileExclusiveTown(goal)) return cur;
+        if (IsHostileExclusiveTown(goal))
+        {
+            if (!DockEnemyQuestPorts) return cur;
+            _lateDockTown = goal; // LOOP_FIX rich: dock there anyway (see QuestPortOpen)
+        }
 
         bool curBaltic = cur is 6 or 7 or 9 or 10;
         bool goalBaltic = goal is 6 or 7 or 9 or 10;

@@ -43,7 +43,7 @@ public sealed partial class WoodinSpeedrunRunner
     private int LateAfricaHomeStep(int town, int goal)
     {
         int hop = RouteAfricaStep(town, goal);
-        if (!SpeedrunFlags.LateFix) return hop;
+        if (!SpeedrunFlags.LateFix && !SpeedrunFlags.LoopFix) return hop;
         int[] spine = { 37, 75, 36, 74, 34, 35, 33, 73, 29, 72, 32 };
         int iCur = Array.IndexOf(spine, town), iGoal = Array.IndexOf(spine, goal), iHop = Array.IndexOf(spine, hop);
         if (iCur < 0 || iGoal < 0) return hop;

@@ -569,6 +569,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                         else if (_phase <= 6) PlanOrdersForGate2();
                         else if (_phase <= 7) PlanOrdersForGate3();
                         else PlanOrdersForGate4();
+                        LoopGuardAfterPlan();
                         DlAfterPlan();
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);

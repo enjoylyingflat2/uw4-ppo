@@ -978,7 +978,9 @@ public sealed partial class WoodinSpeedrunRunner
             target = PickNextInvestOrTradePort(town, EaTowns, needInfluence: true, preferredHub: 54); // 先吃杭州/澳門/泉州核心大港！
         else if (W.Towns[54].MilitaryDev < 7000 && _bs.Gold >= 145000 && town != 54 && !RichRapidReady)
             target = 54; // 帶錢回杭州衝軍投 7,000！
-        else if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < RapidGoal)
+        // LOOP_FIX rich: the bounce is a money trip; with no money to earn, once at Hangzhou (its refits are queued on arrival)
+        // move on to the story (claude-sail rich s2: 4 ships, no 5th rapid possible, bounced to day 8,000 with E126 undone)
+        else if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < RapidGoal && !(SpeedrunFlags.LoopFix && Rich && town == 54))
             target = town == 54 ? 56 : 54; // 杭州 7,000 一達標立刻鎖死杭州⇄澳門黃金印鈔線（10 萬/趟！40 天造齊 3 艘連射戰艦！）
         else if (eaInf < 2050 && TotalAvailableShare(EaTowns) >= 15)
             target = PickNextInvestOrTradePort(town, EaTowns, needInfluence: true, preferredHub: 54); // 補吃其餘東亞免費港衝破 2,050！

@@ -987,6 +987,9 @@ public sealed partial class WoodinSpeedrunRunner
         bool ready = W.Towns[yard].MilitaryDev >= 7000;
         if (!ready && SpeedrunGuards.MilitaryDevNextMonth(W, yard) >= 7000) return false; // paid for: 7,000 at the month start
         long needGold = rapid < 3 ? (ready ? 140000 : 190000) : (ready ? 160000 : 260000);
+        // LOOP_FIX: at a ready yard the visit buys only from 160k (fleet < 5) and refits only from 190k (canDo below); with less the
+        // fleet sailed yard <-> hop without trading (claude-sail normal s3: Portobelo <-> Maracaibo at 148k, to day 8,000)
+        if (SpeedrunFlags.LoopFix && ready) needGold = Math.Max(needGold, ships < 5 ? 160000 : 190000);
         if (_bs.Gold < needGold) return false;
         // P8 rich fights on with two working rapid-fire ships in a fleet of 4+ (P8Rich healthy): no detour to the yard then, only a
         // refit when the campaign docks there anyway, and the campaign goes on from it (the rebuild used to pre-empt it at rapid=2 and

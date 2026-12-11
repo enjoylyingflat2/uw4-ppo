@@ -112,6 +112,13 @@ public static class SpeedrunFlags
     /// long leg while fatigue stays below 85 (as AFRICA_FIX). Default off.</summary>
     public static readonly bool SailFix = Env("UW4SR_SAIL_FIX") == "1";
 
+    /// <summary>UW4SR_LOOP_FIX=1 (docs/claude_line/AE_迴圈修正.md): strategy-loop fixes. P2 rich: no Hangzhou &lt;-&gt; Macau bounce
+    /// once Hangzhou has refit what it can; P7 (and P5 rich): dock at a quest port held 100% by a force at war (Core lets any
+    /// port be docked, only the bot refused), P7 tries a truce instead of hunting it open and skips an angry transit port;
+    /// P8: sail to the New World yard only with the gold that visit can spend; plus one loop guard: 120 days of docking in at
+    /// most 3 ports with no progress is logged and, in rich play, redirects the next departure. Default off.</summary>
+    public static readonly bool LoopFix = Env("UW4SR_LOOP_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 
