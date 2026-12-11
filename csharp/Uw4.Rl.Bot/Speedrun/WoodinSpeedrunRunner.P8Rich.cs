@@ -62,13 +62,37 @@ public sealed partial class WoodinSpeedrunRunner
         if (town != _v2HuntTown) _v2DryHunts = 0;
         bool canHunt = healthy && _v2DryHunts < 2;
         _v2MaxRatio = 2.0;
-        string Status() => $"rich war={string.Join("/", atWar)} peace={string.Join("/", atPeace)} dry={_v2DryHunts} {NwStatus()}";
-
-        // 1. squeeze this port: every foe at war down to its keep, then fill to 100% (contract first at 0%: it only takes free room)
-        int ex = Excess(town);
-        if (ex > 0 && AvailableShareRoom(town) > 0)
+        // where their fleets are (internal info): a fleet resting in a port where we hold less than 100% buys it back, 10 rounds a
+        // day once its force is down to 2 ports (NpcFleetRules.Tick.cs:671-688, Trade.cs:127-151); a 100% port of ours is closed to it
+        Fleet[] foeFleets = W.Fleets.Where(f => IsNpcFleetAlive(f) && atWar.Contains(_nav.War.FleetForceOf(f))).ToArray();
+        double Threat(int t)
         {
-            int fill = _planner.Share(town) > 0 ? UnoccupiedShare(town) : 0;
+            TownStatic st = W.TownStatics[t];
+            double d = double.MaxValue;
+            foreach (Fleet f in foeFleets)
+            {
+                (int x, int y) = IsNpcFleetAtSea(f) ? (f.PosX, f.PosY)
+                    : f.CurrentTownId < W.TownStatics.Length ? (W.TownStatics[f.CurrentTownId].MapX, W.TownStatics[f.CurrentTownId].MapY) : (-1, -1);
+                if (x >= 0) d = Math.Min(d, PassMap.PixelDistance(x, y, st.MapX, st.MapY));
+            }
+            return d;
+        }
+        bool Guarded(int t) => Threat(t) < 400;
+        string Status() => $"rich war={string.Join("/", atWar)} peace={string.Join("/", atPeace)} dry={_v2DryHunts} guarded={string.Join("/", ports.Where(Guarded))} {NwStatus()}";
+
+        // 1. squeeze this port: every foe at war down to its keep, then fill to 100% in the same visit (contract first at 0%: it only
+        //    takes free room). Left short of 100% (seed 554 left 3% free at every first visit) a resting fleet buys it back. A capital
+        //    keeps its fleet floor and is never closed: while other ports are still open to us it is squeezed only when no fleet of
+        //    theirs is near (seed 554 put 2M into Portobelo with all three #19 fleets resting there); once it is the last one left,
+        //    always (seed 1 waited 1,000 days for the fleets to leave Veracruz).
+        bool Siegeable(int t) => IsHostileExclusiveTown(t) && W.Towns[t].ForceShares.All(s => s.ForceId == Uw4Constants.NO_FORCE || s.SharePercent <= 0 || AtWar(s.ForceId));
+        bool Open(int t) => !IsHostileExclusiveTown(t) && !_nav.AngryBlocked(t);
+        bool Workable(int t) => Excess(t) > 0 && !V2Avoided(t) && (Open(t) || healthy && Siegeable(t)) && !(IsCap(t) && Excess(t) <= 4);
+        bool othersLeft = ports.Any(t => t != town && !IsCap(t) && Workable(t));
+        int ex = Excess(town);
+        if (ex > 0 && AvailableShareRoom(town) > 0 && !(IsCap(town) && Guarded(town) && othersLeft))
+        {
+            int fill = UnoccupiedShare(town);
             if (_planner.Share(town) <= 0)
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"rich contract {_bs.TownName(town)}", maxBags: 20, reserveGold: 25_000));
             orders.Add(NewOrder(town, V2Bag(town), $"rich squeeze {_bs.TownName(town)} -{ex}% +{fill}%", maxBags: ex + fill, reserveGold: 25_000));
@@ -88,12 +112,12 @@ public sealed partial class WoodinSpeedrunRunner
             }
         }
 
-        // 3. sweep: nearest port above its keep level, open ports before sieges (a 100% port of forces all at war with us), the
-        //    capitals last; a few % bought back at a capital are left to the finishing victories
-        bool Siegeable(int t) => IsHostileExclusiveTown(t) && W.Towns[t].ForceShares.All(s => s.ForceId == Uw4Constants.NO_FORCE || s.SharePercent <= 0 || AtWar(s.ForceId));
-        bool Open(int t) => !IsHostileExclusiveTown(t) && !_nav.AngryBlocked(t);
-        int goal = ports.Where(t => t != town && Excess(t) > 0 && !V2Avoided(t) && (Open(t) || healthy && Siegeable(t)) && !(IsCap(t) && Excess(t) <= 4))
-            .OrderBy(t => IsCap(t) ? 1 : 0).ThenBy(t => Open(t) ? 0 : 1).ThenBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
+        // 3. sweep, keeping away from their fleets: nearest port above its keep level, ports with no fleet of theirs near first, open
+        //    ports before sieges (a 100% port of forces all at war with us), the capitals last; a guarded port only when nothing else
+        //    is left (a siege there fights the resting fleets too, NavalBattleRules.Siege.cs RollTownDefenders; seed 28 sat 3,000
+        //    days when guarded sieges were ruled out); a few % bought back at a capital are left to the finishing victories.
+        int goal = ports.Where(t => t != town && Workable(t))
+            .OrderBy(t => IsCap(t) ? 1 : 0).ThenBy(t => Guarded(t) ? 1 : 0).ThenBy(t => Open(t) ? 0 : 1).ThenBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
 
         // landfall ports: Pernambuco -> Cayenne -> the Caribbean hub with the shortest sailing route
         if (town is 69 or 71 && !(goal is 69 or 71))

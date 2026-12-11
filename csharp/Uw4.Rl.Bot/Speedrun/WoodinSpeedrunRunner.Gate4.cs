@@ -984,6 +984,7 @@ public sealed partial class WoodinSpeedrunRunner
         int yard = PickNewWorldShipyard();
         if (yard < 0) return false;
         bool ready = W.Towns[yard].MilitaryDev >= 7000;
+        if (!ready && SpeedrunGuards.MilitaryDevNextMonth(W, yard) >= 7000) return false; // paid for: 7,000 at the month start
         long needGold = rapid < 3 ? (ready ? 140000 : 190000) : (ready ? 160000 : 260000);
         if (_bs.Gold < needGold) return false;
 

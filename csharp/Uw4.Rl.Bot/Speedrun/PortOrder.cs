@@ -74,4 +74,25 @@ public static class SpeedrunGuards
 
     /// <summary>必留主隊核心人物：伍丁 #5、哈希姆 #35、查理 #21、謝爾 #37、米哈易爾 #88（絕不外派地方艦隊）。</summary>
     public static bool IsProtectedCompanion(int personId) => personId is 5 or 35 or 21 or 37 or 88;
+
+    /// <summary>Military development after the next month start: investment only piles up in MilitaryInvestAccum and is converted
+    /// then (TownEconomyRules.ConvertTownInvestAccum / ConvertPool, 10 per band step for a 100% owner, else 20). Investing "to 7,000"
+    /// by watching MilitaryDev keeps paying until the month turns (seed 554 put 1M into Havana in one month).</summary>
+    public static int MilitaryDevNextMonth(Uw4.Data.World w, int townId)
+    {
+        Uw4.Data.Town town = w.Towns[townId];
+        Uw4.Data.TownForceShare first = town.ForceShares[0];
+        int step = first.ForceId != Uw4.Data.Uw4Constants.NO_FORCE && first.SharePercent == 100 ? 10 : 20;
+        int value = town.MilitaryDev;
+        long amount = town.MilitaryInvestAccum;
+        while (amount > 0)
+        {
+            int band = value / 1000 + 1;
+            long unit = (long)band * step;
+            long take = System.Math.Min(System.Math.Max(1, amount / unit), (long)band * 1000 - value);
+            value += (int)take;
+            amount -= take * unit;
+        }
+        return System.Math.Min(9999, value);
+    }
 }
