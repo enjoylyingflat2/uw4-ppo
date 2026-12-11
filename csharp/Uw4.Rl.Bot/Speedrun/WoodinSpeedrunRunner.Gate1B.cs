@@ -1169,6 +1169,7 @@ public sealed partial class WoodinSpeedrunRunner
 
     private void LogPort(int town, string phaseTag, int nextDest, List<PortOrder> orders, string extra)
     {
+        if (_dl != null) _dlRule = $"{phaseTag} {extra}";
         if (_log.Count >= 8000) return;
         string dst = nextDest >= 0 ? $"{_bs.TownName(nextDest)}({nextDest})" : "SEA_OP";
         _log.Add($"[{phaseTag}] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} {extra} → {dst} | {string.Join("→", orders.Select(x => x.Kind))}");

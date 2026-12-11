@@ -88,6 +88,43 @@ public static class SpeedrunFlags
     /// West Africa (as UW4SR_WAF11). Default off.</summary>
     public static readonly bool AfricaFix = Env("UW4SR_AFRICA_FIX") == "1";
 
+    // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
+    // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
+
+    /// <summary>Rich P8 (P8Rich) starts at this much gold...</summary>
+    public static readonly long P8RichOn = (long)P8P("RICH_ON", 1_000_000);
+    /// <summary>...and stays on down to this much.</summary>
+    public static readonly long P8RichOff = (long)P8P("RICH_OFF", 300_000);
+    /// <summary>Rapid-fire ships rich P8 fights with (healthy), and with which the rebuild no longer detours to the yard.</summary>
+    public static readonly int P8RichRapid = (int)P8P("RICH_RAPID", 2);
+    /// <summary>Fleet size under which P8 rebuilds (buys ships), also the size the rich campaign fights on with.</summary>
+    public static readonly int P8RebuildShips = (int)P8P("REBUILD_SHIPS", 4);
+    /// <summary>Lowest hull ratio of any ship at which P8 V2/rich still hunts and sieges.</summary>
+    public static readonly double P8HealthyHull = P8P("HEALTHY_HULL", 0.80);
+    /// <summary>A port with an enemy fleet within this many px is "guarded" (swept last, capital not squeezed).</summary>
+    public static readonly double P8GuardDist = P8P("GUARD_DIST", 400);
+    /// <summary>Hunt targets up to this power ratio (enemy / ours); the kite cap is this + 0.2.</summary>
+    public static readonly double P8HuntRatio = P8P("HUNT_RATIO", 2.0);
+    /// <summary>Same for the finishing hunts (every port at its keep level).</summary>
+    public static readonly double P8FinishRatio = P8P("FINISH_RATIO", 3.0);
+    /// <summary>Rich P8: search radius (px) for a fleet to declare war on by contact.</summary>
+    public static readonly double P8DeclareDist = P8P("DECLARE_DIST", 1800);
+    /// <summary>Rich P8: search radius (px) for the finishing hunts.</summary>
+    public static readonly double P8FinishDist = P8P("FINISH_DIST", 2600);
+    /// <summary>Hunts from the same port that never reached a battle before hunting from elsewhere.</summary>
+    public static readonly int P8DryHunts = (int)P8P("DRY_HUNTS", 2);
+    /// <summary>P8/P9 (pure rapid kite): engage a non-kite battle with this power edge (other phases keep 1.8).</summary>
+    public static readonly double P8Engage = P8P("ENGAGE", 1.8);
+    /// <summary>P8/P9 (pure rapid kite): leave a battle when our flagship's hull drops under this (other phases keep 0.4).</summary>
+    public static readonly double P8RetreatHull = P8P("RETREAT_HULL", 0.4);
+    /// <summary>Bounded fallback: misses in a row on one target before it is banned...</summary>
+    public static readonly int P8FbMisses = (int)P8P("FB_MISSES", 2);
+    /// <summary>...for this many days.</summary>
+    public static readonly int P8FbBan = (int)P8P("FB_BAN", 60);
+
+    private static double P8P(string name, double fallback)
+        => double.TryParse(Env("UW4SR_P8P_" + name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : fallback;
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;

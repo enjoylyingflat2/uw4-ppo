@@ -92,6 +92,7 @@ public sealed class SpeedrunPortExecutor
 
     public List<OrderReceipt> Receipts { get; } = new();
     public bool HasOrders => _current != null || _queue.Count > 0;
+    public IEnumerable<PortOrder> Queued => _queue; // decision log only
     public int VisitSerial => _visitSerial;
 
     private World W => _bs.World;
