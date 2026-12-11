@@ -9,6 +9,7 @@ invest pool -> dev ConvertPool TownEconomyRules.cs:602-616, cargo rooms TradeCar
   python tools/claude_line/trade_opt.py curve  --regions 3 --invest --pump 100000 --days 1700   # money curve
   python tools/claude_line/trade_opt.py fleets --regions 3 --invest            # owner's 2-Arabian plan vs alternatives
   python tools/claude_line/trade_opt.py loop 38 41 40 --days 117               # one loop (validation vs bot log)
+  python tools/claude_line/trade_opt.py big --regions 5 --invest --save <world.json> --cap 19 --speed 300   # loops of 2-8 ports
 """
 import argparse, copy, itertools, json, os
 
@@ -193,8 +194,9 @@ class Market:
 class Sim:
     """Run a cyclic loop with a greedy cargo rule. All money effects included except RNG (bargain, fashion, NPC trade)."""
 
-    def __init__(self, mkt, cap, speed, upkeep, overbuy=False, gold=1e9, pump=None, settle_day=1.0):
+    def __init__(self, mkt, cap, speed, upkeep, overbuy=False, gold=1e9, pump=None, settle_day=1.0, next_only=False):
         self.m, self.cap, self.v, self.upkeep, self.overbuy, self.sd = mkt, cap, speed, upkeep, overbuy, settle_day
+        self.next_only = next_only  # bot's TradeSingleVisit: buy only for the next port
         self.pump = pump  # gold reserve above which loop ports at max share get 20 bags of commercial invest per visit
         self.day = float(mkt.day0)
         self.gold = gold
@@ -230,6 +232,8 @@ class Sim:
             a, b = loop[(i + k - 1) % len(loop)], loop[(i + k) % len(loop)]
             cum += m.px[a][b] / self.v + self.sd
             ahead.append((b, cum))
+        if self.next_only:
+            ahead = ahead[:1]
         cands = []
         for sl, cid, g in m.offers(here):
             unit = m.buy_price(here, cid, g)
@@ -272,15 +276,16 @@ class Sim:
         return self.gold
 
 
-def eval_loop(mkt, loop, cap, speed, days, upkeep=150, overbuy=False, invest=False):
+def eval_loop(mkt, loop, cap, speed, days, upkeep=150, overbuy=False, invest=False, next_only=False):
+    """invest: False, True (every loop port to its peaceful max) or a set of ports to buy up."""
     m = copy.deepcopy(mkt)
     spent = setup = 0
     if invest:
-        for t in set(loop):
+        for t in (set(loop) if invest is True else set(invest) & set(loop)):
             s, d = m.buy_share(t, 10 ** 9, m.max_share(t))
             spent += s
             setup += d
-    sim = Sim(m, cap, speed, upkeep, overbuy)
+    sim = Sim(m, cap, speed, upkeep, overbuy, next_only=next_only)
     sim.advance(setup)
     g = sim.run(loop, days - setup) - 1e9
     return (g - spent) / days, g, spent, setup, m
@@ -303,6 +308,61 @@ def search(m, regions, cap, speed, days, top, maxlen, invest, overbuy, maxleg):
             res.append((r[0], combo, r[2], r[3]))
     res.sort(key=lambda x: -x[0])
     return res[:top]
+
+
+def big_search(m, regions, cap, speed, days, maxlen=8, invest=False, overbuy=False, next_only=False, maxleg=6000, starts=2):
+    """Loops of up to maxlen ports in the given regions by local search: start from the best 2-3 port loops, then insert /
+    remove / replace a port or reverse a stretch while money per day improves (first improvement). Restock months, quotas
+    and index wear come from the Sim. invest: ports at 0% are contracted when used (their cost counted); at the end each
+    other loop port is bought up to its peaceful max only if the loop then earns more net of the cost over `days`
+    (investment saturation: a port whose extra quota does not pay back is left as it is)."""
+    towns = candidates(m, regions, need_share=not invest)
+    cache = {}
+
+    def canon(loop):
+        k = loop.index(min(loop))
+        return tuple(loop[k:] + loop[:k])
+
+    def legal(loop):
+        return len(set(loop)) == len(loop) and all(
+            m.px[loop[k]][loop[(k + 1) % len(loop)]] is not None and m.px[loop[k]][loop[(k + 1) % len(loop)]] <= maxleg for k in range(len(loop)))
+
+    def score(loop, inv=frozenset()):
+        key = (canon(loop), inv)
+        if key not in cache:
+            need = frozenset(t for t in loop if m.share[t] == 0) | inv
+            cache[key] = eval_loop(m, list(loop), cap, speed, days, overbuy=overbuy, invest=need or False, next_only=next_only)[0]
+        return cache[key]
+
+    def moves(loop):
+        n = len(loop)
+        out = [loop[:i] + loop[i + 1:] for i in range(n)] if n > 2 else []
+        for t in towns:
+            if t in loop:
+                continue
+            out += [loop[:i] + [t] + loop[i:] for i in range(1, n + 1)] if n < maxlen else []
+            out += [loop[:i] + [t] + loop[i + 1:] for i in range(n)]
+        out += [loop[:i] + loop[i:j][::-1] + loop[j:] for i in range(n) for j in range(i + 2, n + 1)]
+        return [l for l in out if legal(l)]
+
+    results = []
+    for _, start, _, _ in search(m, regions, cap, speed, days, starts, 3, invest, overbuy, maxleg):
+        loop, best = list(start), score(list(start))
+        improved = True
+        while improved:
+            improved = False
+            for cand in moves(loop):
+                s = score(cand)
+                if s > best + 1:
+                    loop, best, improved = cand, s, True
+                    break
+        inv = frozenset()
+        if invest:
+            for t in loop:
+                if m.share[t] > 0 and m.share[t] < m.max_share(t) and score(loop, inv | {t}) > score(loop, inv) + 1:
+                    inv |= {t}
+        results.append((score(loop, inv), list(canon(loop)), sorted(inv)))
+    return sorted(results, key=lambda r: -r[0])
 
 
 def fmt(m, loop):
@@ -337,7 +397,7 @@ def curve(m, regions, gold, cap, speed, horizon, replan, maxlen, invest, overbuy
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["search", "curve", "fleets", "loop"])
+    ap.add_argument("cmd", choices=["search", "curve", "fleets", "loop", "big"])
     ap.add_argument("towns", nargs="*", type=int)
     ap.add_argument("--save", default=f"{CORE}/saves/newgame_5.json")
     ap.add_argument("--regions", default="3")
@@ -352,14 +412,19 @@ def main():
     ap.add_argument("--replan", type=int, default=120)
     ap.add_argument("--invest", action="store_true", help="buy loop ports up to max peaceful share first")
     ap.add_argument("--pump", type=float, default=None, help="curve: gold kept; the rest is pumped into loop ports' economy")
+    ap.add_argument("--maxbig", type=int, default=8, help="big: most ports in a loop")
+    ap.add_argument("--next-only", action="store_true", help="buy only for the next port (the bot's TradeSingleVisit)")
     ap.add_argument("--overbuy", action="store_true", help="purser accounting >=160: buy rest of stock at 2x")
     a = ap.parse_args()
     m = Market(a.save)
     if a.day is not None:
         m.day0 = a.day
     regions = {int(x) for x in a.regions.split(",")}
-    if a.cmd == "loop":
-        r = eval_loop(m, a.towns, a.cap, a.speed, a.days, overbuy=a.overbuy, invest=a.invest)
+    if a.cmd == "big":
+        for gpd, loop, inv in big_search(m, regions, a.cap, a.speed, a.days, a.maxbig, a.invest, a.overbuy, a.next_only, a.maxleg):
+            print(f"{gpd:8,.0f}/day  {len(loop)} ports  {fmt(m, loop)}  invest {inv}")
+    elif a.cmd == "loop":
+        r = eval_loop(m, a.towns, a.cap, a.speed, a.days, overbuy=a.overbuy, invest=a.invest, next_only=a.next_only)
         print(f"{fmt(m, a.towns)}  {r[0]:,.0f}/day  gross {r[1]:,.0f}  share cost {r[2]:,}  setup {r[3]}d")
     elif a.cmd == "search":
         for gpd, loop, spent, setup in search(m, regions, a.cap, a.speed, a.days, a.top, a.maxlen, a.invest, a.overbuy, a.maxleg):

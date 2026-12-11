@@ -9,8 +9,10 @@ namespace Uw4.Bot.Speedrun;
 
 /// <summary>
 /// Saving period (UW4SR_SAVE_GOLD / UW4SR_SAVE_MAXDAYS): money at P8 start is the main P8 lever (2.5M finishes 20/25 segment
-/// snapshots vs 10/25), so before the Atlantic crossing the fleet runs one fixed North Sea trade loop through ports where we
-/// already hold shares, until the treasury reaches the target or the day cap. docs/claude_line/N_存錢期.md.
+/// snapshots vs 10/25), so before the Atlantic crossing the fleet runs one fixed North Sea trade loop (2-8 ports) through
+/// ports where we already hold shares, until the treasury reaches the target or the day cap. Each visit buys for the best
+/// port ahead in the loop and sells where no port ahead pays more. Other seas (East Asia ~7,000/day offline) lose on the
+/// ~170-day detour at the 1.5M target. docs/claude_line/N_存錢期.md.
 /// </summary>
 public sealed partial class WoodinSpeedrunRunner
 {
@@ -18,9 +20,10 @@ public sealed partial class WoodinSpeedrunRunner
     private bool _saveDone;
     private int[] _saveLoop = Array.Empty<int>();
 
-    /// <summary>Queues one visit of the saving loop (trade for the next loop port, sail there); false when not saving.</summary>
+    /// <summary>Queues one visit of the saving loop (trade for the ports ahead, sail to the next); false when not saving.</summary>
     private bool PlanSaveVisit(int town, List<PortOrder> orders)
     {
+        _port.DestOnAutoSailFail = false;
         if (SpeedrunFlags.SaveGold == 0 || _saveDone) return false;
         // P8 starting outside the North Sea (seed 12 at Lisbon): the trip back north is against the wind and longer than
         // the fleet's stores (900 days of turn-backs), so no saving there
@@ -46,36 +49,76 @@ public sealed partial class WoodinSpeedrunRunner
         }
         int i = Array.IndexOf(_saveLoop, town);
         int next = i >= 0 ? _saveLoop[(i + 1) % _saveLoop.Length] : _saveLoop.OrderBy(t => _planner.Days(town, t)).First();
+        int[] ahead = Enumerable.Range(0, _saveLoop.Length - (i >= 0 ? 1 : 0)).Select(k => _saveLoop[(Array.IndexOf(_saveLoop, next) + k) % _saveLoop.Length]).ToArray();
         if (_planner.Share(town) > 0)
-            orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"save trade -> {_bs.TownName(next)}", destinationTownId: next, reserveGold: 15000));
+            orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"save trade -> {_bs.TownName(next)}", destinationTownId: next, reserveGold: 15000) with { LoopAhead = ahead });
         orders.Add(NewOrder(town, OrderKind.Depart, $"save -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: true));
+        _port.DestOnAutoSailFail = true;
         LogPort(town, "SAVE", next, orders, $"day {days}");
         return true;
     }
 
-    /// <summary>Best 2- or 3-port loop over the North Sea ports we hold shares in, by <see cref="SaveLoopRate"/>.</summary>
+    /// <summary>Best loop of up to 8 North Sea ports we hold shares in, by <see cref="SaveLoopRate"/>: every 2- and 3-port loop,
+    /// then local search from the best two (insert / remove / replace a port, reverse a stretch) while the rate improves.
+    /// Bigger loops spread buying and selling over more ports and categories (less index wear) but sail further.</summary>
     private int[] BestSaveLoop(out double bestRate)
     {
         int[] pool = NorthSeaTowns.Where(t => TownQueries.IsActive(W, t) && _planner.Share(t) > 0 && !IsHostileExclusiveTown(t) && (W.Towns[t].TownFlags & 4) == 0).ToArray();
-        var loops = pool.SelectMany(a => pool.Where(b => b > a).Select(b => new[] { a, b }))
-            .Concat(pool.SelectMany(a => pool.Where(b => b > a).SelectMany(b => pool.Where(c => c > a && c != b).Select(c => new[] { a, b, c }))));
-        var ranked = loops.Select(l => (Loop: l, Rate: SaveLoopRate(l))).OrderByDescending(x => x.Rate).ToList();
-        _log.Add($"[SAVE] loops: {string.Join(", ", ranked.Take(4).Select(x => $"{string.Join("-", x.Loop)} {x.Rate:F0}"))}");
-        bestRate = ranked.Count > 0 ? ranked[0].Rate : 0;
-        return ranked.Count > 0 && bestRate > 0 ? ranked[0].Loop : Array.Empty<int>();
+        var rate = new Dictionary<string, double>();
+        double Rate(int[] l)
+        {
+            int k = Array.IndexOf(l, l.Min());
+            string key = string.Join("-", l[k..].Concat(l[..k]));
+            if (!rate.TryGetValue(key, out double r)) rate[key] = r = SaveLoopRate(l);
+            return r;
+        }
+        var small = pool.SelectMany(a => pool.Where(b => b > a).Select(b => new[] { a, b }))
+            .Concat(pool.SelectMany(a => pool.Where(b => b > a).SelectMany(b => pool.Where(c => c > a && c != b).Select(c => new[] { a, b, c }))))
+            .OrderByDescending(Rate).Take(2).ToList();
+        var found = new List<(int[] Loop, double Rate)>();
+        foreach (int[] start in small)
+        {
+            int[] loop = start;
+            for (bool better = true; better;)
+            {
+                better = false;
+                foreach (int[] cand in LoopMoves(loop, pool))
+                    if (Rate(cand) > Rate(loop) + 1) { loop = cand; better = true; break; }
+            }
+            found.Add((loop, Rate(loop)));
+        }
+        var ranked = rate.OrderByDescending(x => x.Value).Take(4);
+        _log.Add($"[SAVE] loops: {string.Join(", ", ranked.Select(x => $"{x.Key} {x.Value:F0}"))} ({rate.Count} simulated)");
+        var best = found.OrderByDescending(x => x.Rate).FirstOrDefault();
+        bestRate = best.Rate;
+        return best.Loop is { } bl && bestRate > 0 ? bl : Array.Empty<int>();
+    }
+
+    private static IEnumerable<int[]> LoopMoves(int[] l, int[] pool)
+    {
+        int n = l.Length;
+        if (n > 2) for (int i = 0; i < n; i++) yield return l.Where((_, k) => k != i).ToArray();
+        foreach (int t in pool.Where(t => !l.Contains(t)))
+        {
+            if (n < 8) for (int i = 1; i <= n; i++) yield return l[..i].Append(t).Concat(l[i..]).ToArray();
+            for (int i = 0; i < n; i++) yield return l.Select((x, k) => k == i ? t : x).ToArray();
+        }
+        for (int i = 0; i < n; i++)
+            for (int j = i + 2; j <= n; j++) yield return l[..i].Concat(l[i..j].Reverse()).Concat(l[j..]).ToArray();
     }
 
     private static readonly int[] MonthStartDay = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
 
-    /// <summary>Simulated net trade gold per day of running a loop for SaveMaxDays, each port selling what the previous one
-    /// bought and buying for the next (as TradeSingleVisit does). Expected-value model of tools/claude_line/trade_opt.py
-    /// (M_貿易最佳化.md §1): quota = share x monthly supply - bought (TradeCartRules.cs:102-108,481-485); every settlement
-    /// pushes the category index by clamp(value / category average, 1, 13) (SettlementRules.cs:181-212,
-    /// MarketImpactRules.cs:23-61), so a short loop wears out its own prices; month start drifts indices back by (|d|+9)/10
-    /// and restocks by category (TownEconomyRules.cs:54-57,474-491,621-642). Prices are Core's current ones scaled by the
-    /// simulated index.</summary>
+    /// <summary>Simulated net trade gold per day of running a loop for min(SaveMaxDays, 365) days the way the saving visit trades
+    /// (TradeSingleVisit with LoopAhead): each offer is bought for the port ahead with the best margin per day held and sold
+    /// there. Expected-value model of tools/claude_line/trade_opt.py (M_貿易最佳化.md §1): quota = share x monthly supply -
+    /// bought (TradeCartRules.cs:102-108,481-485), so a port's supply runs out until its category restocks (TownEconomyRules.cs:
+    /// 54-57,621-642: monthly, odd/even months, quarter end); every settlement pushes the category index by clamp(value /
+    /// category average, 1, 13) (SettlementRules.cs:181-212, MarketImpactRules.cs:23-61) and month start drifts it back by
+    /// (|d|+9)/10 (TownEconomyRules.cs:474-491). Prices are Core's current ones scaled by the simulated index.</summary>
     private double SaveLoopRate(int[] loop)
     {
+        int n = loop.Length;
         var idx = loop.ToDictionary(t => t, t => W.Towns[t].CategoryPriceIndex.Select(v => (double)v).ToArray());
         var stock = loop.ToDictionary(t => t, t => W.Towns[t].SpecialtySlots.Select(s => (int)s.Stock).ToArray());
         var bought = loop.ToDictionary(t => t, t => W.Towns[t].SpecialtySlots.Select(s => (int)s.MonthlyBought).ToArray());
@@ -87,44 +130,56 @@ public sealed partial class WoodinSpeedrunRunner
             .Average(c => (double)(sell ? R.Prices.GetSellPriceByArea(t, c, 4) : R.Prices.GetBuyPrice(t, c, 4)));
         int MonthAt(double d) => Array.FindLastIndex(MonthStartDay, s => s <= (int)d % 365);
         double NextMonth(double d) => (int)d / 365 * 365 + (MonthAt(d) == 11 ? 365 : MonthStartDay[MonthAt(d) + 1]);
+        double[] leg = Enumerable.Range(0, n).Select(k => _planner.Days(loop[k], loop[(k + 1) % n])).ToArray(); // sailing + settlement day
 
         double start = W.WorldTick / 48, day = start, gold = 0;
-        var cargo = new List<(int Cid, int Grade, double Cost)>();
-        for (int i = 0; day < start + SpeedrunFlags.SaveMaxDays; i++)
+        var cargo = new List<(int Cid, int Grade, double Cost, int Dest)>();
+        for (int i = 0; day < start + Math.Min(SpeedrunFlags.SaveMaxDays, 365); i++)
         {
-            int a = loop[i % loop.Length], b = loop[(i + 1) % loop.Length];
+            int a = loop[i % n];
             var sold = new Dictionary<int, double>();
             var paid = new Dictionary<int, double>();
-            foreach (var (cid, grade, _) in cargo)
+            foreach (var c in cargo.Where(c => c.Dest == a))
             {
-                double p = _planner.SellPrice(a, cid, grade);
-                gold += p * Scale(a, Cat(cid));
-                sold[Cat(cid)] = sold.GetValueOrDefault(Cat(cid)) + p;
+                double p = _planner.SellPrice(a, c.Cid, c.Grade);
+                gold += p * Scale(a, Cat(c.Cid));
+                sold[Cat(c.Cid)] = sold.GetValueOrDefault(Cat(c.Cid)) + p;
             }
-            cargo.Clear();
-            int room = _planner.CargoCapacity();
+            cargo.RemoveAll(c => c.Dest == a);
+            int room = _planner.CargoCapacity() - cargo.Count;
             var offers = Enumerable.Range(0, 5)
                 .Select(s => (Slot: s, Grade: R.Specialty.GetSpecialtyGrade(a, s), Cid: R.Specialty.GetSpecialtyCommodity(a, s, true)))
                 .Where(o => o.Grade < Uw4Constants.NO_SLOT && o.Cid != Uw4Constants.NO_COMMODITY)
-                .Select(o => (o.Slot, o.Grade, o.Cid, Buy: R.Prices.GetBuyPrice(a, o.Cid, o.Grade) * Scale(a, Cat(o.Cid)),
-                    Sell: _planner.SellPrice(b, o.Cid, o.Grade) * Scale(b, Cat(o.Cid))))
+                .Select(o =>
+                {
+                    double buy = R.Prices.GetBuyPrice(a, o.Cid, o.Grade) * Scale(a, Cat(o.Cid)), held = 0, best = double.MinValue, sell = 0;
+                    int dest = -1;
+                    for (int k = 1; k < n; k++)
+                    {
+                        int b = loop[(i + k) % n];
+                        held += leg[(i + k - 1) % n];
+                        double s = _planner.SellPrice(b, o.Cid, o.Grade) * Scale(b, Cat(o.Cid));
+                        if ((s - buy) / held > best) { best = (s - buy) / held; sell = s; dest = b; }
+                    }
+                    return (o.Slot, o.Grade, o.Cid, Buy: buy, Sell: sell, Dest: dest, PerDay: best);
+                })
                 .Where(o => o.Sell > o.Buy * 1.08 + 20)
-                .OrderByDescending(o => o.Sell - o.Buy);
+                .OrderByDescending(o => o.PerDay);
             foreach (var o in offers)
             {
                 int units = Math.Min(room, Math.Max(0, Math.Min(stock[a][o.Slot], _planner.Share(a) * Full(a, o.Slot) / 100 - bought[a][o.Slot])));
-                if (units == 0) continue;
+                if (units <= 0) continue;
                 room -= units;
                 stock[a][o.Slot] -= units;
                 bought[a][o.Slot] += units;
                 gold -= units * o.Buy;
-                cargo.AddRange(Enumerable.Repeat((o.Cid, o.Grade, o.Buy), units));
+                cargo.AddRange(Enumerable.Repeat((o.Cid, o.Grade, o.Buy, o.Dest), units));
                 paid[Cat(o.Cid)] = paid.GetValueOrDefault(Cat(o.Cid)) + units * (double)R.Prices.GetBuyPrice(a, o.Cid, o.Grade);
             }
             foreach (var (cat, v) in paid) idx[a][cat] = Math.Min(500, idx[a][cat] + Math.Clamp((int)(v / CatAvg(a, cat, false)), 1, 13));
             foreach (var (cat, v) in sold) idx[a][cat] = Math.Max(25, idx[a][cat] - Math.Clamp((int)(v / CatAvg(a, cat, true)), 1, 13));
 
-            double next = day + _planner.Days(a, b); // sailing + the settlement day
+            double next = day + leg[i % n];
             for (double m = NextMonth(day); m <= next; m = NextMonth(m))
             {
                 int mm = MonthAt(m) + 1;

@@ -27,6 +27,11 @@ public sealed class SpeedrunPortExecutor
     /// <summary>P8_ECON: resupply on departure whenever any ship's own stores are short (not just the fleet total).</summary>
     public bool FullResupply { get; set; }
 
+    /// <summary>When the auto-sail confirm is refused, also point the navigator at the order's port before going manual
+    /// (otherwise it keeps the previous leg's destination, the port we are in, and docks there again: a third of the saving
+    /// loop's departures). Set only during the saving loop so earlier phases stay as they were.</summary>
+    public bool DestOnAutoSailFail { get; set; }
+
     private readonly Queue<PortOrder> _queue = new();
     private PortOrder? _current;
     private bool _entered;
@@ -716,7 +721,11 @@ public sealed class SpeedrunPortExecutor
         if (_autoSailStage == 10)
         {
             _autoSailStage = 11;
-            if (!_bs.TrySubmit(new ConfirmAutoSailMove())) return _ui.Do(new AutoSailGoManual(), "自動移動失敗改手動");
+            if (!_bs.TrySubmit(new ConfirmAutoSailMove()))
+            {
+                if (DestOnAutoSailFail) _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
+                return _ui.Do(new AutoSailGoManual(), "自動移動失敗改手動");
+            }
             if (_bs.Pending.Kind == PendingKind.AutoSailTarget) return true;
             _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
             return true;
@@ -892,7 +901,9 @@ public sealed class SpeedrunPortExecutor
                     uint price = c.UnitPrice ?? 0;
                     int cost = c.CostPrice ?? 0;
                     // 賣出條件：SellOnly 模式無條件清倉（供改艙）；否則有利潤或到目的地即賣
-                    bool sell = o.SellOnly || price > cost || _planner.ShouldSellHere(Town, cid, c.Grade ?? 1, cost, price, true, 1);
+                    bool sell = o.SellOnly || (o.LoopAhead is { } ahead
+                        ? price >= ahead.Max(t => _planner.SellPrice(t, cid, c.Grade ?? 1)) // no port ahead in the loop pays more
+                        : price > cost || _planner.ShouldSellHere(Town, cid, c.Grade ?? 1, cost, price, true, 1));
                     if (sell) return _ui.Do(new MoveCargoToSell(slot, c.CargoSlot), $"賣 {c.Name}");
                     _tradeSkipped.Add((slot, c.CargoSlot));
                 }
@@ -908,7 +919,9 @@ public sealed class SpeedrunPortExecutor
                 int remainingHeld = _tradeSkipped.Count;
                 int projFree = Math.Max(0, cap - remainingHeld);
                 long projBudget = Math.Max(0, (long)_bs.Gold + tv.TotalIncome - o.ReserveGold);
-                _projectedBuyHere = _planner.BuyValue(Town, o.DestinationTownId, projFree, projBudget).Buys;
+                _projectedBuyHere = o.LoopAhead is { } ahead
+                    ? _planner.BuyAhead(Town, ahead, projFree, projBudget)
+                    : _planner.BuyValue(Town, o.DestinationTownId, projFree, projBudget).Buys;
             }
             else
             {
