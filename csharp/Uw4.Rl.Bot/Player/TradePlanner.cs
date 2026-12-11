@@ -249,6 +249,34 @@ public sealed class TradePlanner
         return (profit, buys);
     }
 
+    /// <summary>Trade loop buys: like <see cref="BuyValue"/>, but each offer is meant for the port ahead (visiting order) with the
+    /// best margin per day held; returns commodity -> sell price there, best per-day margin first into the free rooms.</summary>
+    internal Dictionary<int, uint> BuyAhead(int here, int[] ahead, int freeRooms, long budget)
+    {
+        var cum = new double[ahead.Length];
+        for (int i = 0; i < ahead.Length; i++) cum[i] = (i > 0 ? cum[i - 1] : 0) + Days(i > 0 ? ahead[i - 1] : here, ahead[i]);
+        var buys = new Dictionary<int, uint>();
+        var offers = OffersAt(here)
+            .Select(o =>
+            {
+                int j = Enumerable.Range(0, ahead.Length).MaxBy(i => ((double)SellPrice(ahead[i], o.CommodityId, o.Grade) - o.Price) / cum[i]);
+                uint sell = SellPrice(ahead[j], o.CommodityId, o.Grade);
+                return (o, sell, perDay: ((double)sell - o.Price) / cum[j]);
+            })
+            .Where(x => x.o.Double ? x.sell > x.o.Price * 1.2 : x.sell > x.o.Price * 1.08 + 20)
+            .OrderByDescending(x => x.perDay);
+        foreach (var (o, sell, _) in offers)
+        {
+            if (freeRooms <= 0) break;
+            int units = Math.Min(Math.Min(o.Quota, freeRooms), (int)(budget / Math.Max(1u, o.Price)));
+            if (units <= 0) continue;
+            freeRooms -= units;
+            budget -= units * (long)o.Price;
+            buys[o.CommodityId] = Math.Max(sell, buys.GetValueOrDefault(o.CommodityId));
+        }
+        return buys;
+    }
+
     /// <summary>順路貨：本港（有佔有率）買、到 dest（有佔有率）賣的商品清單；Phase 3 主線航段順便跑商用。</summary>
     public Dictionary<int, uint> BuyFor(int here, int dest)
     {

@@ -70,6 +70,13 @@ public static class SpeedrunFlags
 
     public static readonly int SaveMaxDays = int.TryParse(Env("UW4SR_SAVE_MAXDAYS"), out int sd) ? sd : 900;
 
+    /// <summary>UW4SR_NAV_FIX=1, every phase: when a fleet marker sits on the destination port, clicking it on the route map
+    /// opens the overlap menu instead of the town panel, so Core refuses the auto-sail confirm. The fix picks the town from
+    /// that menu and confirms; if that still fails it points the navigator at the order's port before going manual.
+    /// Without it the fleet sails for the previous leg's destination, the port it just left, and docks there again.
+    /// Default off (the saving loop always has it: SpeedrunPortExecutor.DestOnAutoSailFail).</summary>
+    public static readonly bool NavFix = Env("UW4SR_NAV_FIX") == "1";
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
