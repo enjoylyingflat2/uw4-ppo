@@ -546,6 +546,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                         else if (_phase <= 6) PlanOrdersForGate2();
                         else if (_phase <= 7) PlanOrdersForGate3();
                         else PlanOrdersForGate4();
+                        if (SpeedrunFlags.NewWorldBribe || SpeedrunFlags.Gear) QueueSchemeAndGear(_bs.CurrentTown);
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);
                     return;
@@ -566,7 +567,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                     return;
                 }
                 if (p.Screen == ScreenId.TradingView) { _port.HandleTrade(p); return; }
-                if (p.Screen is ScreenId.DeckPersonnelView or ScreenId.CabinRecommendView || p.Panel is DeckPanel or RecommendPanel or PersonSelectPanel)
+                if (p.Screen is ScreenId.DeckPersonnelView or ScreenId.CabinRecommendView || p.Panel is DeckPanel or RecommendPanel or PersonSelectPanel
+                    or PersonStatusPanel or EquipListPanel or ItemDetailPanel)
                 {
                     _port.HandleDeck(p);
                     return;
@@ -582,6 +584,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     public bool? Decide(YesNoAsk ask)
     {
         if (_port.DecideYesNo(ask) is bool p) return p;
+        if (SpeedrunFlags.NewWorldBribe && ask.MsgId == 402) return true; // a settled bribe asks to pay E+M (SchemeRules.Settle.cs:577-580)
         // 主動追擊目標艦隊（如佐伯艦隊 #4）時允許對該對象宣戰
         if (_combat.Active && _combat.AllowDeclareWar && (ask.MsgId is >= 1730 and <= 1744 || ask.Has("宣戰")))
             return true;

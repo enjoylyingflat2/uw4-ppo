@@ -151,7 +151,8 @@ public sealed partial class WoodinSpeedrunRunner
             orders.Add(NewOrder(town, OrderKind.CrewAlloc, overCrewed ? "trim crew" : "allocate crew", crewFactor: wantCrewFactor));
         }
 
-        if (NeedsDeckUpdate())
+        _port.StaffRoomFirst = SpeedrunFlags.NewWorldBribe && _phase == 8;
+        if (NeedsDeckUpdate() || StaffDeckWanted())
             orders.Add(NewOrder(town, OrderKind.ApplyDeck, "deck", deckMode: nwCombat ? DeckTemplate.Combat : DeckTemplate.SailTrade));
 
         bool econRules = (SpeedrunFlags.NewWorldEcon || SpeedrunFlags.NewWorldV2) && _phase == 8;

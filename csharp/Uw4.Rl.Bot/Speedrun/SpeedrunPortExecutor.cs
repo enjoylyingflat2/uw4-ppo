@@ -27,6 +27,9 @@ public sealed class SpeedrunPortExecutor
     /// <summary>P8_ECON: resupply on departure whenever any ship's own stores are short (not just the fleet total).</summary>
     public bool FullResupply { get; set; }
 
+    /// <summary>P8_BRIBE: the deck template seats the staff room (19, scheming) right after the survey room and gunnery.</summary>
+    public bool StaffRoomFirst { get; set; }
+
     private readonly Queue<PortOrder> _queue = new();
     private PortOrder? _current;
     private bool _entered;
@@ -65,6 +68,8 @@ public sealed class SpeedrunPortExecutor
     private bool _investDone;
     private bool _facilityDone;
     private bool _guildBought;
+    private bool _planDone;
+    private int _equipStage; // 0 deck, 1 person info open, 2 equip slot clicked, 3 item picked, 4 answered / closing
 
     private readonly Dictionary<int, int> _deckTarget = new();
     private readonly HashSet<int> _deckTried = new();
@@ -106,6 +111,14 @@ public sealed class SpeedrunPortExecutor
         _departTries = 0;
     }
 
+    /// <summary>Put orders in front of the current visit's queue (in the given order).</summary>
+    public void Prepend(IEnumerable<PortOrder> orders)
+    {
+        var rest = _queue.ToList();
+        _queue.Clear();
+        foreach (PortOrder o in orders.Concat(rest)) _queue.Enqueue(o);
+    }
+
     public void OnDeparted()
     {
         if (_current != null) CompleteCurrent(true, "已出港");
@@ -143,6 +156,8 @@ public sealed class SpeedrunPortExecutor
         _investDone = false;
         _facilityDone = false;
         _guildBought = false;
+        _planDone = false;
+        _equipStage = 0;
         _deckTarget.Clear();
         _deckTried.Clear();
         _deckOps = 0;
@@ -232,6 +247,11 @@ public sealed class SpeedrunPortExecutor
             BuildDeckTarget(o.DeckMode);
             return _ui.Do(new OpenDeck(), o.Why);
         }
+        if (o.Kind == OrderKind.EquipItem)
+        {
+            _entered = true;
+            return _ui.Do(new OpenDeck(), o.Why);
+        }
 
         int fac = FacilityFor(o);
         if (fac < 0 || !FacilityOpen(Town, fac))
@@ -247,7 +267,7 @@ public sealed class SpeedrunPortExecutor
     {
         OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.BuyNewShip or OrderKind.RepairAll => 2,
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
-        OrderKind.RecruitSailors => 4,
+        OrderKind.RecruitSailors or OrderKind.TavernPlan => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
         OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce => 5,
         OrderKind.RestAtInn => 8,
@@ -297,6 +317,10 @@ public sealed class SpeedrunPortExecutor
                 return _entered;
             case OrderKind.ApplyDeck:
                 return _entered;
+            case OrderKind.TavernPlan:
+                return _planDone;
+            case OrderKind.EquipItem:
+                return _entered || R.Deck.WearerOf(o.TargetItemId) == o.TargetPersonId;
             case OrderKind.Depart:
                 return false;
             default:
@@ -447,8 +471,28 @@ public sealed class SpeedrunPortExecutor
                         if (_ui.ChooseByText(p, "募集水手")) return true;
                     }
                 }
+                if (o.Kind == OrderKind.TavernPlan && !_planDone)
+                {
+                    // shown only while the staff officer's scheming beats the town's daily seed (FacilityFlows.cs:454-463)
+                    _planDone = true;
+                    if (_ui.ChooseByText(p, "確定計劃")) return true;
+                    if (_log.Count < 4000) _log.Add($"[P8BRIBE] d{_bs.ElapsedDays} {_bs.TownName(Town)} no plan menu today");
+                }
                 if (o.Kind == OrderKind.EnterFacility) _facilityDone = true;
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+
+            case ScreenId.PlanMenu:
+                if (o.Kind == OrderKind.TavernPlan && _menuPicks++ == 0 && _ui.ChooseByText(p, SchemeRules.PlanNames[o.PlanKind - 6])) return true;
+                return _ui.ChooseByText(p, "取消") || _ui.LeaveMenu(p);
+
+            case ScreenId.SelectTownView:
+                if (o.Kind == OrderKind.TavernPlan && _menuPicks <= 1 && p.Panel is SelectListPanel towns && towns.Ids.ToList().IndexOf(o.DestinationTownId) is int ti and >= 0)
+                {
+                    _menuPicks++;
+                    if (_log.Count < 4000) _log.Add($"[P8BRIBE] d{_bs.ElapsedDays} {_bs.TownName(Town)} sent {SchemeRules.PlanNames[o.PlanKind - 6]} #{o.TargetItemId} @ {_bs.TownName(o.DestinationTownId)}");
+                    return _ui.Do(new ChooseMenuItem(ti), $"plan town {_bs.TownName(o.DestinationTownId)}");
+                }
+                return _ui.LeaveMenu(p);
 
             case ScreenId.GuildMenu:
                 if (o.Kind == OrderKind.GuildBuyItem && !_guildBought && _menuPicks == 0)
@@ -469,6 +513,11 @@ public sealed class SpeedrunPortExecutor
                 if (o.Kind == OrderKind.SendTruce && !_guildBought && _ui.ChooseByText(p, "停戰協定", "停戰")) return true;
                 _guildBought = true;
                 return _ui.ChooseByText(p, "取消", "離開") || _ui.LeaveMenu(p);
+
+            case ScreenId.SelectForceView when o.Kind == OrderKind.TavernPlan:
+                if (_menuPicks <= 1 && p.Panel is SelectListPanel forces && forces.Ids.ToList().IndexOf(o.TargetItemId) is int fi and >= 0)
+                    return _ui.Do(new ChooseMenuItem(fi), $"plan force #{o.TargetItemId}");
+                return _ui.LeaveMenu(p);
 
             case ScreenId.SelectForceView:
                 if (o.Kind is OrderKind.SendDeclareWar or OrderKind.SendTruce && !_guildBought)
@@ -964,6 +1013,13 @@ public sealed class SpeedrunPortExecutor
             : hashemRoom == 4
                 ? new[] { 3, 4, 20, 6, 15, 0, 13, 19 }
                 : new[] { 3, 20, 4, 6, 15, 0, 13, 19 };
+        if (StaffRoomFirst)
+        {
+            int at = mode == DeckTemplate.Combat ? 2 : 1;
+            roomOrder = roomOrder.Take(at).Append(19).Concat(roomOrder.Skip(at).Where(r => r != 19)).ToArray();
+            for (int slot = 0; slot < rooms.Length && mode != DeckTemplate.Combat; slot++) // the sail template leaves the gunner where he is
+                if (rooms[slot] == 8 && W.FlagshipCabinPersonIds[slot] != Uw4Constants.NO_PERSON) assigned.Add(W.FlagshipCabinPersonIds[slot]);
+        }
 
         foreach (int rt in roomOrder)
         {
@@ -1004,6 +1060,7 @@ public sealed class SpeedrunPortExecutor
         if (p.Panel is DeckPanel { VictoryFlash: true }) return _ui.Do(new DeckOp(DeckOpKind.EventAdvance));
         if (++_deckOps > 50)
             return p.Panel is DeckPanel ? _ui.Do(new DeckOp(DeckOpKind.Leave)) : _ui.Do(new PanelOp(PanelOpKind.Close));
+        if (_current?.Kind == OrderKind.EquipItem) return EquipStep(p, _current);
 
         switch (p.Panel)
         {
@@ -1060,6 +1117,58 @@ public sealed class SpeedrunPortExecutor
         }
     }
 
+    /// <summary>
+    /// Equip one held item on one person through the deck UI (DeckFlow, same steps as PortManager.Deck.cs): deck -> person info
+    /// mode -> the person's cabin (or the crew roster) -> equipment slot -> pick the item -> close the detail -> 351 yes.
+    /// An item worn by someone else is first taken off there (detail -> unequip). Equipment bonuses: AbilityRules.cs:133-147.
+    /// </summary>
+    private bool EquipStep(PendingInput p, PortOrder o)
+    {
+        int item = o.TargetItemId, wearer = R.Deck.WearerOf(item);
+        bool off = wearer >= 0 && wearer != o.TargetPersonId;
+        int who = off ? wearer : o.TargetPersonId;
+        switch (p.Panel)
+        {
+            case DeckPanel deck:
+                if (deck.EventFlashSlot >= 0) return _ui.Do(new DeckOp(DeckOpKind.EventAdvance));
+                if (deck.HeldPersonId != Uw4Constants.NO_PERSON || deck.RegisterMenuOpen || wearer == o.TargetPersonId || _equipStage == 9)
+                    return _ui.Do(new DeckOp(DeckOpKind.Leave), wearer == o.TargetPersonId ? "equipped" : "equip skipped");
+                _equipStage = 0;
+                if (deck.Personnel) return _ui.Do(new DeckOp(DeckOpKind.ToggleMode), "deck -> person info");
+                DeckSlotView? s = deck.Slots.FirstOrDefault(x => x.PersonId == who);
+                _equipStage = 1;
+                return s != null ? _ui.Do(new DeckOp(DeckOpKind.Slot, s.Slot), "person info") : _ui.Do(new DeckOp(DeckOpKind.Roster), "crew roster");
+            case PersonStatusPanel st:
+                if (_equipStage >= 2) { if (_equipStage != 9) _equipStage = 4; return _ui.Do(new PanelOp(PanelOpKind.Close)); }
+                if (st.PersonId != who)
+                {
+                    if (!st.Single && st.Roster?.People.Any(x => x.PersonId == who) == true) return _ui.Do(new PanelOp(PanelOpKind.Pick, who));
+                    _equipStage = 9;
+                    return _ui.Do(new PanelOp(PanelOpKind.Close), "person not found");
+                }
+                byte[] worn = W.GetPerson(who).EquippedItems;
+                int cat = _bs.Data.Texts.ItemCategory(item);
+                int slot = off ? Array.IndexOf(worn, (byte)item)
+                    : cat == 2 ? 0 : cat == 3 ? 1 : Enumerable.Range(2, 3).FirstOrDefault(i => worn[i] == Uw4Constants.NO_ITEM, -1);
+                if (slot < 0 || (!off && worn[slot] != Uw4Constants.NO_ITEM))
+                {
+                    _equipStage = 9;
+                    return _ui.Do(new PanelOp(PanelOpKind.Close), "no free equipment slot");
+                }
+                _equipStage = 2;
+                return _ui.Do(new PanelOp(PanelOpKind.EquipSlot, slot), off ? "worn slot" : "equipment slot");
+            case EquipListPanel list:
+                if (_equipStage == 2 && list.Items.Any(x => x.ItemId == item)) { _equipStage = 3; return _ui.Do(new PanelOp(PanelOpKind.Pick, item), $"pick #{item}"); }
+                _equipStage = 9;
+                return _ui.Do(new PanelOp(PanelOpKind.Close));
+            case ItemDetailPanel detail:
+                if (off && detail.FromList == null && detail.CanUnequip && _equipStage == 2) { _equipStage = 3; return _ui.Do(new PanelOp(PanelOpKind.Unequip), $"take #{item} off"); }
+                return _ui.Do(new PanelOp(PanelOpKind.Close), "close detail (asks 351)");
+            default:
+                return _ui.Do(new PanelOp(PanelOpKind.Cancel));
+        }
+    }
+
     // ───────────────────────── 是／否決策 ─────────────────────────
 
     public bool? DecideYesNo(YesNoAsk a)
@@ -1069,6 +1178,8 @@ public sealed class SpeedrunPortExecutor
             _treatingAll = false;
             return true;
         }
+        if (_current?.Kind == OrderKind.TavernPlan) return true; // plan confirm / low-odds warning (SchemeFlows.cs:196-204)
+        if (_current?.Kind == OrderKind.EquipItem && a.MsgId == 351) { _equipStage = 4; return true; } // 要裝備嗎？
         if (a.MsgId is 948 or 949 or 310 or 257) return true; // 特訂確認與命名
         if (a.MsgId is 54 or 958 or 951 or 957 or 961) return true; // 補給
         if (a.MsgId == 962) return false; // 維持 50/50 補給比例

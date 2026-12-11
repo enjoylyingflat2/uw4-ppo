@@ -140,6 +140,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool finishing = done && !ports.Any(t => Excess(t) > 0 && IsHostileExclusiveTown(t));
         _v2MaxRatio = finishing ? 3.0 : 2.0;
         _battle.MaxKiteEnemyRatio = finishing ? 3.2 : 2.2;
+        if (SpeedrunFlags.NewWorldBribe) V2Scheme(town, orders, tf, cap, done, war);
 
         // 3. declare war once funded (#18 at once, #19 with the bill in hand): the first victory opens 2% of room in every port.
         //    #19 paused at (about) its keep level: war again only by meeting a beatable fleet, so the victory comes at once.

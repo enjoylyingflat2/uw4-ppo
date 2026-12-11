@@ -49,6 +49,16 @@ public static class SpeedrunFlags
     /// that keep failing are skipped for a while. Implies the P8_ECON resupply/repair/kite-cap/#187-chain rules. Default off.</summary>
     public static readonly bool NewWorldV2 = Env("UW4SR_P8_V2") == "1";
 
+    /// <summary>UW4SR_P8_BRIBE=1 (with P8_V2): tavern schemes against the P8 target force (WoodinSpeedrunRunner.Bribe.cs):
+    /// buy the staff-room treasure #111 at Lisbon, seat the best schemer in the staff room and equip the staff-room treasures,
+    /// then slander (or bribe) away the shares investment cannot squeeze (capital fleet floor, locked, avoided or angry ports).
+    /// Plans are queued only while E = staff scheming - leader scheming/2 is at least 75. Default off.</summary>
+    public static readonly bool NewWorldBribe = Env("UW4SR_P8_BRIBE") == "1";
+
+    /// <summary>UW4SR_GEAR=1: equip held combat gear at any port (gunnery book #94 on the flagship gunner, best weapon and armour
+    /// on the hero, who leads boarding and duels when the flagship has no marine room). Default off.</summary>
+    public static readonly bool Gear = Env("UW4SR_GEAR") == "1";
+
     /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
     public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
 
