@@ -110,3 +110,15 @@ Optuna 新大陸參數搜尋（`--to-end`，study p8end，22 訓練＋10 保留�
 注意：trial 0 的 SAVE_GOLD＝0（base-env 沒帶存錢設定），不是我們實際用的 1.5M，基準偏差。前幾名都把 SAVE_GOLD 調到 2M～2.75M。
 trial 9：DECLARE_DIST 2700、DRY_HUNTS 5、ENGAGE 1.53、FB_BAN 30、FB_MISSES 1、FINISH_DIST 3900、FINISH_RATIO 3.10、GUARD_DIST 550、HEALTHY_HULL 0.60、HUNT_RATIO 2.42、REBUILD_SHIPS 4、RETREAT_HULL 0.445、RICH_OFF 700k、RICH_ON 2.1M、RICH_RAPID 1、SAVE_GOLD 2M、SAVE_MAXDAYS 700。
 公平對照（預設＋存 1.5M／預設＋存 2M／trial 9，全部 P8 快照）在 runtime 2 跑，結果寫 `uw4_cl/optuna/eval_t9.json`。
+
+## 12/12：best5（＋佐伯站位 NAVAL_FIX＋開船速度 SAIL_FIX）整局 32 種子
+
+| 變體 | 通關 | 最快 | 通關中位 | 3,650 天內 |
+|---|---:|---:|---:|---:|
+| b4-rich | 32/32 | 2,493 | 2,966 | 29 |
+| **b5-rich** | **32/32** | **2,315** | **2,628** | 29 |
+| b4-save15 | 15/32 | 4,472 | 5,164 | 0 |
+| **b5-save15** | **18/32** | **4,089** | **4,739** | 0 |
+
+旗標（best5 全開）：`UW4SR_KNIFE=1 UW4SR_P8_V2=1 UW4SR_NAV_FIX=1 UW4SR_AFRICA_FIX=1 UW4SR_EARLY_FIX=1 UW4SR_LATE_FIX=1 UW4SR_NAVAL_FIX=1 UW4SR_SAIL_FIX=1`（＋無限錢 `UW4SR_START_GOLD=99990000 UW4SR_RICH=1`／正常 `UW4SR_SAVE_GOLD=1500000 UW4SR_SAVE_MAXDAYS=600`）。
+best6（＋迴圈修正 `UW4SR_LOOP_FIX=1`，分支 claude-loops）32 種子已排在 runtime 2。
