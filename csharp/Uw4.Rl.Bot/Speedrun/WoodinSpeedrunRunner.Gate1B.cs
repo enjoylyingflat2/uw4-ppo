@@ -1012,7 +1012,7 @@ public sealed partial class WoodinSpeedrunRunner
 
             // 最小改艙策略（每船僅把 3 格改為砲台，不動其餘物資倉/貨艙 → 每艘省 5 萬改造費且保留 22 貨艙高印鈔速度！）
             int wantCargo = sh.ShipTypeId is 26 or 29 or 15 ? 4 : 2;
-            byte[] wantRooms = Rich ? RichWarshipCabins(sh.RoomTypes) : BuildHybridWarshipCabins(sh.RoomTypes, targetGuns: 3, targetCargo: wantCargo, minSupply: 3);
+            byte[] wantRooms = FitGunSlots(sh, Rich ? RichWarshipCabins(sh.RoomTypes) : BuildHybridWarshipCabins(sh.RoomTypes, targetGuns: 3, targetCargo: wantCargo, minSupply: 3));
             byte[]? wantSails = null;
             if (townId == 54 || _bs.Gold >= 230000)
             {
@@ -1025,6 +1025,27 @@ public sealed partial class WoodinSpeedrunRunner
                 desiredCannonId: 5, maxDays: 20));
             if (++added >= maxNew) break;
         }
+    }
+
+    /// <summary>Core b0c033d only takes a gun room (8) in some slots by hull size (RemodelSession.CanInstallCannonRoom: size 0 not
+    /// slot 16, size 1 below 18, size 2 below 25, larger none); the click cycle skips 8 elsewhere, so a gun planned there is silently
+    /// left out and the refit "succeeds" with fewer than 3 guns (seed 28: type-7 ship, guns planned at 22/23, refit twice, 1 gun).
+    /// Each gun in a barred slot swaps with a non-gun room in an allowed changeable slot (supply first, cargo last).</summary>
+    private byte[] FitGunSlots(Ship sh, byte[] want)
+    {
+        int size = R.Ships.SizeClass(sh);
+        bool GunOk(int i) => size switch { 0 => i != 16, 1 => i < 18, 2 => i < 25, _ => false };
+        bool Changeable(int i) => sh.RoomTypes[i] is 7 or 8 or 9 or 10 || (i, sh.RoomTypes[i]) is (24, 21) or (30, 22);
+        byte[] res = (byte[])want.Clone();
+        for (int i = 0; i < res.Length; i++)
+        {
+            if (res[i] != 8 || GunOk(i)) continue;
+            int j = Enumerable.Range(0, res.Length).Where(k => GunOk(k) && Changeable(k) && res[k] is 7 or 9 or 10)
+                .OrderBy(k => res[k] == 10 ? 1 : 0).DefaultIfEmpty(-1).First();
+            res[i] = j >= 0 ? res[j] : (byte)9;
+            if (j >= 0) res[j] = 8;
+        }
+        return res;
     }
 
     private static byte[] BuildHybridWarshipCabins(byte[] cur, int targetGuns, int targetCargo, int minSupply = 3)

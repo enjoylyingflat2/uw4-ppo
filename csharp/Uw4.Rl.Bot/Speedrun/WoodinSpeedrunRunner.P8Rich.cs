@@ -20,6 +20,47 @@ namespace Uw4.Bot.Speedrun;
 public sealed partial class WoodinSpeedrunRunner
 {
     private bool _v2RichOn;
+    private int _rebuildBuyVisit = -1;
+
+    // ───────── bounded fallback ─────────
+    // A siege, hunt, war-letter trip or refit is judged at the next P8 planning call (after the visit it was set on) by what it was
+    // for: a siege by their share at that port, a battle won or a force gone; a hunt by a battle won or a force gone; a letter trip by
+    // a new war or getting closer to the letter port; a refit by one more ship or rapid-fire ship. Two misses in a row on the same
+    // target ban it for 60 days, so the planner picks another target or action (seed 554 sieged Veracruz 4 times; seed 18 turned
+    // back to Cayenne 10 times sailing for a letter at Havana; seed 1 rebuilt at rapid=2 for 110 days).
+    private (string Kind, int Target, int Town, int Visit, int Won, int Alive, int War, int Ships, int Rapid, int Share)? _p8Pending;
+    private readonly Dictionary<(string, int), int> _p8Misses = new();
+    private readonly Dictionary<(string, int), long> _p8Ban = new();
+
+    private bool P8Banned(string kind, int target) => _p8Ban.TryGetValue((kind, target), out long until) && _bs.ElapsedDays < until;
+
+    private int FoeShareAt(int t) => NewWorldEnemies.Sum(f => ShareOf(t, f));
+
+    private void P8Begin(string kind, int target, int town)
+        => _p8Pending = (kind, target, town, _bs.ArrivalSerial, _battleStats.Total.Won, NewWorldEnemies.Count(ForceAlive), NewWorldEnemies.Count(AtWar),
+            _bs.ShipCount, CountRapidGunShips(), kind == "siege" ? FoeShareAt(target) : 0);
+
+    private void P8Settle(int town)
+    {
+        if (_p8Pending is not { } p) return;
+        if (_bs.ArrivalSerial == p.Visit) return;
+        _p8Pending = null;
+        int won = _battleStats.Total.Won, alive = NewWorldEnemies.Count(ForceAlive);
+        bool progress = p.Kind switch
+        {
+            "refit" => _bs.ShipCount > p.Ships || CountRapidGunShips() > p.Rapid,
+            "letter" => NewWorldEnemies.Count(AtWar) > p.War || V2Route(town, p.Target) < V2Route(p.Town, p.Target),
+            "siege" => FoeShareAt(p.Target) < p.Share || won > p.Won || alive < p.Alive,
+            _ => won > p.Won || alive < p.Alive || NewWorldEnemies.Count(AtWar) > p.War, // hunt (a declaring hunt starts a war)
+        };
+        var key = (p.Kind, p.Target);
+        int misses = progress ? 0 : _p8Misses.GetValueOrDefault(key) + 1;
+        _p8Misses[key] = misses;
+        if (misses < 2) return;
+        _p8Misses[key] = 0;
+        _p8Ban[key] = _bs.ElapsedDays + 60;
+        if (_log.Count < 8000) _log.Add($"[P8 fallback] d{_bs.ElapsedDays} {p.Kind} {p.Target} no progress twice -> other target for 60 days");
+    }
 
     /// <summary>Rich mode from 1M in hand, kept down to 300k (a campaign costs 1-2M; dropping out midway would truce #19).</summary>
     private bool V2Rich => _v2RichOn = _bs.Gold >= (_v2RichOn ? 300_000 : 1_000_000);
@@ -87,7 +128,7 @@ public sealed partial class WoodinSpeedrunRunner
         //    always (seed 1 waited 1,000 days for the fleets to leave Veracruz).
         bool Siegeable(int t) => IsHostileExclusiveTown(t) && W.Towns[t].ForceShares.All(s => s.ForceId == Uw4Constants.NO_FORCE || s.SharePercent <= 0 || AtWar(s.ForceId));
         bool Open(int t) => !IsHostileExclusiveTown(t) && !_nav.AngryBlocked(t);
-        bool Workable(int t) => Excess(t) > 0 && !V2Avoided(t) && (Open(t) || healthy && Siegeable(t)) && !(IsCap(t) && Excess(t) <= 4);
+        bool Workable(int t) => Excess(t) > 0 && !V2Avoided(t) && (Open(t) || healthy && Siegeable(t) && !P8Banned("siege", t)) && !(IsCap(t) && Excess(t) <= 4);
         bool othersLeft = ports.Any(t => t != town && !IsCap(t) && Workable(t));
         int ex = Excess(town);
         if (ex > 0 && AvailableShareRoom(town) > 0 && !(IsCap(town) && Guarded(town) && othersLeft))
@@ -104,9 +145,10 @@ public sealed partial class WoodinSpeedrunRunner
         {
             if (canHunt && V2Hunt(town, orders, atPeace[0], 1800, "declare")) return;
             int letter = NewWorldTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && !V2Avoided(t)
-                && TryQueueGuildDeclareWar(t, new List<PortOrder>(), atPeace)).OrderBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
+                && !P8Banned("letter", t) && TryQueueGuildDeclareWar(t, new List<PortOrder>(), atPeace)).OrderBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
             if (letter >= 0)
             {
+                P8Begin("letter", letter, town);
                 V2Depart(town, orders, RouteNewWorldStep(town, letter), $"declare letter -> {_bs.TownName(letter)}", Status());
                 return;
             }
@@ -167,6 +209,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
         _siegeSpot = NavalBattleController.FiringSpot(PassMap.Shared(R.Sailing), W, goal) ?? (gst.SeaEntryX, gst.SeaEntryY);
         _activeSiegeTown = goal;
+        P8Begin("siege", goal, town);
         _chaseStartDay = _bs.ElapsedDays;
         _combat.BeginSiege(goal, $"rich siege {_bs.TownName(goal)}");
         orders.Add(NewOrder(town, OrderKind.Depart, $"rich siege {_bs.TownName(goal)}", destX: _siegeSpot.Value.X, destY: _siegeSpot.Value.Y, allowAutoSail: false));

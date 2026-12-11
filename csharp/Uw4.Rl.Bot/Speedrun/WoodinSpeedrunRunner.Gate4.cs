@@ -88,7 +88,7 @@ public sealed partial class WoodinSpeedrunRunner
                 if ((sh.ForceId == 18 || sh.ForceId == 19) && sh.SharePercent > 0)
                     held.Add($"{t}:{sh.ForceId}={sh.SharePercent}%/me{_planner.Share(t)}/m{W.Towns[t].MilitaryDev}/e{W.Towns[t].EconomyDev}");
         }
-        return $"inf6={NwInfluence()} [{string.Join(" ", parts)}] shares{{{string.Join(" ", held)}}} tr18={W.Forces[18].TreasuryGold} tr19={W.Forces[19].TreasuryGold} cap18={W.Forces[18].CapitalTownId} cap19={W.Forces[19].CapitalTownId}";
+        return $"rapid={CountRapidGunShips()}/{_bs.ShipCount} inf6={NwInfluence()} [{string.Join(" ", parts)}] shares{{{string.Join(" ", held)}}} tr18={W.Forces[18].TreasuryGold} tr19={W.Forces[19].TreasuryGold} cap18={W.Forces[18].CapitalTownId} cap19={W.Forces[19].CapitalTownId}";
     }
 
     private bool ForceAlive(int f) => f >= 0 && f < W.Forces.Length && W.Forces[f].CapitalTownId != 98;
@@ -977,16 +977,23 @@ public sealed partial class WoodinSpeedrunRunner
 
     private bool PlanNewWorldRebuild(int town, List<PortOrder> orders)
     {
+        P8Settle(town);
         int rapid = CountRapidGunShips();
         int ships = _bs.ShipCount;
         bool need = rapid < 3 || ships < 4;
-        if (!need) return false;
+        if (!need || P8Banned("refit", 0)) return false;
         int yard = PickNewWorldShipyard();
         if (yard < 0) return false;
         bool ready = W.Towns[yard].MilitaryDev >= 7000;
         if (!ready && SpeedrunGuards.MilitaryDevNextMonth(W, yard) >= 7000) return false; // paid for: 7,000 at the month start
         long needGold = rapid < 3 ? (ready ? 140000 : 190000) : (ready ? 160000 : 260000);
         if (_bs.Gold < needGold) return false;
+        // P8 rich fights on with two working rapid-fire ships in a fleet of 4+ (P8Rich healthy): no detour to the yard then, only a
+        // refit when the campaign docks there anyway, and the campaign goes on from it (the rebuild used to pre-empt it at rapid=2 and
+        // send us yard -> hop). Two rapid ships in a fleet of 3 is too thin: seed 1 fought that way 440 days (hull down to 16%) where
+        // the rebuild (now one visit, see below) ended P8 311 days sooner (921 vs 1,232).
+        bool richFight = SpeedrunFlags.NewWorldV2 && V2Rich && rapid >= 2 && ships >= 4;
+        if (richFight && town != yard) return false;
 
         if (town != yard)
         {
@@ -1003,6 +1010,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (_planner.Share(town) <= 0 && AvailableShareRoom(town) > 0)
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"contract NW shipyard {_bs.TownName(town)}", maxBags: 5, reserveGold: 60000));
             orders.Add(NewOrder(town, OrderKind.InvestMil, $"NW shipyard to 7000 ({_bs.TownName(town)}, now {W.Towns[town].MilitaryDev})", maxBags: 100, reserveGold: 60000));
+            if (richFight) return false;
             int hop = RebuildHop(town);
             orders.Add(NewOrder(town, OrderKind.Depart, $"rebuild hop -> {_bs.TownName(hop)}", destinationTownId: RouteNewWorldStep(town, hop), allowAutoSail: true));
             LogPort(town, "P8", hop, orders, $"REBUILD invest mil={W.Towns[town].MilitaryDev} gold={_bs.Gold}");
@@ -1010,17 +1018,30 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         long est = _bs.Gold;
-        if (ships < 5 && est >= 160000)
+        // a cargo room still holding goods cannot be changed (RemodelSession.CycleRoom; seed 28 kept 2 of 3 guns as cargo rooms)
+        if (_planner.HeldCargo().Count > 0)
+            orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, "sell before refit", destinationTownId: town, reserveGold: 0, sellOnly: true));
+        // buy first and stop: the empty queue replans in this same visit (Gate4 port loop), so the new ship is refit now and not
+        // on the next visit (seed 28 sailed yard -> Merida -> yard, 20 days, to refit the ship it had just bought)
+        if (ships < 5 && est >= 160000 && _rebuildBuyVisit != _bs.ArrivalSerial)
         {
+            _rebuildBuyVisit = _bs.ArrivalSerial;
             orders.Add(NewOrder(town, OrderKind.BuyNewShip, "NW buy #6 large Spanish", targetShipId: 6, reserveGold: 100000));
-            est -= 60000;
+            LogPort(town, "P8", town, orders, $"REFIT buy rapid={rapid} ships={ships} gold={_bs.Gold}");
+            return true;
         }
         int canDo = (int)Math.Clamp((est - 40000) / 150000, 0, 3);
         if (canDo > 0) EnqueueRapidFireUpgrade(orders, maxNew: Math.Min(5 - rapid, canDo), townId: town);
+        if (canDo > 0) P8Begin("refit", 0, town);
         orders.Add(NewOrder(town, OrderKind.RepairAll, "repair after refit"));
         orders.Add(NewOrder(town, OrderKind.RecruitSailors, "crew after refit", allowTreatAll: true, crewFactor: 1.25));
         orders.Add(NewOrder(town, OrderKind.CrewAlloc, "crew alloc after refit", crewFactor: 1.25));
         orders.Add(NewOrder(town, OrderKind.ApplyDeck, "deck after refit", deckMode: DeckTemplate.SailTrade));
+        if (richFight)
+        {
+            LogPort(town, "P8", -1, orders, $"REFIT rapid={rapid} ships={ships} canDo={canDo} gold={_bs.Gold} (campaign goes on)");
+            return false;
+        }
         int hop2 = RebuildHop(town);
         orders.Add(NewOrder(town, OrderKind.Depart, $"refit done -> {_bs.TownName(hop2)}", destinationTownId: RouteNewWorldStep(town, hop2), allowAutoSail: true));
         LogPort(town, "P8", hop2, orders, $"REFIT rapid={rapid} ships={ships} canDo={canDo} gold={_bs.Gold}");

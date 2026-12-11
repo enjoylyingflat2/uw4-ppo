@@ -207,7 +207,7 @@ public sealed partial class WoodinSpeedrunRunner
             Fleet f = W.Fleets[i];
             if (!IsNpcFleetAtSea(f) || f.ActionOrderMode == 6) continue;
             int rf = _nav.War.FleetForceOf(f);
-            if (rf != tf && !(war && (rf == NavalBattleRules.NoAffiliationForce || AtWar(rf)))) continue;
+            if (rf != tf && !(war && (rf == NavalBattleRules.NoAffiliationForce || AtWar(rf))) || P8Banned("hunt", i)) continue;
             double d = PassMap.PixelDistance(fx, fy, f.PosX, f.PosY);
             double ratio = _nav.FleetPower(f) / my;
             if (d > maxDist || ratio > _v2MaxRatio) continue;
@@ -237,6 +237,7 @@ public sealed partial class WoodinSpeedrunRunner
             return true;
         }
         _activeHuntFleet = target;
+        P8Begin("hunt", target, town);
         _huntStartEngaged = _battle.Engaged;
         _v2HuntEngaged = _battle.Engaged;
         _v2HuntTown = town;

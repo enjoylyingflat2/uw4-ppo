@@ -177,6 +177,13 @@ public sealed class SpeedrunPortExecutor
             note));
         if (_log.Count < 4000 && !ok)
             _log.Add($"[收據失敗] d{_bs.ElapsedDays} #{_current.OrderId} {_current.Kind} dt={d}d dg={dg:+#,0;-#,0;0} ({note}) {_current.Why}");
+        if (_current.Kind == OrderKind.RemodelShip && _current.TargetShipId is >= 0 and < 256 && _current.TargetShipId < W.Ships.Length && _log.Count < 8000)
+        {
+            Ship s = W.Ships[_current.TargetShipId];
+            string want = _current.DesiredCabins is byte[] wr ? string.Join("", wr.Select(r => (char)('a' + r))) : "-";
+            _log.Add($"[改造] d{_bs.ElapsedDays} #{_current.TargetShipId} type={s.ShipTypeId} size={R.Ships.SizeClass(s)} ok={ok} sat={IsOrderSatisfied(_current)} "
+                + $"cannon={s.CannonId}/{_current.DesiredCannonId?.ToString() ?? "-"} guns={s.RoomTypes.Count(r => r == 8)} rooms={string.Join("", s.RoomTypes.Select(r => (char)('a' + r)))} want={want} dg={dg:+#,0;-#,0;0} {_current.Why}");
+        }
         _current = null;
         _entered = false;
         _retries = 0;
