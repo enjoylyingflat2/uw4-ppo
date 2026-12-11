@@ -427,7 +427,7 @@ public sealed class SpeedrunPortExecutor
                         if ((Town == 54 && o.Why.Contains("7000") && W.Towns[54].MilitaryDev >= 7000)
                             || ((o.Why.StartsWith("NW shipyard") || o.Why.StartsWith("rich shipyard")) && SpeedrunGuards.MilitaryDevNextMonth(W, Town) >= 7000)
                             || W.Towns[Town].MilitaryDev >= 9900
-                            || ((o.Why.Contains("解怒") || o.Why.Contains("de-anger")) && (W.Towns[Town].TownFlags & 4) == 0)
+                            || ((o.Why.Contains("解怒") || (SpeedrunFlags.Rich && o.Why.Contains("de-anger"))) && (W.Towns[Town].TownFlags & 4) == 0)
                             || (o.Why.Contains("SEA勢力") && W.Forces[W.PlayerForceId].SeaAreaInfluence[4] >= 2050)
                             || (o.Why.Contains("東亞勢力") && W.Forces[W.PlayerForceId].SeaAreaInfluence[5] >= 2050))
                         {
