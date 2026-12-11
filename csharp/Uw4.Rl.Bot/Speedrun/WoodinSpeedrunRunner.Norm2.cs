@@ -7,14 +7,14 @@ namespace Uw4.Bot.Speedrun;
 
 /// <summary>
 /// UW4SR_NORM2_FIX=1, normal money only (docs/claude_line/AH_正常資金2.md).
-///   Last-mile influence (P2 East Asia, P3 Southeast Asia): once the free share is (nearly) gone, normal play crept toward 2,000
-///   with small share buys and 25-bag military pumps while sea battles took points back (s14 P3 sat at 1,830-1,960 for 240
-///   days, s18 P2 at 1,834-1,959 for 100). Rich play pours development into a port it holds 80%+ of, sized to the deficit
-///   at the next month start (RichPumpDays); normal play now does the same out of what it has above a reserve.
-///   Hangzhou's "to 7,000" military investment stops at what the next month start converts to 7,000 (it only looked at the
-///   current value, so two visits in one month overshot: s6 9,066, s18 8,015, s3 7,838 - 130-170k each).
-///   P2 money legs follow the best East Asia trade loop (Norm2LoopNext). P3 declares no war (Gate1B). P7 under 3 rapid ships
-///   saves for the ship (Norm2SavesForRapid, Gate3).
+///   P2 money legs (earning the refits and the 320k for P3) follow the best East Asia trade loop instead of the Hangzhou-Macau
+///   bounce (Norm2LoopNext). Hangzhou's "to 7,000" military investment stops at what the next month start converts to 7,000
+///   (it only looked at the current value, so two visits in one month overshot: s6 9,066, s18 8,015, s3 7,838, 130-170k each).
+///   P2 after Saeki: once East Asia's free share is (nearly) gone, the last influence is pumped into a port held 80%+, sized
+///   to the deficit at the next month start (RichPumpDays, as rich play), instead of 25-bag Hangzhou military a month
+///   (s18 sat at 1,834-1,959 for 100 days). P7 under 3 rapid ships saves for the ship (Norm2SavesForRapid, Gate3).
+///   Tried and dropped (AH doc): the pump and a no-war rule in P3 (P3 faster, but P4/P5 started 100-200k poorer and three
+///   of six games failed in Africa); Saeki chain before shares in P2 (shares are the trade quota; no gain).
 /// </summary>
 public sealed partial class WoodinSpeedrunRunner
 {

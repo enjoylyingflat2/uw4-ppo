@@ -131,9 +131,9 @@ public static class SpeedrunFlags
     public static readonly bool NormFix = Env("UW4SR_NORM_FIX") == "1";
 
     /// <summary>UW4SR_NORM2_FIX=1 (docs/claude_line/AH_正常資金2.md), normal money only (no effect while Rich): P2 money legs run
-    /// the best East Asia trade loop (not the Hangzhou-Macau bounce) and Hangzhou's military stops at 7,000; P2 (after Saeki)
-    /// and P3 pump the last influence into a port held 80%+ (as rich play), and P3 stays at peace; P7 under 3 rapid ships
-    /// saves for the ship instead of pumping North Sea influence. Default off.</summary>
+    /// the best East Asia trade loop (not the Hangzhou-Macau bounce) and Hangzhou's military stops at 7,000; P2 after Saeki
+    /// pumps the last East Asia influence into a port held 80%+ (as rich play); P7 under 3 rapid ships saves for the ship
+    /// instead of pumping North Sea influence. Default off.</summary>
     public static readonly bool Norm2Fix = Env("UW4SR_NORM2_FIX") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────

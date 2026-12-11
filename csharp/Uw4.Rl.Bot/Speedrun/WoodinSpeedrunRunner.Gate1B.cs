@@ -554,9 +554,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool p15HasSea = SeaTowns.Any(t => W.Towns[t].ForceShares.Any(s => s.ForceId == 15 && s.SharePercent > 0));
         bool readyWar15Here = availSeaNow < 60 || maxSeaPortAvail < 12 || (town is 47 or 80 or 81 && seaInf >= 900);
         bool declaredWarHere = false;
-        // NORM2: no war, as rich play: the last mile is pumped in peace (Norm2Pump); at war the #15/#16 fleets and their share
-        // squeezes kept taking points back (s14 P3: 1,960 -> 1,822 between two visits)
-        if (_phase == 3 && inSea && seaInf < 2050 && CountRapidGunShips() >= 2 && readyWar15Here && !Rich && !Norm2On)
+        if (_phase == 3 && inSea && seaInf < 2050 && CountRapidGunShips() >= 2 && readyWar15Here && !Rich)
         {
             int[] seaRivals = RankRegionRivals(SeaTowns);
             if (!AtWar(15) && seaRivals.Contains(15))
@@ -601,7 +599,6 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         if (_phase == 3 && inSea && seaInf < 2050) RichPump(town, 4, 2050, orders, contractedHere);
-        if (_phase == 3 && inSea) Norm2Pump(town, 4, SeaTowns, orders);
 
         // 5. 若已持 #159 且在離 #196 最近的非敵對獨佔港（安勃那 #53 / 德爾納特 #52 / 馬納多 #93）→ 直接出海探索 #196！
         bool readySearch196 = (OwnsItem(159) || (inSea && willHave178 && willHave185)) && !OwnsItem(196);
@@ -619,7 +616,7 @@ public sealed partial class WoodinSpeedrunRunner
 
         // 6. P3 (SEA2) 攔截弱勢力 #15 普雷依拉開戰：待免費大港吃乾，或已站在麻六甲 #47/阿鎮 #80 且 seaInf >= 900 時就近(≤1000px)順手攔截開戰！
         bool nearMalaccaIntercept = town is 47 or 80 && seaInf >= 900 && !AtWar(15) && p15HasSea;
-        if (_phase == 3 && !declaredWarHere && seaInf < 2000 && CountRapidGunShips() >= 2 && (availSeaNow < 30 || maxSeaPortAvail < 12 || nearMalaccaIntercept) && !Rich && !Norm2On)
+        if (_phase == 3 && !declaredWarHere && seaInf < 2000 && CountRapidGunShips() >= 2 && (availSeaNow < 30 || maxSeaPortAvail < 12 || nearMalaccaIntercept) && !Rich)
         {
             int targetFleet = -1;
             double maxInterceptDist = (availSeaNow < 30 || maxSeaPortAvail < 12) ? 2000 : 1000;
