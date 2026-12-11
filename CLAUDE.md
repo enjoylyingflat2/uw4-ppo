@@ -46,3 +46,5 @@
 | 這個倉庫（本機 `D:\UW4_PPO`） | Claude＋agy | 強化學習線 |
 
 本機 `D:\UW4_DOT_B_VERIFY` 是 Dot B 做實驗用的資料夾，**不要動**。
+
+**主人自己玩的遊戲在 `D:\UW4_PLAY`**：從那裡開的 Godot 視窗**絕對不要關、不要 kill**（清理 Godot 程序時要先排除它）。
