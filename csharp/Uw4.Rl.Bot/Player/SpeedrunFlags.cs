@@ -62,6 +62,9 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_P9_TRUCE=1 (R30): on the P9 way home through Africa, send a guild truce to every force at war with us that
     /// holds an East-African port exclusively, and if the Africa route would turn back (all hubs ahead hostile), sail straight to
     /// Socotra/Muscat/Basra when supply covers 1.3x the leg + 4 days. Rich runs looped Cape Town <-> Luanda for 4,000+ days.
+    /// <summary>R30: water target (days at required crew) for the P8 Atlantic supply refit; 0 keeps the old 25-day target.
+    /// Basis: Cape Verde -> Cayenne took 31-35 days and Cayenne -> St John's 37-41 days in rI logs, so 25 days bounced fleets back.</summary>
+    public static readonly int AtlanticDays = int.TryParse(Env("UW4SR_ATL_DAYS"), out int ad) ? ad : 0;
     /// Default off (= v10f).</summary>
     public static readonly bool P9Truce = Env("UW4SR_P9_TRUCE") == "1";
 

@@ -195,13 +195,17 @@ public sealed partial class WoodinSpeedrunRunner
                 int reqCrew = _bs.PlayerShips.Sum(s => R.Ships.RequiredCrew(s));
                 int supCap = R.Pier.SupplyCapacity();
                 double maxDays = reqCrew > 0 ? (supCap / 2.0) * 10.0 / reqCrew : 30.0;
-                if (maxDays < 23.5)
+                // R30: the Cape Verde -> Caribbean legs really take 31-42 days, so 25 days of water bounces the fleet back to
+                // Cape Verde (13-18 days lost per try). UW4SR_ATL_DAYS sets the water target for the crossing.
+                bool atlDays = SpeedrunFlags.AtlanticDays > 0;
+                double atlTarget = atlDays ? SpeedrunFlags.AtlanticDays : 25.0;
+                if (maxDays < atlTarget - 1.5)
                 {
                     _p8SupplyRefitCount++;
-                    int needRooms = (int)Math.Ceiling((25.0 * reqCrew / 10.0 * 2.0 - supCap) / 100.0);
-                    needRooms = Math.Clamp(needRooms, 2, 8);
+                    int needRooms = (int)Math.Ceiling((atlTarget * reqCrew / 10.0 * 2.0 - supCap) / 100.0);
+                    needRooms = Math.Clamp(needRooms, 2, atlDays ? 24 : 8);
                     int totalCargo = _bs.PlayerShips.Sum(s => s.RoomTypes.Count(r => r == 10));
-                    int cargoFloor = SpeedrunFlags.NewWorldRecovery && maxDays < 20 ? 4 : 12;
+                    int cargoFloor = atlDays ? 2 : SpeedrunFlags.NewWorldRecovery && maxDays < 20 ? 4 : 12;
                     int added = 0;
                     foreach (byte sid in _bs.PlayerFleet.ShipInstanceIds)
                     {
