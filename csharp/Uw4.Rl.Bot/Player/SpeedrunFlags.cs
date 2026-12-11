@@ -44,6 +44,11 @@ public static class SpeedrunFlags
     /// every P8 departure; repair at the nearest open shipyard; never siege a port a peaceful force shares (Jamaica). Default off.</summary>
     public static readonly bool NewWorldEcon = Env("UW4SR_P8_ECON") == "1";
 
+    /// <summary>UW4SR_P8_V2=1: P8 #18/#19 campaign rewritten (WoodinSpeedrunRunner.P8V2.cs): cheaper palace bag, #18 pay-as-you-go
+    /// to a keep level, #19 taken port by port to 0% with a truce pause at its keep level, hunts only for beatable fleets, hops
+    /// that keep failing are skipped for a while. Implies the P8_ECON resupply/repair/kite-cap/#187-chain rules. Default off.</summary>
+    public static readonly bool NewWorldV2 = Env("UW4SR_P8_V2") == "1";
+
     /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
     public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
 

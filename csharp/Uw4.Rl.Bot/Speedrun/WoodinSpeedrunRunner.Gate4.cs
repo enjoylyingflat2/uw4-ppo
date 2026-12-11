@@ -154,9 +154,15 @@ public sealed partial class WoodinSpeedrunRunner
         if (NeedsDeckUpdate())
             orders.Add(NewOrder(town, OrderKind.ApplyDeck, "deck", deckMode: nwCombat ? DeckTemplate.Combat : DeckTemplate.SailTrade));
 
-        _port.FullResupply = SpeedrunFlags.NewWorldEcon && _phase == 8;
-        _battle.MaxKiteEnemyRatio = SpeedrunFlags.NewWorldEcon && _phase == 8 ? 2.2 : double.MaxValue;
-        if (_phase == 8) PlanPhase8NewWorld(town, orders);
+        bool econRules = (SpeedrunFlags.NewWorldEcon || SpeedrunFlags.NewWorldV2) && _phase == 8;
+        _port.FullResupply = econRules;
+        _battle.MaxKiteEnemyRatio = econRules ? 2.2 : double.MaxValue;
+        if (_phase == 8)
+        {
+            if (SpeedrunFlags.NewWorldV2) V2CheckHop(town);
+            PlanPhase8NewWorld(town, orders);
+            if (SpeedrunFlags.NewWorldV2) V2RecordHop(orders);
+        }
         else PlanPhase9IndiaEnd(town, orders);
         _port.BeginVisit(orders);
     }
@@ -253,7 +259,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
         bool f18 = ForceAlive(18), f19 = ForceAlive(19);
         int nwTotal18 = f18 ? NewWorldTowns.Where(t => TownQueries.IsActive(W, t)).Sum(t => ShareOf(t, 18)) : 0;
-        bool econ = SpeedrunFlags.NewWorldEcon;
+        bool econ = SpeedrunFlags.NewWorldEcon || SpeedrunFlags.NewWorldV2;
 
         // 0. #187 side chain (needed by E263 = #180 + #187 -> #198 map). Run once #18 has no New World shares left
         //    (so #18 doesn't retake ports while we run 6 tavern hops) and while Veracruz #65 is peaceful (before #19 war) or after #19 dies.
@@ -358,6 +364,8 @@ public sealed partial class WoodinSpeedrunRunner
                 return;
             }
         }
+
+        if (SpeedrunFlags.NewWorldV2) { PlanPhase8V2(town, orders); return; }
 
         int rapid = CountRapidGunShips();
         bool healthy = rapid >= 3 && _nav.MinHullRatio() >= 0.80 && _bs.PlayerFleet.Fatigue < 40;
@@ -889,6 +897,7 @@ public sealed partial class WoodinSpeedrunRunner
             foreach (int h in pool.Append(goal))
             {
                 if (h == cur || (goal != 69 && h == 69) || !TownQueries.IsActive(W, h) || IsHostileExclusiveTown(h)) continue;
+                if (SpeedrunFlags.NewWorldV2 && h != goal && V2Avoided(h)) continue;
                 double l = D(cur, h);
                 if (l > leg) continue;
                 double remain = h == goal ? 0 : D(h, goal);
@@ -957,7 +966,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (_planner.Share(town) <= 0 && AvailableShareRoom(town) > 0)
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"contract NW shipyard {_bs.TownName(town)}", maxBags: 5, reserveGold: 60000));
             orders.Add(NewOrder(town, OrderKind.InvestMil, $"NW shipyard to 7000 ({_bs.TownName(town)}, now {W.Towns[town].MilitaryDev})", maxBags: 100, reserveGold: 60000));
-            int hop = NearestOwnedOrAnyTown(NewWorldTowns.Where(t => t != town && t != 69 && t != 71 && !IsHostileExclusiveTown(t)).ToArray());
+            int hop = RebuildHop(town);
             orders.Add(NewOrder(town, OrderKind.Depart, $"rebuild hop -> {_bs.TownName(hop)}", destinationTownId: RouteNewWorldStep(town, hop), allowAutoSail: true));
             LogPort(town, "P8", hop, orders, $"REBUILD invest mil={W.Towns[town].MilitaryDev} gold={_bs.Gold}");
             return true;
@@ -975,10 +984,17 @@ public sealed partial class WoodinSpeedrunRunner
         orders.Add(NewOrder(town, OrderKind.RecruitSailors, "crew after refit", allowTreatAll: true, crewFactor: 1.25));
         orders.Add(NewOrder(town, OrderKind.CrewAlloc, "crew alloc after refit", crewFactor: 1.25));
         orders.Add(NewOrder(town, OrderKind.ApplyDeck, "deck after refit", deckMode: DeckTemplate.SailTrade));
-        int hop2 = NearestOwnedOrAnyTown(NewWorldTowns.Where(t => t != town && t != 69 && t != 71 && !IsHostileExclusiveTown(t)).ToArray());
+        int hop2 = RebuildHop(town);
         orders.Add(NewOrder(town, OrderKind.Depart, $"refit done -> {_bs.TownName(hop2)}", destinationTownId: RouteNewWorldStep(town, hop2), allowAutoSail: true));
         LogPort(town, "P8", hop2, orders, $"REFIT rapid={rapid} ships={ships} canDo={canDo} gold={_bs.Gold}");
         return true;
+    }
+
+    // all other New World ports can be 100% hostile (seed 548 crashed on the empty list): then stay
+    private int RebuildHop(int town)
+    {
+        int[] pool = NewWorldTowns.Where(t => t != town && t != 69 && t != 71 && !IsHostileExclusiveTown(t)).ToArray();
+        return pool.Length > 0 ? NearestOwnedOrAnyTown(pool) : town;
     }
 
     private int FindNewWorldEnemyFleet(double maxDist, int onlyForce = -1, bool preferMain = false)
