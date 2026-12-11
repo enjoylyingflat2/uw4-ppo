@@ -48,6 +48,10 @@ public sealed class NavalBattleController
     /// (prevents charging into a 5-ship enemy fleet just because an escort has 44 sailors).</summary>
     public bool PureRapidKite { get; set; }
 
+    /// <summary>P8_ECON: no rapid-fire kite engagement when the enemy power exceeds ours by this factor (default: no cap).
+    /// Seed 11 lost a ship at 1,824 vs 4,421 and spent ~700k and 250 days rebuilding.</summary>
+    public double MaxKiteEnemyRatio { get; set; } = double.MaxValue;
+
     private bool _captureLogged;
 
     public NavalBattleController(BotSession bs, SeaNavigator nav, List<string> log, CombatIntent combat)
@@ -155,7 +159,8 @@ public sealed class NavalBattleController
                             && (Phase42Flags.NoEscape42 || me.SailorCount >= Math.Max(20, (int)(me.MaxSailorCount * 0.3)))
                             && CannonIdOf(me.ShipSlot) == 5 && GunRoomsOf(me.ShipSlot) >= 3
                             && mine.Count(s => CannonIdOf(s.ShipSlot) == 5 && GunRoomsOf(s.ShipSlot) >= 3) >= MinRapidKiteShips
-                            && enemies.All(e => !DangerousLongRange(e.ShipSlot));
+                            && enemies.All(e => !DangerousLongRange(e.ShipSlot))
+                            && Power(enemies) <= Power(mine) * MaxKiteEnemyRatio;
         if (!Phase40Flags.NoEscortFight && !enemyFlagAlive && _fight == false && !_escortFight && Power(mine) >= Power(enemies) * 0.6)
         {
             _escortFight = true;
