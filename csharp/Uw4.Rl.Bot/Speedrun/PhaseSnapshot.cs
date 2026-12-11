@@ -113,6 +113,9 @@ internal static class PhaseSnapshot
         foreach (FieldInfo f in Fields(o))
         {
             object? v = f.GetValue(o);
+            // tuple-keyed dictionaries (P8Rich misses/bans) cannot be JSON keys: leave them out, resume keeps the initial value
+            if (f.FieldType.IsGenericType && f.FieldType.GetGenericArguments()[0].Name.StartsWith("ValueTuple", StringComparison.Ordinal)
+                && typeof(System.Collections.IDictionary).IsAssignableFrom(f.FieldType)) continue;
             j[f.Name] = v is Random r ? CaptureRandom(r) : JsonSerializer.SerializeToNode(v, f.FieldType, Opt);
         }
         return j;
