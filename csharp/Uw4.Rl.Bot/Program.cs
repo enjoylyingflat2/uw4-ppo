@@ -49,6 +49,8 @@ switch (command)
             double minutes = double.Parse(Arg("--minutes", "5"));
             string recordVideo = Arg("--record-video", "");
             string logOut = Arg("--log-out", "");
+            string resume = Arg("--resume", "");
+            int untilPhase = int.Parse(Arg("--until-phase", "-1"));
 
             var data = Uw4.Bot.Harness.BotSession.GameData.Load(root);
             var cfg = new Uw4.Bot.Speedrun.SpeedrunConfig(
@@ -56,7 +58,7 @@ switch (command)
                 StripArmorOnCopy: !keepArmor, FlipSquareSailsOnAuto: !noFlip,
                 DepartIndiaGold: departGold, MaxIndiaDay: maxIndiaDay,
                 FromTitle: fromTitle, RecordVideoPath: recordVideo,
-                MaxDays: maxDays, MaxSteps: maxSteps, Minutes: minutes);
+                MaxDays: maxDays, MaxSteps: maxSteps, Minutes: minutes, ResumePath: resume, UntilPhase: untilPhase);
             var runner = new Uw4.Bot.Speedrun.WoodinSpeedrunRunner(data, cfg);
             var res = runner.Run();
             if (!string.IsNullOrWhiteSpace(logOut))

@@ -303,6 +303,9 @@ public sealed class BotSession
     /// <summary>每次靠港（含開局所在港）遞增。</summary>
     public int ArrivalSerial { get; private set; }
 
+    /// <summary>After restoring counters from a phase snapshot: the new session's world epoch is the current segment.</summary>
+    internal void ResyncEpoch() => _epoch = Session.WorldEpoch;
+
     private void TrackClock()
     {
         int epoch = Session.WorldEpoch;

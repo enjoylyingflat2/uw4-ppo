@@ -25,7 +25,9 @@ public sealed record SpeedrunConfig(
     string RecordVideoPath = "",
     long MaxDays = 600,
     int MaxSteps = 120000,
-    double Minutes = 5.0);
+    double Minutes = 5.0,
+    string ResumePath = "", // dev benchmark: continue from a UW4SR_DUMP_PHASES snapshot
+    int UntilPhase = -1); // dev benchmark: stop once the run enters a phase above this one
 
 public sealed record Gate1AResult(
     int Seed,
@@ -69,7 +71,8 @@ public sealed record Gate1AResult(
     long Proof198Day = -1,
     long Proof195Day = -1,
     bool Ending = false,
-    bool Gate4Ok = false);
+    bool Gate4Ok = false,
+    long[]? PhaseDays = null);
 
 /// <summary>
 /// 伍丁專用單圈分段速通引擎（07 v2 實作，獨立於 QuestPlayer／PortManager.NewVisit）。
@@ -143,6 +146,9 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     private long _chaseStartDay = -1;
     private int _lastChaseUpdateStep = -1000;
     private int _phase; // 0=P0印度洋, 1=P1東南亞(#196), 2=P2東亞(#197)
+    private int _maxPhase;
+    private readonly long[] _phaseDays = { 0, -1, -1, -1, -1, -1, -1, -1, -1, -1 }; // first-entry day of each phase
+    private bool _resumed; // first town step after --resume: phase update already ran before the dump
 
     // L2 單航段求生：上層分開保存原定目標與目前航段
     private int _goalTown = -1;
@@ -170,7 +176,12 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         uint rngSeed = (uint)_cfg.Seed * 1000u + (uint)_cfg.Hero;
         bool recordVideo = !string.IsNullOrWhiteSpace(_cfg.RecordVideoPath);
 
-        if (_cfg.FromTitle || recordVideo)
+        System.Text.Json.Nodes.JsonObject? snap = string.IsNullOrEmpty(_cfg.ResumePath) ? null : PhaseSnapshot.Read(_cfg.ResumePath);
+        if (snap != null)
+        {
+            _bs = BotSession.Attach(PhaseSnapshot.StartSession(snap, _data), _data, "resume");
+        }
+        else if (_cfg.FromTitle || recordVideo)
         {
             GameSession s = HeadlessVideo.StartAtTitle(_data, rngSeed);
             _bs = BotSession.Attach(s, _data, $"speedrun_title_{_cfg.Hero}");
@@ -200,7 +211,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             _inTitle = false;
         }
 
-        if (SpeedrunFlags.StartGold > 0) W.Forces[W.PlayerForceId].TreasuryGold = SpeedrunFlags.StartGold; // diagnostic only
+        if (SpeedrunFlags.StartGold > 0 && snap == null) W.Forces[W.PlayerForceId].TreasuryGold = SpeedrunFlags.StartGold; // diagnostic only
         _ui = new UiDriver(_bs, _log);
         _nav = new SeaNavigator(_bs, _bs.Queries, _log);
         _planner = new TradePlanner(_bs, _nav, _cfg.Seed);
@@ -212,6 +223,12 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         _combat = new CombatIntent();
         _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);
+        if (snap != null)
+        {
+            PhaseSnapshot.Apply(snap, SnapshotObjects());
+            _bs.ResyncEpoch();
+            _resumed = true;
+        }
 
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromMinutes(_cfg.Minutes);
         string stop = "";
@@ -254,6 +271,11 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 if (_cfg.Gate == "4" && EndingReached())
                 {
                     stop = $"Gate 4 done: official ending on day {_bs.ElapsedDays} (#198=d{_proof198Day} #195=d{_proof195Day})";
+                    break;
+                }
+                if (_cfg.UntilPhase >= 0 && _maxPhase > _cfg.UntilPhase) // _maxPhase: raised at the first town of the phase (same point as the dump)
+                {
+                    stop = $"entered P{_maxPhase} on day {_bs.ElapsedDays} (--until-phase {_cfg.UntilPhase})";
                     break;
                 }
 
@@ -313,7 +335,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         bool gate4Ok = ending && !gameOver && !returnedTitle;
 
         return new Gate1AResult(
-            Seed: _cfg.Seed,
+            Seed: snap?["seed"]?.GetValue<int>() ?? _cfg.Seed,
             Gate: _cfg.Gate,
             OpeningMode: _cfg.OpeningMode,
             FromTitle: _cfg.FromTitle || recordVideo,
@@ -354,7 +376,25 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             Proof198Day: _proof198Day,
             Proof195Day: _proof195Day,
             Ending: ending,
-            Gate4Ok: gate4Ok);
+            Gate4Ok: gate4Ok,
+            PhaseDays: (long[])_phaseDays.Clone());
+    }
+
+    private Dictionary<string, object> SnapshotObjects() => new()
+    {
+        ["runner"] = this, ["bs"] = _bs, ["ui"] = _ui, ["nav"] = _nav, ["planner"] = _planner,
+        ["combat"] = _combat, ["battle"] = _battle, ["port"] = _port,
+    };
+
+    /// <summary>Called right after UpdatePhase raised the phase: record the day and, with UW4SR_DUMP_PHASES, write s&lt;seed&gt;_p&lt;phase&gt;.json.</summary>
+    private void OnPhaseRaised()
+    {
+        for (int k = _maxPhase + 1; k <= _phase && k < _phaseDays.Length; k++) _phaseDays[k] = _bs.ElapsedDays;
+        int from = _maxPhase + 1;
+        _maxPhase = _phase;
+        if (SpeedrunFlags.DumpPhasesDir == "") return;
+        for (int k = from; k <= _phase; k++)
+            PhaseSnapshot.Write(System.IO.Path.Combine(SpeedrunFlags.DumpPhasesDir, $"s{_cfg.Seed}_p{k}.json"), _cfg.Seed, _phase, _bs.ElapsedDays, _bs.Session, SnapshotObjects());
     }
 
     private void HookVideoTape(GameSession s)
@@ -493,8 +533,13 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                     if (_wasAtSea) { _wasAtSea = false; _port.OnDeparted(); _combat.Clear(); _activeSearchItem = -1; _searchTries = 0; _activeHuntFleet = -1; _activeSiegeTown = -1; _siegeSpot = null; }
                     if (_port.VisitSerial != _bs.ArrivalSerial || !_port.HasOrders)
                     {
-                        if (_port.VisitSerial != _bs.ArrivalSerial) _docks++;
-                        UpdatePhase();
+                        if (_resumed) _resumed = false; // the dump was taken right here, after the phase update
+                        else
+                        {
+                            if (_port.VisitSerial != _bs.ArrivalSerial) _docks++;
+                            UpdatePhase();
+                            if (_phase > _maxPhase) OnPhaseRaised();
+                        }
                         if (_phase == 0) PlanOrdersForCurrentPort();
                         else if (_phase <= 3) PlanOrdersForGate1B();
                         else if (_phase <= 6) PlanOrdersForGate2();

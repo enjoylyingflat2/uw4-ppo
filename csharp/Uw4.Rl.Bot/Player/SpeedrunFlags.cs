@@ -41,6 +41,9 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
     public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
 
+    /// <summary>UW4SR_DUMP_PHASES=dir: write a resumable snapshot s&lt;seed&gt;_p&lt;phase&gt;.json on first entry to each phase (dev benchmark only).</summary>
+    public static readonly string DumpPhasesDir = Env("UW4SR_DUMP_PHASES");
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
