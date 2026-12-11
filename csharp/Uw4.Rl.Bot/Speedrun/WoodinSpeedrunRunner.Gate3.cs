@@ -85,6 +85,7 @@ public sealed partial class WoodinSpeedrunRunner
             orders.Add(NewOrder(town, OrderKind.ApplyDeck, "更新甲板配置", deckMode: nsCombatPrep ? DeckTemplate.Combat : DeckTemplate.SailTrade));
 
         PlanPhase7NorthSea(town, orders);
+        EnqueueFleetDoctrine(town, orders);
         _port.BeginVisit(orders);
     }
 

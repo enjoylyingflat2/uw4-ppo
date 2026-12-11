@@ -154,6 +154,7 @@ public sealed partial class WoodinSpeedrunRunner
 
         if (_phase == 8) PlanPhase8NewWorld(town, orders);
         else PlanPhase9IndiaEnd(town, orders);
+        EnqueueFleetDoctrine(town, orders);
         _port.BeginVisit(orders);
     }
 
@@ -255,11 +256,11 @@ public sealed partial class WoodinSpeedrunRunner
         int chainTown = Chain187Town(out string chainWhy);
         if (chainTown >= 0 && (!f18 || nwTotal18 == 0) && !IsHostileExclusiveTown(chainTown) && !(chainTown == 65 && AtWar(19) && _planner.Share(65) <= 0))
         {
-            // 19-first runs reach the #187 chain after both forces died: Portobelo's E88 entry then holds the fleet until the inn
+            // When both forces died (19-first runs) or a siege moved Portobelo shares (R30), its E88 entry holds the fleet until the inn
             // (E159) / gate (E161) step is taken, so take those steps here instead of looping on a rejected departure.
-            if (SpeedrunFlags.NewWorld19First && town == 67 && Played(88) && !Played(159))
+            if (town == 67 && Played(88) && !Played(159))
                 orders.Add(NewOrder(67, OrderKind.EnterFacility, "Portobelo inn E159", facilityId: 8));
-            if (SpeedrunFlags.NewWorld19First && town == 67 && Played(89) && !Played(161))
+            if (town == 67 && Played(89) && !Played(161))
                 orders.Add(NewOrder(67, OrderKind.EnterFacility, "Portobelo gate E161", facilityId: 11));
             if (town == chainTown)
             {
@@ -474,7 +475,8 @@ public sealed partial class WoodinSpeedrunRunner
         //    For #19, require enough gold to finish this port in ONE visit (or >= 350k chunk) so we don't waste 40k nibbles that #19 heals!
         int enemyHere = ShareOf(town, tf);
         int room = AvailableShareRoom(town);
-        bool deferCapital = town == tfCap && caribNonCapReachable;
+        // R30: a foothold won by siege in a shared/locked capital is eaten by the other owners within weeks, so squeeze it at once.
+        bool deferCapital = town == tfCap && caribNonCapReachable && !(SpeedrunFlags.NewWorldSiegeOpen && _planner.Share(town) > 0);
         long invReserve = town is 69 or 71 ? 15_000 : (ownedCarib < 2 ? 45_000 : (_nwStrike ? 25_000 : 40_000));
         long portHereCost = (long)enemyHere * Math.Max(1, W.Towns[town].EconomyDev / 2);
         bool canFinishPort = tf == 18 || _bs.Gold >= Math.Min(portHereCost + invReserve, Uw4.Bot.Player.Tun.L("G4_FINISH_CAP", 380_000L)) || enemyHere <= 10;
@@ -540,6 +542,22 @@ public sealed partial class WoodinSpeedrunRunner
         }
         bool huntDryHere = _nwHuntFailTown == town && _nwHuntFails >= 2;
         bool wantHunt = target >= 0 && !huntDryHere && !need187BeforeWar19 && !willInvest && (needBattleToDeclare || finishCap || needBattleToOpen || tfTotal <= 6);
+
+        if (SpeedrunFlags.NewWorldSiegeOpen && healthy && needBattleToOpen && !willInvest && !need187BeforeWar19)
+        {
+            int siegeO = PickNewWorldSiegeTarget(town, maxMil: 9000, onlyForce: tf, allowShared: true);
+            if (siegeO >= 0)
+            {
+                TownStatic tsO = W.TownStatics[siegeO];
+                _siegeSpot = NavalBattleController.FiringSpot(PassMap.Shared(R.Sailing), W, siegeO) ?? (tsO.SeaEntryX, tsO.SeaEntryY);
+                _activeSiegeTown = siegeO;
+                _chaseStartDay = _bs.ElapsedDays;
+                _combat.BeginSiege(siegeO, $"NW open siege {_bs.TownName(siegeO)}");
+                orders.Add(NewOrder(town, OrderKind.Depart, $"open siege {_bs.TownName(siegeO)}", destX: _siegeSpot.Value.X, destY: _siegeSpot.Value.Y, allowAutoSail: false));
+                LogPort(town, "P8", -1, orders, $"OPEN_SIEGE#{siegeO}({_bs.TownName(siegeO)},mil={W.Towns[siegeO].MilitaryDev}) {NwStatus()}");
+                return;
+            }
+        }
 
         if (wantHunt)
         {
@@ -794,6 +812,22 @@ public sealed partial class WoodinSpeedrunRunner
 
     private int AtlanticWestStep(int town)
     {
+        if (SpeedrunFlags.AtlanticDirect)
+        {
+            int sailors = Math.Max(1, _bs.PlayerShips.Sum(s => (int)s.SailorCount));
+            double maxDays = R.Pier.SupplyCapacity() / 2.0 * 10.0 / sailors;
+            TownStatic ts = W.TownStatics[town];
+            foreach (int goal in new[] { 63, 62, 61 })
+            {
+                if (IsHostileExclusiveTown(goal)) continue;
+                double est = _nav.EstimateDays(ts.MapX, ts.MapY, goal);
+                if (maxDays >= est * 1.3 + 4)
+                {
+                    _log.Add($"[R30大西洋] d{_bs.ElapsedDays} {_bs.TownName(town)} 直航 {_bs.TownName(goal)} 估 {est:F1} 天 可撐 {maxDays:F1} 天");
+                    return goal;
+                }
+            }
+        }
         if (Array.IndexOf(NorthSeaTowns, town) >= 0) return !IsHostileExclusiveTown(11) ? 11 : 13;
         if (town is 11 or 12 or 13 or 30) return !IsHostileExclusiveTown(31) ? 31 : 32;
         if (town == 31) return !IsHostileExclusiveTown(32) ? 32 : 72;
@@ -895,7 +929,7 @@ public sealed partial class WoodinSpeedrunRunner
         return best;
     }
 
-    private int PickNewWorldSiegeTarget(int curTown, int maxMil, int onlyForce = -1)
+    private int PickNewWorldSiegeTarget(int curTown, int maxMil, int onlyForce = -1, bool allowShared = false)
     {
         TownStatic cur = W.TownStatics[curTown];
         int best = -1;
@@ -903,11 +937,12 @@ public sealed partial class WoodinSpeedrunRunner
         foreach (int t in NewWorldTowns)
         {
             if (t == curTown || !TownQueries.IsActive(W, t)) continue;
-            if (!NewWorldEnemies.Any(f => ForceAlive(f) && (onlyForce < 0 || f == onlyForce) && HoldsExclusive(t, f))) continue;
+            if (!NewWorldEnemies.Any(f => ForceAlive(f) && (onlyForce < 0 || f == onlyForce)
+                && (allowShared ? ShareOf(t, f) > 0 && _planner.Share(t) <= 0 && AvailableShareRoom(t) <= 0 : HoldsExclusive(t, f)))) continue;
             if (W.Towns[t].MilitaryDev > maxMil) continue;
             try { if (R.NavalBattle.ClassifyTownTarget(t) != TownTargetVerdict.Attackable) continue; } catch { continue; }
             double d = PassMap.PixelDistance(cur.MapX, cur.MapY, W.TownStatics[t].MapX, W.TownStatics[t].MapY);
-            if (d > 1500) continue;
+            if (d > (allowShared ? 2600 : 1500)) continue;
             double sc = W.Towns[t].MilitaryDev + d * 1.5;
             if (sc < bestScore) { bestScore = sc; best = t; }
         }
@@ -1099,6 +1134,26 @@ public sealed partial class WoodinSpeedrunRunner
         if (!inIndia)
         {
             int hop = EastHomeStep(town);
+            if (SpeedrunFlags.P9Truce && Array.IndexOf(AfricaTowns, town) >= 0)
+            {
+                var blockers = new[] { 34, 74, 36, 75, 37, 76, 39 }.Where(IsHostileExclusiveTown)
+                    .SelectMany(t => W.Towns[t].ForceShares.Where(sh => sh.ForceId != Uw4Constants.NO_FORCE && sh.SharePercent > 0 && AtWar(sh.ForceId)).Select(sh => (int)sh.ForceId))
+                    .Distinct().ToList();
+                foreach (int bf in blockers) TryQueueGuildTruce(town, orders, bf);
+                int[] spineA = { 37, 75, 36, 74, 34, 35, 33, 73, 29, 72, 32 };
+                if (Array.IndexOf(spineA, hop) > Array.IndexOf(spineA, town))
+                {
+                    int sailors = Math.Max(1, _bs.PlayerShips.Sum(sh => (int)sh.SailorCount));
+                    double maxDays = R.Pier.SupplyCapacity() / 2.0 * 10.0 / sailors;
+                    TownStatic tsH = W.TownStatics[town];
+                    foreach (int g in new[] { 76, 40, 38 })
+                    {
+                        if (IsHostileExclusiveTown(g)) continue;
+                        double est = _nav.EstimateDays(tsH.MapX, tsH.MapY, g);
+                        if (maxDays >= est * 1.3 + 4) { _log.Add($"[R30回程] d{_bs.ElapsedDays} {_bs.TownName(town)} 東非全敵港 直航 {_bs.TownName(g)} 估 {est:F1} 天 可撐 {maxDays:F1} 天 truce={string.Join(",", blockers)}"); hop = g; break; }
+                    }
+                }
+            }
             if (_planner.Share(town) > 0 && _planner.HeldCargo().Count > 0)
                 orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, "clear cargo homeward", destinationTownId: hop, reserveGold: 15000, sellOnly: true));
             orders.Add(NewOrder(town, OrderKind.Depart, $"P9 home -> {_bs.TownName(hop)}", destinationTownId: hop, allowAutoSail: true));

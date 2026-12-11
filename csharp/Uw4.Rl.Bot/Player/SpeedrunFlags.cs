@@ -33,6 +33,38 @@ public static class SpeedrunFlags
     /// (12/11 run: #19 gone d1776, #18 d1877), and drop the "finish #187 before war on #19" detour. Default off (= v10f).</summary>
     public static readonly bool NewWorld19First = Env("UW4SR_NW19FIRST") == "1";
 
+    /// <summary>UW4SR_FLEET5=1 (R30): from phase UW4SR_FLEET_PHASE (default 3) on, at any shipyard port with gold &gt;= UW4SR_FLEET5_GOLD
+    /// (default 600,000), buy a ship (type UW4SR_FLEET5_TYPE, default 15, else the dearest affordable) whenever the fleet has fewer
+    /// than 5 ships, and put cannon #5 on any ship that already has 3+ gun rooms. Rich runs lost 2 traders in SE Asia and sailed
+    /// P4-P7 with 3 ships. Default off (= v10f).</summary>
+    public static readonly bool Fleet5 = Env("UW4SR_FLEET5") == "1";
+    public static readonly long Fleet5Gold = long.TryParse(Env("UW4SR_FLEET5_GOLD"), out long fg) ? fg : 600000;
+    public static readonly int Fleet5Type = int.TryParse(Env("UW4SR_FLEET5_TYPE"), out int ft) ? ft : 15;
+    public static readonly int FleetPhase = int.TryParse(Env("UW4SR_FLEET_PHASE"), out int fp) ? fp : 3;
+
+    /// <summary>UW4SR_SUPPLY_DAYS=N (R30): at shipyard ports from phase UW4SR_FLEET_PHASE on, convert cargo rooms to supply rooms
+    /// until the fleet's supply holds N days at required crew x1.2, keeping UW4SR_CARGO_KEEP (default 2) cargo rooms per ship.
+    /// Rich runs sailed with 13-15 days and made 28-201 emergency diversions per run. Default 0 = off (= v10f).</summary>
+    public static readonly int SupplyDays = int.TryParse(Env("UW4SR_SUPPLY_DAYS"), out int sd) ? sd : 0;
+    public static readonly int CargoKeep = int.TryParse(Env("UW4SR_CARGO_KEEP"), out int ck) ? ck : 2;
+
+    /// <summary>UW4SR_P8_SIEGE_OPEN=1 (R30): in P8, when every Caribbean port of the target force is locked (no free slot, e.g. Jamaica
+    /// shared 19=64%/18=32%), siege it before hunting fleets. A won siege takes 12/n from each owner and gives the player a 10% slot
+    /// (Core NpcFleetRules.TownCaptured), so the port can then be squeezed by investing; a hunt only takes 2%. Shared ports count.
+    /// Default off (= v10f).</summary>
+    public static readonly bool NewWorldSiegeOpen = Env("UW4SR_P8_SIEGE_OPEN") == "1";
+
+    /// <summary>UW4SR_ATL_DIRECT=1 (R30): in P8, sail straight from Europe/West Africa to St John's #63 when the fleet's supply
+    /// (at current crew) covers 1.3x the estimated leg + 4 days, the way the owner went Nantes -> St John's in 26 days. The default
+    /// Lisbon -> Canaries -> Cape Verde -> Cayenne chain took a 131-day median and looped at Cayenne. Default off (= v10f).</summary>
+    public static readonly bool AtlanticDirect = Env("UW4SR_ATL_DIRECT") == "1";
+
+    /// <summary>UW4SR_P9_TRUCE=1 (R30): on the P9 way home through Africa, send a guild truce to every force at war with us that
+    /// holds an East-African port exclusively, and if the Africa route would turn back (all hubs ahead hostile), sail straight to
+    /// Socotra/Muscat/Basra when supply covers 1.3x the leg + 4 days. Rich runs looped Cape Town <-> Luanda for 4,000+ days.
+    /// Default off (= v10f).</summary>
+    public static readonly bool P9Truce = Env("UW4SR_P9_TRUCE") == "1";
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;

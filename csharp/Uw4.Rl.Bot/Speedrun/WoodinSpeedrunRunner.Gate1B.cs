@@ -453,6 +453,7 @@ public sealed partial class WoodinSpeedrunRunner
         if (_phase == 2) PlanPhase2EastAsia(town, orders);
         else PlanPhase1Or3Sea(town, orders);
 
+        EnqueueFleetDoctrine(town, orders);
         _port.BeginVisit(orders);
     }
 
@@ -1134,5 +1135,12 @@ public sealed partial class WoodinSpeedrunRunner
         if (_log.Count >= 8000) return;
         string dst = nextDest >= 0 ? $"{_bs.TownName(nextDest)}({nextDest})" : "SEA_OP";
         _log.Add($"[{phaseTag}] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} {extra} → {dst} | {string.Join("→", orders.Select(x => x.Kind))}");
+        if (phaseTag != _lastFleetLogTag)
+        {
+            _lastFleetLogTag = phaseTag;
+            var parts = _bs.PlayerShips.Select(s => $"t{s.ShipTypeId}:c{s.RoomTypes.Count(r => r == 10)}/s{s.RoomTypes.Count(r => r == 9)}/g{s.RoomTypes.Count(r => r == 8)}/k{s.RoomTypes.Count(r => r == 7)}/x{s.RoomTypes.Count(r => r == 21 || r == 22)}/z{s.RoomTypes.Count(r => r == 0)}/r{string.Join("", s.RoomTypes.Select(r => (char)(r < 10 ? 48 + r : 55 + r)))}/crew{s.SailorCount}/{R.Ships.RequiredCrew(s)}/sail{string.Join(".", s.SailConfig)}");
+            _log.Add($"[艦隊] d{_bs.ElapsedDays} {phaseTag} sailable={R.Pier.SailableDays()} supCap={R.Pier.SupplyCapacity()} {string.Join(" ", parts)}");
+        }
     }
+    private string _lastFleetLogTag = "";
 }

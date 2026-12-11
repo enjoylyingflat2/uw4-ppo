@@ -450,8 +450,11 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         _ui.HandleDefault(p);
     }
 
+    private static readonly int TraceFrom = int.TryParse(Environment.GetEnvironmentVariable("UW4SR_TRACE_FROM"), out int tf0) ? tf0 : int.MaxValue;
     private void StepGameplay(PendingInput p)
     {
+        if (_bs.ElapsedDays >= TraceFrom && p.Screen != ScreenId.OceanSceneView && p.Screen != ScreenId.NavalBattleView && _log.Count < 20000)
+            _log.Add($"[TR] d{_bs.ElapsedDays} st{_bs.Steps} {p.Kind}/{p.Screen} msg={p.MsgId} txt={p.Text?.Replace("\n"," ")} opts=[{string.Join(",", (p.MenuOptions ?? Array.Empty<MenuChoice>()).Select(o => (o.Enabled ? "" : "x") + o.Text.Trim()))}] rej={_bs.LastReject}");
         switch (p.Kind)
         {
             case PendingKind.EventDialog:

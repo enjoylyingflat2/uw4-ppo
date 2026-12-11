@@ -126,6 +126,7 @@ public sealed partial class WoodinSpeedrunRunner
         else if (_phase == 5) PlanPhase5Africa(town, orders);
         else PlanPhase6Mediterranean(town, orders);
 
+        EnqueueFleetDoctrine(town, orders);
         _port.BeginVisit(orders);
     }
 
