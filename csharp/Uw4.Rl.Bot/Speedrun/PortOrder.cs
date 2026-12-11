@@ -20,6 +20,16 @@ public enum OrderKind
     RestAtInn,
     EnterFacility,
     Depart,
+    TreatAll,
+    GuildSellItem,
+}
+
+/// <summary>Indian Ocean equipment-treasure intel chain (TavernCargoRules.Rumors.cs TryTreatEquipmentRumor):
+/// region-3 items of category 2..4, heard one at a time in ascending BonusValue (newgame_5: 43,23,29,37,45,58,63,65,70;
+/// #36 starts already heard). Hearing needs hero SeaExp+TradeExp >= Bonus*250.</summary>
+public static class TreasureChain
+{
+    public static readonly int[] Items = { 36, 53, 28, 60, 110, 71, 77, 126, 85 };
 }
 
 public enum DeckTemplate

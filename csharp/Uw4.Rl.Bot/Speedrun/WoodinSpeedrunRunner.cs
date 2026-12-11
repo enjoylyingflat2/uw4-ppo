@@ -500,6 +500,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                         else if (_phase <= 6) PlanOrdersForGate2();
                         else if (_phase <= 7) PlanOrdersForGate3();
                         else PlanOrdersForGate4();
+                        QueueTreasureSale(_bs.CurrentTown);
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);
                     return;
@@ -567,6 +568,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             }
             // 水糧不足或需要開沿岸跳板港時允許入港
             if (_nav.SailableDays() < 12 || _bs.PlayerFleet.Fatigue >= 40) return true;
+            if (_activeSearchItem >= 0 && Array.IndexOf(TreasureChain.Items, _activeSearchItem) >= 0) return false; // treasure leg: search first
             // 沿東進路線上的關鍵港（哥亞、卡利亥特、錫蘭、馬德拉斯、馬斯利巴丹、加爾各答、阿鎮、麻六甲）一律靠港開圖
             if (_phase == 0)
             {
@@ -664,6 +666,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
 
         // 7. 決定下一站目的地（波斯灣短迴圈 vs 東進東南亞）
         int nextDest = ChooseNextDestination(town);
+        int treasure = SpeedrunFlags.Treasure > 0 ? PlanTreasureLeg(town, orders, ref nextDest, p4Free: false) : -1;
         _goalTown = nextDest;
 
         // 8. 過路港／波斯灣持股操作（嚴守亞丁 #39／索哥德拉 #76 零軍投硬規則！）
@@ -687,10 +690,13 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         }
 
         // 10. 出港（優先自動移動，否則手動導航）
-        orders.Add(NewOrder(town, OrderKind.Depart, $"出港往{_bs.TownName(nextDest)}", destinationTownId: nextDest, allowAutoSail: true));
+        if (treasure >= 0)
+            orders.Add(NewOrder(town, OrderKind.Depart, $"出海探索寶物#{treasure}", destX: W.Items[treasure].PosX, destY: W.Items[treasure].PosY, allowAutoSail: false));
+        else
+            orders.Add(NewOrder(town, OrderKind.Depart, $"出港往{_bs.TownName(nextDest)}", destinationTownId: nextDest, allowAutoSail: true));
 
         if (_log.Count < 4000)
-            _log.Add($"[速通港] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} ships={_bs.ShipCount} indInf={W.Forces[W.PlayerForceId].SeaAreaInfluence[3]} e243={_e243Day} e100={_bs.Session.PlayedEvents.Contains(100)} e102={_bs.Session.PlayedEvents.Contains(102)} #167={_item167Day} → {_bs.TownName(nextDest)}({nextDest}) | {string.Join("→", orders.Select(x => x.Kind))}");
+            _log.Add($"[速通港] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} ships={_bs.ShipCount} hx={W.PlayerPerson.SeaExp + W.PlayerPerson.TradeExp} indInf={W.Forces[W.PlayerForceId].SeaAreaInfluence[3]} e243={_e243Day} e100={_bs.Session.PlayedEvents.Contains(100)} e102={_bs.Session.PlayedEvents.Contains(102)} #167={_item167Day}{(treasure >= 0 ? $" SEARCH#{treasure}" : "")} → {_bs.TownName(nextDest)}({nextDest}) | {string.Join("→", orders.Select(x => x.Kind))}");
         _port.BeginVisit(orders);
     }
 

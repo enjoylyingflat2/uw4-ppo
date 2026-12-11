@@ -273,7 +273,7 @@ public sealed partial class WoodinSpeedrunRunner
                 UpdateMilestones();
                 UpdatePhase();
                 if (_log.Count < 4000) _log.Add($"[證物取得] d{_bs.ElapsedDays} 海上探索取得 #{doneItem}！進入 Phase {_phase}");
-                int hub = _phase switch
+                int hub = Array.IndexOf(TreasureChain.Items, doneItem) >= 0 ? _treasureAfterPort : _phase switch
                 {
                     2 => 56,
                     3 => 50,
@@ -301,9 +301,11 @@ public sealed partial class WoodinSpeedrunRunner
                 }
                 if (_searchTries >= 5)
                 {
+                    bool chain = Array.IndexOf(TreasureChain.Items, _activeSearchItem) >= 0;
+                    if (chain) _treasureQuit = true;
                     _activeSearchItem = -1;
                     _searchTries = 0;
-                    int fallback = NearestOwnedOrAnyTown(ActiveRegionFallbackTowns());
+                    int fallback = chain ? _treasureAfterPort : NearestOwnedOrAnyTown(ActiveRegionFallbackTowns());
                     _nav.SetDestination(SeaDestination.Town(W, fallback, "探索重試轉回近港"));
                 }
             }
@@ -1133,6 +1135,6 @@ public sealed partial class WoodinSpeedrunRunner
     {
         if (_log.Count >= 8000) return;
         string dst = nextDest >= 0 ? $"{_bs.TownName(nextDest)}({nextDest})" : "SEA_OP";
-        _log.Add($"[{phaseTag}] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} {extra} → {dst} | {string.Join("→", orders.Select(x => x.Kind))}");
+        _log.Add($"[{phaseTag}] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} hx={W.PlayerPerson.SeaExp + W.PlayerPerson.TradeExp} {extra} → {dst} | {string.Join("→", orders.Select(x => x.Kind))}");
     }
 }

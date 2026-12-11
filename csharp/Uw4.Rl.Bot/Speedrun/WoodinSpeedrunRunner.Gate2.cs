@@ -57,7 +57,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 雙證#197+#196＋{CountRapidGunShips()}連射艦完成 → 進入P4印度過境(#184/E224)！");
         }
 
-        if (_phase == 4 && OwnsItem(184) && Played(224))
+        if (_phase == 4 && OwnsItem(184) && Played(224) && !TreasureP4Pending())
         {
             _phase = 5;
             if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 印度過境#184+E224完成 → 進入P5非洲(#194+E107+#166)！");
@@ -148,12 +148,16 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         int nextDest = ChooseNextP4(town, willFinishP4);
+        int treasure = SpeedrunFlags.Treasure > 0 ? PlanTreasureLeg(town, orders, ref nextDest, p4Free: willFinishP4) : -1;
         int res = Math.Min(15000, (int)(_bs.Gold / 4));
         if ((_planner.Share(town) > 0 || contractedHere) && nextDest >= 0 && (_planner.Share(nextDest) > 0 || _planner.HeldCargo().Count > 0))
             orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P4賣買→{_bs.TownName(nextDest)}", destinationTownId: nextDest, reserveGold: res));
 
-        orders.Add(NewOrder(town, OrderKind.Depart, $"P4往{_bs.TownName(nextDest)}", destinationTownId: nextDest, allowAutoSail: true));
-        LogPort(town, "P4", nextDest, orders, $"#167={OwnsItem(167)} e224={Played(224)} #184={OwnsItem(184)} r13={R.Ruins.IsDiscovered(42)}");
+        if (treasure >= 0)
+            orders.Add(NewOrder(town, OrderKind.Depart, $"P4出海探索寶物#{treasure}", destX: W.Items[treasure].PosX, destY: W.Items[treasure].PosY, allowAutoSail: false));
+        else
+            orders.Add(NewOrder(town, OrderKind.Depart, $"P4往{_bs.TownName(nextDest)}", destinationTownId: nextDest, allowAutoSail: true));
+        LogPort(town, "P4", nextDest, orders, $"#167={OwnsItem(167)} e224={Played(224)} #184={OwnsItem(184)} r13={R.Ruins.IsDiscovered(42)}{(treasure >= 0 ? $" SEARCH#{treasure}" : "")}");
     }
 
     private int ChooseNextP4(int town, bool willFinishP4)

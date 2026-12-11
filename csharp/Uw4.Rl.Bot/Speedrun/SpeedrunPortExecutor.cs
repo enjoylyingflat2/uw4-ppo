@@ -103,6 +103,15 @@ public sealed class SpeedrunPortExecutor
         _departTries = 0;
     }
 
+    /// <summary>Put one order in front of the current visit's queue (treasure sale at a guild).</summary>
+    public void Prepend(PortOrder o)
+    {
+        var rest = _queue.ToList();
+        _queue.Clear();
+        _queue.Enqueue(o);
+        foreach (PortOrder r in rest) _queue.Enqueue(r);
+    }
+
     public void OnDeparted()
     {
         if (_current != null) CompleteCurrent(true, "已出港");
@@ -244,9 +253,9 @@ public sealed class SpeedrunPortExecutor
     {
         OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.BuyNewShip or OrderKind.RepairAll => 2,
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
-        OrderKind.RecruitSailors => 4,
+        OrderKind.RecruitSailors or OrderKind.TreatAll => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
-        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce => 5,
+        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.GuildSellItem => 5,
         OrderKind.RestAtInn => 8,
         OrderKind.EnterFacility => o.FacilityId,
         OrderKind.Depart => 3,
@@ -290,6 +299,10 @@ public sealed class SpeedrunPortExecutor
                 return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Forces.Length && IsAtWarWith(o.TargetItemId));
             case OrderKind.SendTruce:
                 return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Forces.Length && !IsAtWarWith(o.TargetItemId));
+            case OrderKind.TreatAll:
+                return _treatedAllThisVisit;
+            case OrderKind.GuildSellItem:
+                return _guildBought || !TreasureChain.Items.Any(i => i < W.Items.Length && (W.Items[i].Flags & 4) != 0);
             case OrderKind.CrewAlloc:
                 return _entered;
             case OrderKind.ApplyDeck:
@@ -444,10 +457,22 @@ public sealed class SpeedrunPortExecutor
                         if (_ui.ChooseByText(p, "募集水手")) return true;
                     }
                 }
+                if (o.Kind == OrderKind.TreatAll && !_treatedAllThisVisit)
+                {
+                    _treatedAllThisVisit = true;
+                    _treatingAll = true;
+                    if (_ui.ChooseByText(p, "請喝酒")) return true;
+                    _treatingAll = false;
+                }
                 if (o.Kind == OrderKind.EnterFacility) _facilityDone = true;
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.GuildMenu:
+                if (o.Kind == OrderKind.GuildSellItem && !_guildBought && _menuPicks == 0)
+                {
+                    _menuPicks++;
+                    if (_ui.ChooseByText(p, "賣出寶物")) return true;
+                }
                 if (o.Kind == OrderKind.GuildBuyItem && !_guildBought && _menuPicks == 0)
                 {
                     _menuPicks++;
@@ -685,6 +710,12 @@ public sealed class SpeedrunPortExecutor
 
             case PendingKind.Item when p.Screen == ScreenId.ItemInfoView:
                 return _ui.Do(o.Kind == OrderKind.GuildBuyItem && p.InfoItemId == o.TargetItemId ? new ConfirmItemInfo() : new CancelItemSelect(), "確認買寶物");
+
+            case PendingKind.Item when o.Kind == OrderKind.GuildSellItem:
+                int sell = TreasureChain.Items.FirstOrDefault(i => p.ItemIds?.Contains(i) == true, -1);
+                if (sell >= 0) return _ui.Do(new SelectItemSlot(sell), $"公會賣 #{sell}");
+                _guildBought = true;
+                return _ui.Do(new CancelItemSelect(), "賣寶物完成");
 
             case PendingKind.Item:
                 if (o.Kind == OrderKind.GuildBuyItem && !_guildBought && p.ItemIds?.Contains(o.TargetItemId) == true)
@@ -1058,7 +1089,7 @@ public sealed class SpeedrunPortExecutor
 
     public bool? DecideYesNo(YesNoAsk a)
     {
-        if (_treatingAll && _current?.Kind == OrderKind.RecruitSailors)
+        if (_treatingAll && _current?.Kind is OrderKind.RecruitSailors or OrderKind.TreatAll)
         {
             _treatingAll = false;
             return true;

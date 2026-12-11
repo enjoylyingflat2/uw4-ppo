@@ -32,6 +32,11 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
     public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
 
+    /// <summary>UW4SR_TREASURE=N runs the Indian Ocean equipment-treasure intel chain (treat the tavern, sea-search the coordinates,
+    /// sell at a guild). 1: P0 only, #36 (Muscat -> Red Sea mouth -> Calicut) + #53 (Calicut -> Ceylon leg).
+    /// 2: also P4 after E224 #28 -> #60 -> #110 (Calicut -> Muscat -> Hormuz -> Basra -> Karachi -> Socotra). Default 0 (off).</summary>
+    public static readonly int Treasure = int.TryParse(Env("UW4SR_TREASURE"), out int tr) ? tr : 0;
+
     private static HashSet<int> ParsePhases(string spec, string fallback)
     {
         if (string.IsNullOrWhiteSpace(spec)) spec = fallback;
