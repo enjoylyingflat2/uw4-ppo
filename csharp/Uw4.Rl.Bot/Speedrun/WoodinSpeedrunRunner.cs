@@ -253,6 +253,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 if (DateTime.UtcNow > deadline) { stop = "逾時"; failCode = "WallTimeout"; break; }
 
                 UpdateMilestones();
+                if (!_inTitle) RecordMilestones();
                 if (_cfg.Gate == "1a" && _malaccaDay >= 0 && _e243Day >= 0 && (_item167Day >= 0 || _item184Day >= 0))
                 {
                     stop = $"Gate 1A 達標（第 {_bs.ElapsedDays} 天抵麻六甲，E243=d{_e243Day}、#167=d{_item167Day}）";
@@ -557,6 +558,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                             UpdatePhase();
                             if (_phase > _maxPhase) OnPhaseRaised();
                         }
+                        _port.SkipTrade = Rich;
                         if (_phase == 0) PlanOrdersForCurrentPort();
                         else if (_phase <= 3) PlanOrdersForGate1B();
                         else if (_phase <= 6) PlanOrdersForGate2();
