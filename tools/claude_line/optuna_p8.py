@@ -47,6 +47,7 @@ ap.add_argument("--holdout", type=int, default=8)
 ap.add_argument("--trials", type=int, default=80, help="total completed trials wanted in the study (incl. earlier sessions)")
 ap.add_argument("--workers", type=int, default=8)
 ap.add_argument("--base-env", default="", help='"K=V K=V" fixed flags for every run')
+ap.add_argument("--to-end", action="store_true", help="score days to the official ending instead of to P9 start")
 ap.add_argument("--bot", default="/content/uw4/bot", help="dir with the Uw4.Rl.Bot executable")
 ap.add_argument("--root", default="/content/uw4", help="game root (data/)")
 ap.add_argument("--db", default="/content/drive/MyDrive/uw4_cl/optuna/p8.db")
@@ -83,7 +84,7 @@ def env_of(p):
 
 
 def run(snap, h, env):
-    cmd = [exe, "woodin-speedrun", "--root", a.root, "--gate", "4", "--resume", str(snap), "--until-phase", "8",
+    cmd = [exe, "woodin-speedrun", "--root", a.root, "--gate", "4", "--resume", str(snap)] + ([] if a.to_end else ["--until-phase", "8"]) + [
            "--max-days", str(h["day"] + CAP), "--max-steps", "400000", "--minutes", a.minutes]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -91,6 +92,9 @@ def run(snap, h, env):
     except subprocess.TimeoutExpired:
         return CAP
     m = re.search(r"SPEEDRUN_JSON:(\{.*\})", out)
+    if a.to_end:  # days from snapshot to the official ending (P8 + P9), so a weak hand-off into P9 counts
+        j = json.loads(m.group(1)) if m else {}
+        return min(j["Days"] - h["day"], CAP) if "official ending" in j.get("Stop", "") else CAP
     pd = json.loads(m.group(1))["PhaseDays"] if m else []
     return min(pd[9] - pd[8], CAP) if len(pd) > 9 and pd[9] >= 0 and pd[8] >= 0 else CAP
 
