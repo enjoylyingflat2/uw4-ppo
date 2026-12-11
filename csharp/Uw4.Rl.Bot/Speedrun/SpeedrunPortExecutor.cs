@@ -721,9 +721,13 @@ public sealed class SpeedrunPortExecutor
         if (_autoSailStage == 10)
         {
             _autoSailStage = 11;
-            if (!_bs.TrySubmit(new ConfirmAutoSailMove()))
+            bool fix = DestOnAutoSailFail || SpeedrunFlags.NavFix;
+            // A fleet marker on the port opens the overlap menu instead of the town panel; entry 0 is the town.
+            if (!_bs.TrySubmit(new ConfirmAutoSailMove())
+                && !(fix && _bs.TrySubmit(new PickRouteMapOverlap(0)) && _bs.TrySubmit(new ConfirmAutoSailMove())))
             {
-                if (DestOnAutoSailFail) _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
+                _log.Add($"[自動移動失敗] d{_bs.ElapsedDays} {_bs.TownName(Town)}({Town}) → {_bs.TownName(dest)}({dest}) fix={fix}");
+                if (fix) _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
                 return _ui.Do(new AutoSailGoManual(), "自動移動失敗改手動");
             }
             if (_bs.Pending.Kind == PendingKind.AutoSailTarget) return true;
