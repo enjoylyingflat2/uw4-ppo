@@ -56,7 +56,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 0.5 疲勞歸零
-        if (_bs.PlayerFleet.Fatigue >= 28 && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
+        if (_bs.PlayerFleet.Fatigue >= InnFatigue(28) && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
             orders.Add(NewOrder(town, OrderKind.RestAtInn, $"疲勞{_bs.PlayerFleet.Fatigue}旅館睡1天"));
 
         // 1. 造船廠修船

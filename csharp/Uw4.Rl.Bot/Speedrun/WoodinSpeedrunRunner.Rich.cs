@@ -71,8 +71,11 @@ public sealed partial class WoodinSpeedrunRunner
         if (W.Towns[38].MilitaryDev >= 7000)
         {
             EnqueueRapidFireUpgrade(orders, RapidGoal - CountRapidGunShips(), townId: 38);
-            orders.Add(NewOrder(38, OrderKind.RecruitSailors, "rich rapid refit crew", allowTreatAll: true, crewFactor: 1.05));
-            orders.Add(NewOrder(38, OrderKind.CrewAlloc, "rich rapid refit crew alloc", crewFactor: 1.05));
+            // EARLY_FIX: leave Basra with the x2 Saeki crew. Manila's tavern (the P2 combat recruit) gave the flagship 144-224
+            // sailors after 14 days in port; Basra recruits it during the cannon swaps (3 seeds: P2 ends 399 vs 453 days on average).
+            double crew = SpeedrunFlags.EarlyFix ? RichCombatCrew : 1.05;
+            orders.Add(NewOrder(38, OrderKind.RecruitSailors, "rich rapid refit crew", allowTreatAll: true, crewFactor: crew));
+            orders.Add(NewOrder(38, OrderKind.CrewAlloc, "rich rapid refit crew alloc", crewFactor: crew));
             return;
         }
         if (SpeedrunGuards.MilitaryDevNextMonth(W, 38) >= 7000) return;
@@ -146,9 +149,55 @@ public sealed partial class WoodinSpeedrunRunner
         int deficit = target - W.Forces[W.PlayerForceId].SeaAreaInfluence[region] - PendingInfluence(region);
         if (deficit <= 0) return;
         int days = Math.Clamp(deficit / 60, 1, 4);
-        if (W.Towns[town].EconomyDev < 9900)
-            orders.Add(NewOrder(town, OrderKind.InvestEco, $"rich 衝發展 eco({_bs.TownName(town)},缺{deficit})", maxBags: days * 20, reserveGold: 1_000_000));
-        if (W.Towns[town].MilitaryDev < 9900 && !SpeedrunGuards.IsMilitaryInvestForbidden(town))
-            orders.Add(NewOrder(town, OrderKind.InvestMil, $"rich pump mil({_bs.TownName(town)},缺{deficit})", maxBags: days * 20, reserveGold: 1_000_000));
+        (int eco, int mil) = SpeedrunFlags.EarlyFix ? RichPumpDays(town, expected, deficit) : (days, days);
+        // no day worth RichPumpMinRate here: still the old small pump (s31 P3 sat at 1,963/2,000 for 900 days with nothing queued)
+        if (eco + mil == 0) (eco, mil) = (days, days);
+        if (W.Towns[town].EconomyDev < 9900 && eco > 0)
+            orders.Add(NewOrder(town, OrderKind.InvestEco, $"rich 衝發展 eco({_bs.TownName(town)},缺{deficit})", maxBags: eco * 20, reserveGold: 1_000_000));
+        if (W.Towns[town].MilitaryDev < 9900 && !SpeedrunGuards.IsMilitaryInvestForbidden(town) && mil > 0)
+            orders.Add(NewOrder(town, OrderKind.InvestMil, $"rich pump mil({_bs.TownName(town)},缺{deficit})", maxBags: mil * 20, reserveGold: 1_000_000));
     }
+
+    /// <summary>EARLY_FIX: invest days (20 bags each, one day per transaction) to cover the influence deficit at the next month
+    /// start from this one port, at most RichPumpMaxDays. The fixed 4+4 days per visit (about 130-260 a month) made the bot
+    /// sail between two ports for months: West Africa 480 -> 1256 took d808-d917 (s31), East Asia 2000 three ticks after Saeki.
+    /// Each day goes to the pool (commercial or military) with the larger development gain: a bag is dev/2 gold, a point costs
+    /// band x step (10 for a sole owner, 20 otherwise), and the top shareholders get share x gain / 2000 (ConvertTownInvestAccum).</summary>
+    private (int Eco, int Mil) RichPumpDays(int town, int share, int deficit)
+    {
+        Town tw = W.Towns[town];
+        int step = share >= 100 ? 10 : 20;
+        long eBag = 20L * Math.Max(1, tw.EconomyDev / 2), mBag = 20L * Math.Max(1, R.Palace.MilitaryStep(town));
+        bool ecoOk = tw.EconomyDev < 9900, milOk = tw.MilitaryDev < 9900 && !SpeedrunGuards.IsMilitaryInvestForbidden(town);
+        int Gain(int dev, uint pool, long bag, int d) => ConvertPoolSim(dev, (uint)Math.Min(uint.MaxValue, pool + d * bag), step) - dev;
+        int e = 0, m = 0;
+        while (e + m < RichPumpMaxDays)
+        {
+            int ge = ecoOk ? Gain(tw.EconomyDev, tw.EconomyInvestAccum, eBag, e + 1) - Gain(tw.EconomyDev, tw.EconomyInvestAccum, eBag, e) : 0;
+            int gm = milOk ? Gain(tw.MilitaryDev, tw.MilitaryInvestAccum, mBag, m + 1) - Gain(tw.MilitaryDev, tw.MilitaryInvestAccum, mBag, m) : 0;
+            // a day must still be worth RichPumpMinRate influence: a bag is dev/2 gold, so a low-development port converts a day
+            // into far fewer points (s31 with a 30-day cap: 30 days at Madagascar and 30 at Luanda gave about +600)
+            if (share * Math.Max(ge, gm) / 2000 < RichPumpMinRate) break;
+            if (ge >= gm) e++; else m++;
+            int got = share * (Gain(tw.EconomyDev, tw.EconomyInvestAccum, eBag, e) - Gain(tw.EconomyDev, tw.EconomyInvestAccum, eBag, 0)
+                + Gain(tw.MilitaryDev, tw.MilitaryInvestAccum, mBag, m) - Gain(tw.MilitaryDev, tw.MilitaryInvestAccum, mBag, 0)) / 2000;
+            if (got >= deficit + RichPumpMargin) break;
+        }
+        return (e, m);
+    }
+
+    /// <summary>EARLY_FIX (P0-P7): inn rest only from fatigue 50. Sailors are lost only at 100 (FleetDailyRules), each port day
+    /// takes 2-6 off anyway, and a rest costs a day; the old limits (20-35) rested at almost every port.</summary>
+    private int InnFatigue(int normal) => SpeedrunFlags.EarlyFix && _phase <= 7 ? Math.Max(normal, 50) : normal;
+
+    /// <summary>Most invest days one RichPump visit queues.</summary>
+    private const int RichPumpMaxDays = 30;
+
+    /// <summary>Influence RichPumpDays aims above the deficit: shares and other forces' growth move the conversion, and an exact
+    /// aim left s11 P3 at 1,938-1,960 of 2,000 for 1,500 days (the next ports it picked had no 80% share to pump).</summary>
+    private const int RichPumpMargin = 150;
+
+    /// <summary>Least influence a pump day must add (a sole owner at development 9,000 gets about 45, at 1,000 about 25; an 88% share
+    /// converts at double price: West Africa's Cape Verde about 15, so there the war on #11 has to close the gap).</summary>
+    private const int RichPumpMinRate = 10;
 }

@@ -112,6 +112,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         _battle.PureRapidKite = pure;
         _battle.KiteOrbitDist = pure ? 74 : 84;
         _battle.KiteThreatDist = pure ? 60 : 68;
+        _battle.EarlyBattle = SpeedrunFlags.EarlyFix && !pure;
     }
     private bool _combatDeckApplied;
     private int _calicutRuinTries;
@@ -659,6 +660,10 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         int town = _bs.CurrentTown;
         var orders = new List<PortOrder>();
 
+        // EARLY_FIX: Basra's military investment first, so its pool converts on day 31 whatever the opening refits take
+        bool basraFirst = SpeedrunFlags.EarlyFix && town == 38;
+        if (basraFirst) RichBasraRapid(orders);
+
         // 1. 巴斯拉開局改造＋特訂複製 2 艘 #25（只做一次！）
         if (!_openingDone && town == 38)
         {
@@ -667,7 +672,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         }
 
         // 1.5 Rich: rapid-fire warships from Basra, not Hangzhou (see RichBasraRapid)
-        if (town == 38) RichBasraRapid(orders);
+        if (town == 38 && !basraFirst) RichBasraRapid(orders);
 
         // 2. 損壞修船（耐久 < 85%）
         if (_bs.PlayerShips.Any(s => s.MaxDurability > 0 && s.Durability < s.MaxDurability * 0.85))
@@ -779,6 +784,27 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         int flagId = sids[0];
         int ship2Id = sids[1];
         int ship3Id = sids[2]; // #25 中型阿拉伯帆船
+        // EARLY_FIX rich: no cargo holds, no merchant layout (no trading; the 5-cargo refits were all undone by the rapid-fire
+        // refit at d43-d68). While Basra's military climbs to 7000 (pool converts on day 31), lay out the warships now: gun and
+        // supply rooms and full sails on the three ships, then two special-order copies of the flagship (#26 巨型阿拉伯船:
+        // hull 70, crew base 10, vs the #25's 50 and 5; the #25 copies left the Saeki fleet at 2,966 vs 3,499). After day 31
+        // only the cannon changes (1 day a ship, EnqueueRapidFireUpgrade) instead of five 5-7 day refits.
+        if (SpeedrunFlags.EarlyFix && Rich)
+        {
+            foreach (int sid in sids)
+            {
+                Ship sh = W.Ships[sid];
+                byte[] sails = (byte[])sh.SailConfig.Clone();
+                for (int m = 0; m < 3 && m < sails.Length; m++) if ((sails[m] & 1) != 0) sails[m] = (byte)(sails[m] | 2 | 4 | 8);
+                orders.Add(NewOrder(38, OrderKind.RemodelShip, $"rich warship layout #{sid}(type={sh.ShipTypeId})", targetShipId: sid,
+                    desiredCabins: FitGunSlots(sh, RichWarshipCabins(sh.RoomTypes)), desiredSails: sails, maxDays: 20));
+            }
+            orders.Add(NewOrder(38, OrderKind.BuyCustomShip, "rich copy flagship #4", targetShipId: flagId, reserveGold: 1_000_000));
+            orders.Add(NewOrder(38, OrderKind.BuyCustomShip, "rich copy flagship #5", targetShipId: flagId, reserveGold: 1_000_000));
+            orders.Add(NewOrder(38, OrderKind.RecruitSailors, "rich opening crew", allowTreatAll: true, crewFactor: 1.05));
+            orders.Add(NewOrder(38, OrderKind.CrewAlloc, "rich opening crew alloc", crewFactor: 1.05));
+            return;
+        }
 
         // 步驟 1：先把 3 號船 #25 改造成標準 5 貨艙＋3 物資倉＋0 砲台樣板
         Ship s3 = W.Ships[ship3Id];
@@ -864,6 +890,10 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             // 固定高利近港短迴圈：巴斯拉 (38) → 荷姆玆 (41) → 馬斯喀特 (40) → 巴斯拉 (38)
             return town switch
             {
+                // EARLY_FIX rich: stay at Basra (dock again) until the rapid-fire fleet is done. The port plan and its departure
+                // are made on arrival; military reaches 7000 on day 31, inside the opening stay, and the planned Hormuz-Muscat
+                // loop then delayed the 1-day cannon swaps by 14 days (s31: d45-d59).
+                38 when SpeedrunFlags.EarlyFix && RichWaitsBasraRapid => 38,
                 38 => 41,
                 41 => 40,
                 40 => 38,

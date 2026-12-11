@@ -411,7 +411,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 0.5 疲勞過高先在旅館睡 1 天歸零（戰鬥態壓到 ≥20 就睡，杜絕帶疲勞打佐伯打到疲勞100回標題！）
-        int fatigueLimit = combatMode ? 20 : (seaWarMode ? 25 : 35);
+        int fatigueLimit = InnFatigue(combatMode ? 20 : (seaWarMode ? 25 : 35));
         if (_bs.PlayerFleet.Fatigue >= fatigueLimit && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
             orders.Add(NewOrder(town, OrderKind.RestAtInn, $"疲勞{_bs.PlayerFleet.Fatigue}旅館睡1天"));
 
@@ -500,6 +500,16 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(81, OrderKind.EnterFacility, "吉阿丁城門發現遺跡24", facilityId: 11));
             if (Played(229) && !OwnsItem(178))
                 orders.Add(NewOrder(81, OrderKind.EnterFacility, "吉阿丁城門E230取#178", facilityId: 11));
+            // EARLY_FIX rich: Jiadin is the last port before Saeki (Manila, RichNextAfterJiadin). Top the x2 combat crew up (Basra
+            // recruited it) and put the combat deck (gunner: range 99) on here; P2's first port is Manila itself, where the tavern
+            // gave the flagship only 144 sailors in 14 days (s31 first fight 2,966 vs 3,499).
+            if (_phase == 1 && SpeedrunFlags.EarlyFix && RichRapidReady && !OwnsItem(188))
+            {
+                orders.Add(NewOrder(81, OrderKind.RecruitSailors, "rich Saeki combat crew", allowTreatAll: true, crewFactor: RichCombatCrew));
+                orders.Add(NewOrder(81, OrderKind.CrewAlloc, "rich Saeki crew alloc", crewFactor: RichCombatCrew));
+                orders.Add(NewOrder(81, OrderKind.ApplyDeck, "rich Saeki combat deck", deckMode: DeckTemplate.Combat));
+                _combatDeckApplied = true;
+            }
         }
 
         // 2. 麻六甲 (#47)：P1A 首抵立刻簽 20 袋（20% 持股！永不被 #15 擠歸零鎖死 #185、解鎖自航、P3 開戰即單趟榨乾剩餘 80% 麻六甲！）；
@@ -787,7 +797,9 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(54, OrderKind.GuildBuyItem, "杭州買#94精製火藥秘傳書", targetItemId: 94));
             // 若艦隊大型船（#26/#29/#15）不足 3 艘且有空位 → 立刻買 #29 大型中國帆船（68,000 金、80HP、3桅13格！）
             int largeCount = _bs.PlayerShips.Count(s => s.ShipTypeId is 26 or 29 or 15);
-            if (_bs.ShipCount < 5 && largeCount < 3 && _bs.Gold >= 100000)
+            // EARLY_FIX rich: also replace a ship lost to Saeki (4 large ships already): rapid-fire 5 is RapidGoal, and with 4 ships
+            // P2 sailed Hangzhou <-> Macau for 3,900 days (s31 with the #26 copies, the #25 sank in the third Saeki fight).
+            if (_bs.ShipCount < 5 && (largeCount < 3 || (SpeedrunFlags.EarlyFix && Rich)) && _bs.Gold >= 100000)
             {
                 orders.Add(NewOrder(54, OrderKind.BuyNewShip, "杭州買#29大型中國帆船補戰艦", targetShipId: 29, reserveGold: 30000));
                 orders.Add(NewOrder(54, OrderKind.RecruitSailors, "新大船募水手", allowTreatAll: true, crewFactor: 1.25));

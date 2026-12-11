@@ -88,6 +88,9 @@ public static class SpeedrunFlags
     /// West Africa (as UW4SR_WAF11). Default off.</summary>
     public static readonly bool AfricaFix = Env("UW4SR_AFRICA_FIX") == "1";
 
+    /// <summary>UW4SR_EARLY_FIX=1: early-game (P0-P7) time savers, docs/claude_line/AB_前段修正.md. Default off.</summary>
+    public static readonly bool EarlyFix = Env("UW4SR_EARLY_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 

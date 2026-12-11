@@ -91,7 +91,7 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 0.5 疲勞歸零（戰前壓至 20，遠洋長航壓至 28 避免斷水疲勞爆表）
-        int fatigueLimit = pashaCombat ? 20 : 28;
+        int fatigueLimit = InnFatigue(pashaCombat ? 20 : 28);
         if (_bs.PlayerFleet.Fatigue >= fatigueLimit && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)
             orders.Add(NewOrder(town, OrderKind.RestAtInn, $"疲勞{_bs.PlayerFleet.Fatigue}旅館睡1天"));
 
@@ -364,14 +364,20 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 6. 若無法在公會宣戰 #11 且非洲無空額 → 就近出海攔截 #11 弱艦開戰
-        if (inAf && needAfInf && !declaredWarHere && !AtWar(11) && f11HasAf && (availAf < 40 || maxAfPortAvail < 12 || (SpeedrunFlags.WestAfrica11 && inWestAf && westAvailNow < 15)))
+        // EARLY_FIX (war beats waiting for month ticks): in West Africa hunt #11 as soon as a fleet is near (900 px), also while
+        // already at war, and once the free shares are gone at up to 3,500 px. The bot waited for availAf < 40 and then sailed
+        // Cape Verde <-> Sierra Leone for 100 days with the fleet 1,000-3,000 px away (s31: 529 px off Sao Tome at d749).
+        // A win gives about +400 influence and the war opens #11's shares to buy.
+        bool normalHunt = availAf < 40 || maxAfPortAvail < 12 || (SpeedrunFlags.WestAfrica11 && inWestAf && westAvailNow < 15);
+        bool earlyHunt = SpeedrunFlags.EarlyFix && inWestAf;
+        if (inAf && needAfInf && !declaredWarHere && (!AtWar(11) || earlyHunt) && f11HasAf && (normalHunt || earlyHunt))
         {
             int f11Fleet = FindSeaRivalFleet(11);
             if (f11Fleet >= 0)
             {
                 Fleet rf = W.Fleets[f11Fleet];
                 double distHere = PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, rf.PosX, rf.PosY);
-                if (distHere <= 1800)
+                if (distHere <= (!normalHunt ? 900 : earlyHunt ? 3500 : 1800))
                 {
                     _activeHuntFleet = f11Fleet;
                     _chaseStartDay = _bs.ElapsedDays;
@@ -391,7 +397,8 @@ public sealed partial class WoodinSpeedrunRunner
         if ((_planner.Share(town) > 0 || contractedHere) && nextDest >= 0 && (_planner.Share(nextDest) > 0 || _planner.HeldCargo().Count > 0))
             orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P5賣買→{_bs.TownName(nextDest)}", destinationTownId: nextDest, reserveGold: tradeRes, sellOnly: maskNorthLeg));
         orders.Add(NewOrder(town, OrderKind.Depart, $"P5往{_bs.TownName(nextDest)}", destinationTownId: nextDest, allowAutoSail: true));
-        LogPort(town, "P5", nextDest, orders, $"afInf={afInf}(av={availAf}) r11={R.Ruins.IsDiscovered(34)} r10={R.Ruins.IsDiscovered(29)} e189={willHaveE189} e191={willHaveE191} f75={hasMaskFlag75} #165={willHave165} #176={willHave176} e107={willHaveE107} e124={Played(124)} #183={willHave183} #157={willHave157}");
+        int f11Dbg = FindSeaRivalFleet(11);
+        LogPort(town, "P5", nextDest, orders, $"f11={(f11Dbg < 0 ? "none" : $"{PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, W.Fleets[f11Dbg].PosX, W.Fleets[f11Dbg].PosY):F0}")} war11={AtWar(11)} afInf={afInf}(av={availAf}) r11={R.Ruins.IsDiscovered(34)} r10={R.Ruins.IsDiscovered(29)} e189={willHaveE189} e191={willHaveE191} f75={hasMaskFlag75} #165={willHave165} #176={willHave176} e107={willHaveE107} e124={Played(124)} #183={willHave183} #157={willHave157}");
     }
 
     private int ChooseNextP5(

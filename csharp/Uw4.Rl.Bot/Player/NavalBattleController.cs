@@ -205,7 +205,9 @@ public sealed class NavalBattleController
             if (kiteDominant) _bs.P41.Add("battle.kitedom");
             if (!_fight.Value && en >= my * 1.5) LastDangerDay = _bs.ElapsedDays;
             if (_fight.Value) Engaged++; else Fled++;
-            if (_log.Count < 20000) _log.Add($"[海戰] 第 {_bs.ElapsedDays} 天 我方戰力 {my:F0} vs 敵 {en:F0}（我旗艦水手 {me.SailorCount}、敵旗艦水手 {enemyFlag0.SailorCount}）→ {(_fight.Value ? (kiteDominant ? "迎戰（連射砲風箏點殺旗艦）" : boardable ? "迎戰（衝敵旗艦接舷）" : "迎戰") : preserveStores ? "撤退（旗艦水糧不足 4 天）" : "撤退")}");
+            string ranges = trueEnemyFlag == null ? "" : $"、我射程 {MyRange(w)}、敵旗艦砲#{CannonIdOf(trueEnemyFlag.ShipSlot)}射程 {GunRange(w, trueEnemyFlag)}"
+                + $"、敵艦 {string.Join(" ", enemies.Select(e => $"#{CannonIdOf(e.ShipSlot)}x{GunRoomsOf(e.ShipSlot)}/{e.Durability}"))}";
+            if (_log.Count < 20000) _log.Add($"[海戰] 第 {_bs.ElapsedDays} 天 我方戰力 {my:F0} vs 敵 {en:F0}（我旗艦水手 {me.SailorCount}、敵旗艦水手 {enemyFlag0.SailorCount}{ranges}）→{(_fight.Value ? (kiteDominant ? "迎戰（連射砲風箏點殺旗艦）" : boardable ? "迎戰（衝敵旗艦接舷）" : "迎戰") : preserveStores ? "撤退（旗艦水糧不足 4 天）" : "撤退")}");
         }
         // 旗艦危險 → 改撤退（但敵旗艦還是比我們弱很多時，繼續接舷比背對敵人挨打更安全）
         // Phase 3.9：海怪（船型 34..37）不能接舷；旗艦耐久 < 25% 也不再硬拚接舷（華梅種子 1 旗艦耐久 1/80 還在「迎戰」耐久 276 的海怪，下一場戰敗）。
@@ -215,7 +217,9 @@ public sealed class NavalBattleController
         // 水手占優就改接舷快結，否則撤退保糧。
         if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > StalemateSteps
             && (V2 ? trueEnemyFlag == null || HullRatio(trueEnemyFlag) > 0.5 || _battleSteps > StalemateSteps + 900
-                   : HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300)))
+                   : HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300))
+            && !(EarlyBattle && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && Power(mine) >= Power(enemies) * 2
+                 && trueEnemyFlag != null && HullRatio(trueEnemyFlag) <= 0.75 && _bs.PlayerFleet.Fatigue < 40))
         {
             if (!PureRapidKite && me.SailorCount >= enemyFlag0.SailorCount * 1.25 && me.SailorCount >= 80 && HullRatio(me) >= 0.5 && enemyFlag0.ShipTypeId is < 34 or > 37)
                 _boardFlag = true;
@@ -421,6 +425,14 @@ public sealed class NavalBattleController
     private int _microSince = -99;
 
     private bool V2 => SpeedrunFlags.NavalV2 && PureRapidKite;
+
+    /// <summary>UW4SR_EARLY_FIX, non-pure kite (P0-P7): no stalemate retreat while we are winning big (2x the power left, our
+    /// flagship hull 60%+, the enemy flagship already down to 75% or less, fatigue under 40), for up to twice the stalemate steps.
+    /// s31/s11 Saeki: 4 of 5 enemy ships sunk, lone flagship at 78/110 -> retreat at 1,200 steps, then a Macau refit and a new
+    /// chase (d224-268). Without the hull and fatigue terms a 467-hull ship we could not dent held s11 for 2,400 steps and the
+    /// fleet ran out of fatigue on the next leg.</summary>
+    public bool EarlyBattle { get; set; }
+
     private double Engage => PureRapidKite ? SpeedrunFlags.P8Engage : 1.8;
 
     /// <summary>Core effective cannon range (NavalBattleRules.cs CanFireAndComputeCannonShot): gunner ability <=100 -> base-12, <=300 -> +ab/75, else +ab/30.</summary>
