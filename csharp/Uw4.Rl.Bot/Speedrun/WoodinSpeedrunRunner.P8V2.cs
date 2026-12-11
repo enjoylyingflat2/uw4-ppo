@@ -214,6 +214,7 @@ public sealed partial class WoodinSpeedrunRunner
             double d = PassMap.PixelDistance(fx, fy, f.PosX, f.PosY);
             double ratio = _nav.FleetPower(f) / my;
             if (d > maxDist || ratio > _v2MaxRatio) continue;
+            if (P8wOn && P8wMeetPoint(f) == null) continue; // docks before we can meet it: only a dry hunt
             double sc = d + ratio * 500;
             dlCands?.Add((sc, $"#{i}f{rf}:d{d:F0}/r{ratio:F1}"));
             if (sc < bestScore) { bestScore = sc; best = i; }
@@ -232,7 +233,8 @@ public sealed partial class WoodinSpeedrunRunner
         Fleet rf = W.Fleets[target];
         double Dist(int t) => PassMap.PixelDistance(W.TownStatics[t].MapX, W.TownStatics[t].MapY, rf.PosX, rf.PosY);
         double dCur = Dist(town);
-        int closer = dCur > 900
+        (int X, int Y)? meet = P8wOn ? P8wMeetPoint(rf) : null;
+        int closer = dCur > 900 && meet == null
             ? CaribbeanTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && !_nav.AngryBlocked(t) && !V2Avoided(t) && Dist(t) < dCur - 300)
                 .OrderBy(Dist).DefaultIfEmpty(-1).First()
             : -1;
@@ -249,7 +251,7 @@ public sealed partial class WoodinSpeedrunRunner
         _chaseStartDay = _bs.ElapsedDays;
         _lastChaseUpdateStep = _bs.Steps;
         _combat.BeginHunt(target, declare: targetForce == tf && !AtWar(tf), $"V2 hunt f#{targetForce} fleet#{target}");
-        orders.Add(NewOrder(town, OrderKind.Depart, $"V2 hunt #{targetForce}", destX: rf.PosX, destY: rf.PosY, allowAutoSail: false));
+        orders.Add(NewOrder(town, OrderKind.Depart, $"V2 hunt #{targetForce}", destX: meet?.X ?? rf.PosX, destY: meet?.Y ?? rf.PosY, allowAutoSail: false));
         LogPort(town, "P8V2", -1, orders, $"HUNT({why}) f{targetForce}#{target} ratio={_nav.FleetPower(rf) / Math.Max(1, _nav.MyPower()):F1} {NwStatus()}");
         return true;
     }

@@ -85,7 +85,8 @@ public sealed partial class WoodinSpeedrunRunner
         return best;
     }
 
-    private void PlanPhase8Rich(int town, List<PortOrder> orders)
+    /// <summary>repairTo (P8W): squeeze this port and send this visit's letters, then sail for that yard.</summary>
+    private void PlanPhase8Rich(int town, List<PortOrder> orders, int repairTo = -1)
     {
         int[] foes = V2Foes();
         int[] atWar = foes.Where(AtWar).ToArray();
@@ -146,6 +147,11 @@ public sealed partial class WoodinSpeedrunRunner
         //    Elsewhere war at sea on a fleet of any foe at peace (the owner attacks on sight) before a letter trip.
         bool lettered = SpeedrunFlags.LateFix ? LateQueueLetters(town, orders, atPeace)
             : atPeace.Length > 0 && TryQueueGuildDeclareWar(town, orders, atPeace);
+        if (repairTo >= 0)
+        {
+            V2Depart(town, orders, RouteNewWorldStep(town, repairTo), $"repair -> {_bs.TownName(repairTo)} hull={_nav.MinHullRatio():F2}", Status(), trade: false);
+            return;
+        }
         if (atPeace.Length > 0 && !lettered)
         {
             bool letterOk = !SpeedrunFlags.LateFix || atPeace.Any(f => LateOpenAfterWar(new[] { f }));

@@ -297,6 +297,7 @@ public sealed partial class WoodinSpeedrunRunner
                     9 => doneItem == 198 ? NearestOwnedOrAnyTown(NewWorldTowns) : 79,
                     _ => 54,
                 };
+                if (P8wOn && _phase == 8) _nav.SuppressVillageDetour = true; // P8W: no village detour on the crossing (s2: 12 days at the Azores)
                 _nav.SetDestination(SeaDestination.Town(W, hub, $"取得#{doneItem}後往下一區"));
             }
             else
@@ -387,7 +388,9 @@ public sealed partial class WoodinSpeedrunRunner
                     if (_bs.Steps - _lastChaseUpdateStep >= 25)
                     {
                         _lastChaseUpdateStep = _bs.Steps;
-                        _nav.SetDestination(new SeaDestination(null, cf.PosX, cf.PosY, $"追擊艦隊#{_activeHuntFleet}"));
+                        // P8W: head for where it can be met before it reaches its destination port
+                        (int X, int Y) aim = P8wOn && _phase == 8 && P8wMeetPoint(cf) is { } mp ? mp : (cf.PosX, cf.PosY);
+                        _nav.SetDestination(new SeaDestination(null, aim.X, aim.Y, $"追擊艦隊#{_activeHuntFleet}"));
                     }
                 }
             }

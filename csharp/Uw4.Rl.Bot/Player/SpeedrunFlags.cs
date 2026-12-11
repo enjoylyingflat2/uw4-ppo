@@ -119,6 +119,11 @@ public static class SpeedrunFlags
     /// most 3 ports with no progress is logged and, in rich play, redirects the next departure. Default off.</summary>
     public static readonly bool LoopFix = Env("UW4SR_LOOP_FIX") == "1";
 
+    /// <summary>UW4SR_P8W_FIX=1 (docs/claude_line/AF_新大陸戰爭.md): P8 New World war. No village detour after #192; rich: a yard
+    /// trip only under 60% hull, and a port with squeeze work is worked before it; hunts meet a fleet before it reaches its
+    /// destination port and skip fleets that would dock first. Default off.</summary>
+    public static readonly bool P8wFix = Env("UW4SR_P8W_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 

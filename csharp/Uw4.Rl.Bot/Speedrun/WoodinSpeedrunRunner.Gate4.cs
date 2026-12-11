@@ -385,7 +385,10 @@ public sealed partial class WoodinSpeedrunRunner
         if (PlanNewWorldRebuild(town, orders)) return;
 
         // If any ship needs repair (<85% hull) and this Caribbean port has no shipyard, go straight to the nearest shipyard!
-        if (town is not (69 or 71) && (W.Towns[town].FacilityBitmask & (1u << 2)) == 0 && _nav.MinHullRatio() < 0.85)
+        // P8W rich: a repair trip only under 60% (any yard visit repairs from 90% anyway); at 85% the hop on the way to the
+        // last capital turned back every time (seed 2: Havana -> Merida -> back to Havana five times, 165 days)
+        double repairBelow = P8wOn && SpeedrunFlags.NewWorldV2 && V2Rich ? P8wRepairHull : 0.85;
+        if (town is not (69 or 71) && (W.Towns[town].FacilityBitmask & (1u << 2)) == 0 && _nav.MinHullRatio() < repairBelow)
         {
             int[] yards = CaribbeanTowns.Where(t => t != town && !IsHostileExclusiveTown(t) && (W.Towns[t].FacilityBitmask & (1u << 2)) != 0).ToArray();
             // ECON: nearest by sailing route, skipping angry ports (their shipyard is shut after a siege)
@@ -394,6 +397,8 @@ public sealed partial class WoodinSpeedrunRunner
                 : yards.Length > 0 ? NearestOwnedOrAnyTown(yards) : -1; // NearestOwnedOrAnyTown throws on an empty list (most likely the NAVAL_V2-alone Colab crash: non-econ path, no open yard)
             if (repYard >= 0 && repYard != town)
             {
+                // P8W: squeeze this port before the repair trip (seed 18 left Merida for the yard 6 times without touching it)
+                if (P8wOn && SpeedrunFlags.NewWorldV2 && V2Rich) { PlanPhase8Rich(town, orders, repYard); return; }
                 int repHop = RouteNewWorldStep(town, repYard);
                 orders.Add(NewOrder(town, OrderKind.Depart, $"P8 repair -> {_bs.TownName(repYard)}", destinationTownId: repHop, allowAutoSail: true));
                 LogPort(town, "P8", repHop, orders, $"REPAIR_SEEK hull={_nav.MinHullRatio():F2} -> {_bs.TownName(repYard)}");
