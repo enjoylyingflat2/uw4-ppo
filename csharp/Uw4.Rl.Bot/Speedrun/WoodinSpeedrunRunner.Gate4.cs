@@ -300,7 +300,10 @@ public sealed partial class WoodinSpeedrunRunner
         // 0. #187 side chain (needed by E263 = #180 + #187 -> #198 map). Run once #18 has no New World shares left
         //    (so #18 doesn't retake ports while we run 6 tavern hops) and while Veracruz #65 is peaceful (before #19 war) or after #19 dies.
         int chainTown = Chain187Town(out string chainWhy);
-        if (chainTown >= 0 && (!f18 || nwTotal18 == 0) && !IsHostileExclusiveTown(chainTown) && !(chainTown == 65 && AtWar(19) && _planner.Share(65) <= 0))
+        // UW4SR_CHAIN_ANGRY：鏈上那個港城市怒氣（TownFlags 4：酒館、遺跡門、交易所都不開）時先不跑支線，
+        // 否則在委拉克路斯↔美利達來回幾千天（rS s29：「設施 11 未開」到 8,000 天）。
+        bool chainAngry = SpeedrunFlags.ChainAngry && chainTown >= 0 && chainTown < W.Towns.Length && (W.Towns[chainTown].TownFlags & 4) != 0;
+        if (chainTown >= 0 && !chainAngry && (!f18 || nwTotal18 == 0) && !IsHostileExclusiveTown(chainTown) && !(chainTown == 65 && AtWar(19) && _planner.Share(65) <= 0))
         {
             // When both forces died (19-first runs) or a siege moved Portobelo shares (R30), its E88 entry holds the fleet until the inn
             // (E159) / gate (E161) step is taken, so take those steps here instead of looping on a rejected departure.

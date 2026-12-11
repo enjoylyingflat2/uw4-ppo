@@ -74,7 +74,11 @@ public static class SpeedrunFlags
     /// <summary>R32: squeeze a New World force's shares in any non-New-World port we stand in (stops the 71-69-Cape Verde bounce).</summary>
     public static readonly bool P8Fix = Env("UW4SR_P8_FIX") == "1";
     /// <summary>R32: leave Africa once E107 is done; fetch #194 on the way to India in P9 (the owner took #194 last).</summary>
-    public static readonly bool AutoDestFix = Env("UW4SR_AUTO_DEST_FIX") == "1";
+    /// <summary>UW4SR_AUTO_DEST_FIX=N：從 Phase N 起，自動移動選港時先設好導航目的地（1＝全程；空＝關）。</summary>
+    public static readonly int AutoDestFixFrom = int.TryParse(Env("UW4SR_AUTO_DEST_FIX"), out int adf) ? adf : int.MaxValue;
+    /// <summary>目前速通階段（runner 每步更新，給 port executor 等看）。</summary>
+    public static int CurrentPhase;
+    public static readonly bool ChainAngry = Env("UW4SR_CHAIN_ANGRY") == "1";
     public static readonly bool HopFix = Env("UW4SR_HOP_FIX") == "1";
     public static readonly bool Defer194 = Env("UW4SR_DEFER194") == "1";
     /// <summary>R33: P8 sink escorts first so a whole fleet dies (lowers the capital floor). 1 = all P8 battles, 2 = only while finishing the last port.</summary>

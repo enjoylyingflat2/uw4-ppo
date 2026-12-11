@@ -709,7 +709,7 @@ public sealed class SpeedrunPortExecutor
         if (dest < 0) return _ui.Do(new AutoSailGoManual(), "改手動出海");
         // UW4SR_AUTO_DEST_FIX：自動移動確認後導航可能沒換目的地（仍是上一段的港），自動移動一中斷，手動導航就開回原港
         //（P8 聖約翰→牙買加連續 20 天來回）。進入選港畫面就先把導航目的地設好。
-        if (Uw4.Bot.Player.SpeedrunFlags.AutoDestFix && _nav.Destination?.TownId != dest) _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
+        if (Uw4.Bot.Player.SpeedrunFlags.CurrentPhase >= Uw4.Bot.Player.SpeedrunFlags.AutoDestFixFrom && _nav.Destination?.TownId != dest) _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
         if (_autoSailStage == 10)
         {
             _autoSailStage = 11;

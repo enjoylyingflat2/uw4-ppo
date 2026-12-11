@@ -484,6 +484,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
 
     private void StepGameplay(PendingInput p)
     {
+        SpeedrunFlags.CurrentPhase = _phase;
         if (!_scoutDone && _bs.ElapsedDays >= ScoutDay && p.Screen != ScreenId.OceanSceneView && p.Screen != ScreenId.NavalBattleView)
             try { DumpMarketScout(); } catch (Exception ex) { Console.Error.WriteLine("SCOUT_FAIL " + ex); }
         if (_bs.ElapsedDays >= TraceFrom && p.Screen != ScreenId.OceanSceneView && p.Screen != ScreenId.NavalBattleView && _log.Count < 20000)
