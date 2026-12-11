@@ -536,7 +536,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
                 if (p.Screen == ScreenId.VillageMenu)
                 {
                     _nav.OnVillageMenu();
-                    if (_bs.PlayerFleet.Fatigue >= 15 && _ui.ChooseByText(p, "住宿")) return;
+                    if (_bs.PlayerFleet.Fatigue >= (SpeedrunFlags.SailFix ? 60 : 15) && _ui.ChooseByText(p, "住宿")) return;
                     if (_ui.ChooseByText(p, "補給")) return;
                     if (_nav.MinHullRatio() < 0.9 && _ui.ChooseByText(p, "修理船")) return;
                     if (_ui.ChooseByText(p, "出港")) return;

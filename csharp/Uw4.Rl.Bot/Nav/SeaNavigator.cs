@@ -325,7 +325,7 @@ public sealed partial class SeaNavigator
     public bool ShouldDock(int? townId, bool isVillage)
     {
         if (isVillage) return WantVillageDock?.Invoke() == true || VillageDetourActive || SailableDays() < 12 || MinHullRatio() < 0.5
-            || (!Uw4.Bot.Player.Phase40Flags.NoVillage && (_bs.PlayerFleet.Fatigue >= 35 || W.PlayerFleetStatus is 0 or 1 or 23));
+            || (!Uw4.Bot.Player.Phase40Flags.NoVillage && ((!Uw4.Bot.Player.SpeedrunFlags.SailFix && _bs.PlayerFleet.Fatigue >= 35) || W.PlayerFleetStatus is 0 or 1 or 23));
         if (townId == null) return false;
         // 城市怒氣的港：Phase 3.9 起（Core ba6747a）碼頭照常補給、出港，只是造船廠、交易所…不開——平常不靠（沒事可做），快斷糧／船快沉時照樣靠。
         if (townId is int at && AngryBlocked(at) && (Uw4.Bot.Player.Phase39Flags.OldAngry || (SailableDays() > 4 && MinHullRatio() >= 0.35))) return false;
@@ -343,6 +343,7 @@ public sealed partial class SeaNavigator
         Fleet fleet = _bs.PlayerFleet;
         (int x, int y) = FleetPos();
         TrackSpeed(x, y);
+        if (SailLog) LogSailDay(x, y);
 
         // 自動移動中：沿航線走（不能轉舵、不能操帆）；只在緊急時取消改手動。
         SailingRules sail = Sail;
@@ -530,6 +531,8 @@ public sealed partial class SeaNavigator
             (int ex, int ey) = dest.TownId is int dtw ? DockApproach(dtw) : (dest.X, dest.Y);
             HashSet<int>? forbidden = AvoidHostilePortZones ? BuildHostilePortForbidden(x, y, dest.TownId) : null;
             _path = Map.FindPath(x, y, ex, ey, avoid: _avoid.Count > 0 ? _avoid : null, forbidden: forbidden) ?? new List<(int, int)> { (ex, ey) };
+            // SAIL_FIX: A* ends on a tile centre, which can sit just outside Core's dock ring (Madras: 40px, ring 32) -> end on the dock point.
+            if (Uw4.Bot.Player.SpeedrunFlags.SailFix && dest.TownId != null && _path[^1] != (ex, ey)) _path.Add((ex, ey));
             _wp = 0;
             _bestWpDist = double.MaxValue;
             _bestWpTick = tick;
@@ -545,7 +548,8 @@ public sealed partial class SeaNavigator
         double d = PassMap.PixelDistance(x, y, wp.X, wp.Y);
 
         // 到了終點附近卻沒被問靠港：駛離 80 像素再回來（Core 只在候選港改變時才問）。
-        if (_wp >= _path.Count - 1 && d < 14 && dest.TownId is int town)
+        if (_wp >= _path.Count - 1 && dest.TownId is int town
+            && (Uw4.Bot.Player.SpeedrunFlags.SailFix ? InDockRing(town, x, y) || d < 5 : d < 14))
         {
             _arrivalBounces++;
             if (_arrivalBounces > 6)
@@ -1000,7 +1004,10 @@ public sealed partial class SeaNavigator
             double margin = !Uw4.Bot.Player.Phase44Flags.NoVillage44 && Destination.Why.Contains("補給村") ? 2.5 : 5;
             if (nearSea >= 0 && EstimateDays(x, y, nearSea) + margin < days) lowSupply = false;
         }
-        if (lowSupply && Uw4.Bot.Player.SpeedrunFlags.AfricaFix && AfricaLeg() && _destReplans < 3)
+        bool africaStarve = Uw4.Bot.Player.SpeedrunFlags.AfricaFix && AfricaLeg();
+        // SAIL_FIX: the same on any port-to-port ocean leg with 8+ days to go (Atlantic crossings, long Indian Ocean legs);
+        // not on short hops, where the strategy may turn the fleet to a siege or a sea op before it docks (rich s14 off Crete).
+        if (lowSupply && (africaStarve || Uw4.Bot.Player.SpeedrunFlags.SailFix && Destination?.TownId != null) && _destReplans < 3)
         {
             // AFRICA_FIX: with no water and food left only fatigue grows faster (+3/day, FleetDailyRules); sailors are lost at 100.
             // Keep sailing while the leg ends below the fatigue limit; the Kalibib detour keeps room for the half after the village.
@@ -1009,7 +1016,7 @@ public sealed partial class SeaNavigator
             double longNeed = Math.Max(progressNeed, Destination?.TownId is int lt ? EstimateDays(x, y, lt, longRun: true)
                 : PassMap.PixelDistance(x, y, Destination!.X, Destination.Y) * 1.3 / Math.Max(20, LongPixelsPerDay) + 1);
             double reach = StarveReach();
-            if (longNeed + 1 <= reach)
+            if (longNeed + 1 <= reach && (africaStarve || longNeed >= 8))
             {
                 lowSupply = false;
                 if (_bs.ElapsedDays != _starveLogDay && _log.Count < 20000)
@@ -1278,7 +1285,7 @@ public sealed partial class SeaNavigator
     private int ChooseHeading(int x, int y, int desired, int heading)
     {
         // 窄水道（河口、海峽、港邊）不搶風：偏離航線容易擱淺，直接朝航點走。
-        if (!OpenWater(x, y)) return _lastChosen = desired;
+        if (!OpenWater(x, y)) return _lastChosen = Uw4.Bot.Player.SpeedrunFlags.SailFix ? CoastalHeading(x, y, desired) : desired;
         double bestV = double.MinValue;
         int best = desired;
         double lastV = double.MinValue;

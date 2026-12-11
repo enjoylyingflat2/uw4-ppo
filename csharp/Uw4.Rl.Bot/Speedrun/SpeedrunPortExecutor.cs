@@ -275,6 +275,18 @@ public sealed class SpeedrunPortExecutor
         _ => -1,
     };
 
+    /// <summary>
+    /// SAIL_FIX: fatigue costs nothing on our ships until 100 (no rowing rooms; FleetDailyRules: crew lost at 100), and it drops 2～6 a
+    /// day in port anyway. Rest only when the next leg (+2/day, a high estimate) would bring it to 90.
+    /// </summary>
+    private bool FatigueNearLimitNextLeg()
+    {
+        int dest = _queue.FirstOrDefault(q => q.Kind == OrderKind.Depart)?.DestinationTownId ?? -1;
+        TownStatic st = W.TownStatics[Town];
+        double days = dest >= 0 && dest < W.TownStatics.Length ? _nav.EstimateDays(st.SeaEntryX, st.SeaEntryY, dest, longRun: true) : 20;
+        return _bs.PlayerFleet.Fatigue + 2 * days >= 90;
+    }
+
     private bool IsOrderSatisfied(PortOrder o)
     {
         switch (o.Kind)
@@ -303,7 +315,7 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.RepairAll:
                 return _bs.PlayerShips.All(sh => sh.MaxDurability == 0 || sh.Durability >= sh.MaxDurability * 0.95);
             case OrderKind.RestAtInn:
-                return _facilityDone || _bs.PlayerFleet.Fatigue <= 15;
+                return _facilityDone || _bs.PlayerFleet.Fatigue <= 15 || (SpeedrunFlags.SailFix && !FatigueNearLimitNextLeg());
             case OrderKind.EnterFacility:
                 return _entered || _facilityDone;
             case OrderKind.GuildBuyItem:
@@ -570,6 +582,11 @@ public sealed class SpeedrunPortExecutor
                         bool canAuto = o.AllowAutoSail && !_autoSailTried
                             && _planner.Share(Town) > 0 && _planner.Share(dest) > 0
                             && HasSurveyor();
+                        double autoDays = 0, manualDays = 0;
+                        // SAIL_FIX: auto-move cannot trim or tack; steer by hand when that is clearly faster (downwind legs).
+                        if (canAuto && SpeedrunFlags.SailFix && _nav.ManualFaster(Town, dest, out autoDays, out manualDays)) canAuto = false;
+                        if (SeaNavigator.SailLog)
+                            _log.Add($"[出港] d{_bs.ElapsedDays} {_bs.TownName(Town)}→{_bs.TownName(dest)} auto={canAuto} allow={o.AllowAutoSail} tried={_autoSailTried} share={_planner.Share(Town)}/{_planner.Share(dest)} surveyor={HasSurveyor()} est auto {autoDays:F1} manual {manualDays:F1}");
                         if (canAuto)
                         {
                             _autoSailTried = true;
@@ -1057,6 +1074,11 @@ public sealed class SpeedrunPortExecutor
         int hashemRoom = DesiredHashemRoom();
         int[] roomOrder = mode == DeckTemplate.Combat
             ? new[] { 3, 8, 6, 20, 4, 15, 7, 19, 13, 0 }
+            : SpeedrunFlags.SailFix && SpeedrunFlags.Rich && hashemRoom < 0
+                // SAIL_FIX (rich: trade income does not matter): Core's auto-move step counts the people in the first three cabins
+                // (the main-sail cabins) with the helm and the surveyor (SailingRules.AutoSailBudget); with one sail hand it sits on the
+                // 4 px/tick floor. Only #33, #35 and the later officers may sit there (#32 and #34 are refused: deck_person_limits.json).
+                ? new[] { 3, 4, 0, 20, 6, 15, 13, 19 }
             : hashemRoom == 4
                 ? new[] { 3, 4, 20, 6, 15, 0, 13, 19 }
                 : new[] { 3, 20, 4, 6, 15, 0, 13, 19 };

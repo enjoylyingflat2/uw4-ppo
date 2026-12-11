@@ -105,6 +105,13 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_NAVAL_STATION=N: NAVAL_FIX station distance in px (0 = default, the enemy heavy-gun range + 6).</summary>
     public static readonly int NavalStation = int.TryParse(Env("UW4SR_NAVAL_STATION"), out int ns) ? ns : 0;
 
+    /// <summary>UW4SR_SAIL_FIX=1 (docs/claude_line/AC_開船速度.md): near the coast steer the best velocity-made-good heading, not
+    /// straight into the wind; end the path on the port's dock point (the last A* tile can sit just outside Core's dock ring);
+    /// rich: fill the main-sail cabins early (auto-move speed counts them); steer by hand when that beats auto-move;
+    /// no inn rest or village stop for fatigue unless it would near 100 on the next leg; keep sailing on an empty hold on any
+    /// long leg while fatigue stays below 85 (as AFRICA_FIX). Default off.</summary>
+    public static readonly bool SailFix = Env("UW4SR_SAIL_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 
