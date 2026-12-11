@@ -21,3 +21,11 @@ claude-line（KNIFE、START_GOLD）→ claude-p8（P8_FAST）→ claude-p8b（P8
 2. Bot 很混沌，整局比較雜訊 ±1,000 天；改用分段快照（同一批 P8 起點）比較。
 3. P8 新大陸是最大黑洞：原本只有 14/25 打得完、中位數約 2,000 天；進 P8 時有錢可到 21/25、約 1,100 天。根因是錢＋艦隊戰力（我方約 2,000 對 #19 主艦隊 4,000～8,000）。
 4. 下一步：進 P8 前的錢與艦隊（造船／連射艦數量），以及海戰本身（適合當 PPO 子問題：短局、獎勵清楚）。
+
+## 2026-12-11 晚上更新
+- **最佳分支：`claude-best`**（= claude-p8n＋claude-save＋claude-rich）。旗標：
+  - 正常資金：`UW4SR_KNIFE=1 UW4SR_P8_V2=1 UW4SR_SAVE_GOLD=1500000 UW4SR_SAVE_MAXDAYS=600 UW4SR_NAV_FIX=1`
+  - 無限錢：`UW4SR_START_GOLD=99990000 UW4SR_RICH=1 UW4SR_KNIFE=1 UW4SR_P8_V2=1 UW4SR_NAV_FIX=1`
+- 新筆記：J 海戰、K 收買壞話、L 主人經驗、M 貿易最佳化、N 存錢期、O 新大陸速攻（P8Rich）、P 無限錢對照主人、Q 導航浪費（各自在分支上）。
+- 舊 Core（7423cbd）整局 32 種子：claude-p8n＋存 150 萬 15/32 通關、通關中位數 5,246（knife 12/32、5,912）。
+- 本機 Core 已更新到 core-audit b0c033d；新 Core 結果不同（s11 正常版在 d4127 回標題），基準要重量。
