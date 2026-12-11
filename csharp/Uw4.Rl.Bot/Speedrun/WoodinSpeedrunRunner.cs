@@ -656,6 +656,9 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             EnqueueBasraOpening(orders);
         }
 
+        // 1.5 Rich: rapid-fire warships from Basra, not Hangzhou (see RichBasraRapid)
+        if (town == 38) RichBasraRapid(orders);
+
         // 2. 損壞修船（耐久 < 85%）
         if (_bs.PlayerShips.Any(s => s.MaxDurability > 0 && s.Durability < s.MaxDurability * 0.85))
             orders.Add(NewOrder(town, OrderKind.RepairAll, "修船"));
@@ -834,6 +837,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     private bool ReadyToLeaveGulf()
     {
         if (_bs.ShipCount < 5) return false;
+        if (RichWaitsBasraRapid) return false;
         if (_bs.ElapsedDays >= _cfg.MaxIndiaDay) return true;
         // 需先讓印度洋勢力 ≥ 1000（讓卡利亥特入港一次觸發 E100！）
         int indInf = W.Forces[W.PlayerForceId].SeaAreaInfluence[3];
