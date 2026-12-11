@@ -61,9 +61,9 @@ public sealed partial class WoodinSpeedrunRunner
     /// <summary>Best loop of up to 8 North Sea ports we hold shares in, by <see cref="SaveLoopRate"/>: every 2- and 3-port loop,
     /// then local search from the best two (insert / remove / replace a port, reverse a stretch) while the rate improves.
     /// Bigger loops spread buying and selling over more ports and categories (less index wear) but sail further.</summary>
-    private int[] BestSaveLoop(out double bestRate)
+    private int[] BestSaveLoop(out double bestRate, int[]? towns = null)
     {
-        int[] pool = NorthSeaTowns.Where(t => TownQueries.IsActive(W, t) && _planner.Share(t) > 0 && !IsHostileExclusiveTown(t) && (W.Towns[t].TownFlags & 4) == 0).ToArray();
+        int[] pool = (towns ?? NorthSeaTowns).Where(t => TownQueries.IsActive(W, t) && _planner.Share(t) > 0 && !IsHostileExclusiveTown(t) && (W.Towns[t].TownFlags & 4) == 0).ToArray();
         var rate = new Dictionary<string, double>();
         double Rate(int[] l)
         {

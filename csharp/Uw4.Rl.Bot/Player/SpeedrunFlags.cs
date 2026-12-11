@@ -130,6 +130,12 @@ public static class SpeedrunFlags
     /// P7 no longer books refit money for ships it does not have; P5 docks at a Sofala held by #12 at war (as rich play). Default off.</summary>
     public static readonly bool NormFix = Env("UW4SR_NORM_FIX") == "1";
 
+    /// <summary>UW4SR_NORM2_FIX=1 (docs/claude_line/AH_正常資金2.md), normal money only (no effect while Rich): P2 money legs run
+    /// the best East Asia trade loop (not the Hangzhou-Macau bounce) and Hangzhou's military stops at 7,000; P2 (after Saeki)
+    /// and P3 pump the last influence into a port held 80%+ (as rich play), and P3 stays at peace; P7 under 3 rapid ships
+    /// saves for the ship instead of pumping North Sea influence. Default off.</summary>
+    public static readonly bool Norm2Fix = Env("UW4SR_NORM2_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 

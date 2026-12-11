@@ -231,7 +231,7 @@ public sealed partial class WoodinSpeedrunRunner
 
         //    2.2 單趟商業投資吃滿市占；若全北海免費空額耗盡且本港高持股 ≥80% 且商業未滿 9,700 → 帶「衝發展」直拉商發衝勢力值（零宣戰破 1,000！）
         bool ecoDevBoost = inNs && needNsInf && roomHere < 3 && !declaredWarHere && availNs < 15
-            && _planner.Share(town) >= 80 && W.Towns[town].EconomyDev < 9700 && _bs.Gold >= 80000;
+            && _planner.Share(town) >= 80 && W.Towns[town].EconomyDev < 9700 && _bs.Gold >= 80000 && !Norm2SavesForRapid;
         if (inNs && needNsInf && ((roomHere >= 3 || declaredWarHere) && _bs.Gold >= 60000 || ecoDevBoost)
             && (_planner.Share(town) > 0 || contractedHere))
         {
@@ -297,7 +297,7 @@ public sealed partial class WoodinSpeedrunRunner
         int minNsMilShare = hasHighNsMil ? 50 : 25;
         if (inNs && needNsInf && roomHere < 10 && !declaredWarHere && (availNs < 25 || maxNsPortAvail < 5)
             && _planner.Share(town) >= minNsMilShare && W.Towns[town].MilitaryDev < 9700 && _bs.Gold >= 80000
-            && !orders.Any(o => o.Kind == OrderKind.InvestMil))
+            && !orders.Any(o => o.Kind == OrderKind.InvestMil) && !Norm2SavesForRapid)
         {
             orders.Add(NewOrder(town, OrderKind.InvestMil, $"北海高持股軍投({_bs.TownName(town)},{_planner.Share(town)}%)", maxBags: 100, reserveGold: 55000));
             if (Array.IndexOf(NorthSeaE170Towns, town) >= 0 && !willHaveE170 && !willHave162)
