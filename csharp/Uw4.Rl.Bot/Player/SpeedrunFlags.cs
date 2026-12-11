@@ -73,6 +73,8 @@ public static class SpeedrunFlags
     public static readonly int P8EarnMaxDays = int.TryParse(Env("UW4SR_P8_EARN_MAXD"), out int pem) ? pem : 900;
     /// <summary>R32: squeeze a New World force's shares in any non-New-World port we stand in (stops the 71-69-Cape Verde bounce).</summary>
     public static readonly bool P8Fix = Env("UW4SR_P8_FIX") == "1";
+    /// <summary>R32: leave Africa once E107 is done; fetch #194 on the way to India in P9 (the owner took #194 last).</summary>
+    public static readonly bool Defer194 = Env("UW4SR_DEFER194") == "1";
     /// <summary>R31: P7 anti-stall (Iberia trade never targets a North Sea port; war allowed when the North Sea has no free share).</summary>
     public static readonly bool P7Unstick = Env("UW4SR_P7_UNSTICK") == "1";
     public static readonly bool P5Dbg = Env("UW4SR_P5_DBG") == "1";

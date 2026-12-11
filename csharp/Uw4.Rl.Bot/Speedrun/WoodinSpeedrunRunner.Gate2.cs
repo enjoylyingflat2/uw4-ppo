@@ -63,7 +63,7 @@ public sealed partial class WoodinSpeedrunRunner
             if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 印度過境#184+E224完成 → 進入P5非洲(#194+E107+#166)！");
         }
 
-        if (_phase == 5 && OwnsItem(194) && Played(107))
+        if (_phase == 5 && (OwnsItem(194) || SpeedrunFlags.Defer194) && Played(107))
         {
             _phase = 6;
             if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 非洲#194+E107完成 → 進入P6地中海(#193+謝爾#37)！");

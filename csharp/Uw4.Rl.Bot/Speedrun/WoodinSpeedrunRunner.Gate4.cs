@@ -154,6 +154,7 @@ public sealed partial class WoodinSpeedrunRunner
             orders.Add(NewOrder(town, OrderKind.ApplyDeck, "deck", deckMode: nwCombat ? DeckTemplate.Combat : DeckTemplate.SailTrade));
 
         if (_phase == 8) PlanPhase8NewWorld(town, orders);
+        else if (SpeedrunFlags.Defer194 && !OwnsItem(194) && Array.IndexOf(AfricaTowns, town) >= 0) PlanPhase5Africa(town, orders);
         else PlanPhase9IndiaEnd(town, orders);
         EnqueueFleetDoctrine(town, orders);
         _port.BeginVisit(orders);

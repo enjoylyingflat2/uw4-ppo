@@ -33,7 +33,7 @@ public sealed partial class WoodinSpeedrunRunner
 
     private void UpdatePhaseGate3()
     {
-        if (_phase == 6 && OwnsItem(193) && HasCompanion(37) && OwnsItem(194) && OwnsItem(184) && OwnsItem(196) && OwnsItem(197))
+        if (_phase == 6 && OwnsItem(193) && HasCompanion(37) && (OwnsItem(194) || SpeedrunFlags.Defer194) && OwnsItem(184) && OwnsItem(196) && OwnsItem(197))
         {
             _phase = 7;
             if (_log.Count < 4000) _log.Add($"[階段切換] d{_bs.ElapsedDays} 地中海#193+謝爾#37完成 → 進入P7北海(#192＋補滿戰艦)！");
