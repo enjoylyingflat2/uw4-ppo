@@ -94,3 +94,19 @@ Optuna 新大陸參數搜尋（`--to-end`，study p8end，22 訓練＋10 保留�
 - 非洲修正對無限錢版大致持平，對正常資金版通關 12→16。
 - 注意：p8f-save15（128 種子、存快照）不能當基準：開 `UW4SR_DUMP_PHASES` 存 P9 快照時會當掉（africa 分支已修），到 P9 的局都沒寫結果；只拿它的 P8 快照（75 個）用。
 - best4（＋前段 EARLY_FIX＋後段 LATE_FIX）32 種子已排在 runtime 2。
+
+## 12/12 凌晨：best4（＋前段 EARLY_FIX＋後段 LATE_FIX）整局 32 種子
+
+| 變體 | 通關 | 最快 | 通關中位 | 3,650 天內 |
+|---|---:|---:|---:|---:|
+| b3-rich | 29/32 | 2,636 | 3,014 | 24 |
+| **b4-rich** | **32/32** | **2,493** | **2,966** | **29** |
+| b3-save15 | 16/32 | 4,301 | 5,256 | 0 |
+| b4-save15 | 15/32 | 4,472 | 5,164 | 0 |
+
+## Optuna 新大陸參數搜尋（p8end，21/80 trial）
+
+目標＝P8 快照到正式通關的天數平均（未通關記 5,000）。trial 0（預設）4,083 → 最佳 trial 9 **2,721**。
+注意：trial 0 的 SAVE_GOLD＝0（base-env 沒帶存錢設定），不是我們實際用的 1.5M，基準偏差。前幾名都把 SAVE_GOLD 調到 2M～2.75M。
+trial 9：DECLARE_DIST 2700、DRY_HUNTS 5、ENGAGE 1.53、FB_BAN 30、FB_MISSES 1、FINISH_DIST 3900、FINISH_RATIO 3.10、GUARD_DIST 550、HEALTHY_HULL 0.60、HUNT_RATIO 2.42、REBUILD_SHIPS 4、RETREAT_HULL 0.445、RICH_OFF 700k、RICH_ON 2.1M、RICH_RAPID 1、SAVE_GOLD 2M、SAVE_MAXDAYS 700。
+公平對照（預設＋存 1.5M／預設＋存 2M／trial 9，全部 P8 快照）在 runtime 2 跑，結果寫 `uw4_cl/optuna/eval_t9.json`。
