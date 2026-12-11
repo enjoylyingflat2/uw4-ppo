@@ -51,7 +51,7 @@ public sealed partial class WoodinSpeedrunRunner
             && (_planner.Share(town) > 0 || town is 0 or 2 or 5 or 7);
         if (wantDeAnger && _bs.Gold >= 45000)
         {
-            int bags = _planner.Share(town) > 0 ? 40 : 20;
+            int bags = RichDeAngerBags(_planner.Share(town) > 0 ? 40 : 20);
             orders.Add(NewOrder(town, OrderKind.InvestMil, "王宮軍投解怒", maxBags: bags, reserveGold: 35000));
         }
 

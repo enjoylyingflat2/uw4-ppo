@@ -137,7 +137,7 @@ public sealed partial class WoodinSpeedrunRunner
         {
             if (_planner.Share(town) <= 0 && AvailableShareRoom(town) > 0)
                 orders.Add(NewOrder(town, OrderKind.ContractTown, "palace de-anger contract", maxBags: 1, reserveGold: 35000));
-            orders.Add(NewOrder(town, OrderKind.InvestMil, "palace de-anger", maxBags: 40, reserveGold: 35000));
+            orders.Add(NewOrder(town, OrderKind.InvestMil, "palace de-anger", maxBags: RichDeAngerBags(40), reserveGold: 35000));
         }
 
         if (_bs.PlayerFleet.Fatigue >= 28 && (W.Towns[town].FacilityBitmask & (1u << 8)) != 0 && _bs.Gold >= 500)

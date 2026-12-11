@@ -52,6 +52,11 @@ public sealed partial class WoodinSpeedrunRunner
         return res;
     }
 
+    /// <summary>Rich de-anger: each palace military investment clears the angry flag when bags >= roll(0..99), at most 20 bags a
+    /// transaction (PalaceRules.cs:15, :164-170), one day each; the executor stops as soon as the flag is gone. One 20-bag try per
+    /// visit made Hamburg (guild closed, E179 #162) cost six London-Hamburg round trips (s11 rich d1545-d1645).</summary>
+    private int RichDeAngerBags(int normal) => Rich ? 400 : normal;
+
     /// <summary>Rich, P0: still looping the Persian Gulf until Basra's rapid-fire refit is done (gives up on day 100).</summary>
     private bool RichWaitsBasraRapid => Rich && _phase == 0 && CountRapidGunShips() < RapidGoal && _bs.ElapsedDays < 100;
 

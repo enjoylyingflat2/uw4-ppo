@@ -407,7 +407,7 @@ public sealed partial class WoodinSpeedrunRunner
         if ((W.Towns[town].TownFlags & 4) != 0 && !SpeedrunGuards.IsMilitaryInvestForbidden(town)
             && _planner.Share(town) > 0 && _bs.Gold >= 15000)
         {
-            orders.Add(NewOrder(town, OrderKind.InvestMil, "1袋解怒", maxBags: 1, reserveGold: 5000));
+            orders.Add(NewOrder(town, OrderKind.InvestMil, "1袋解怒", maxBags: RichDeAngerBags(1), reserveGold: 5000));
         }
 
         // 0.5 疲勞過高先在旅館睡 1 天歸零（戰鬥態壓到 ≥20 就睡，杜絕帶疲勞打佐伯打到疲勞100回標題！）
