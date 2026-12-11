@@ -451,8 +451,41 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
     }
 
     private static readonly int TraceFrom = int.TryParse(Environment.GetEnvironmentVariable("UW4SR_TRACE_FROM"), out int tf0) ? tf0 : int.MaxValue;
+    private static readonly int ScoutDay = int.TryParse(Environment.GetEnvironmentVariable("UW4SR_SCOUT_DAY"), out int sd0) ? sd0 : int.MaxValue;
+    private bool _scoutDone;
+
+    /// <summary>R31 analysis only (default off): dump the market (open specialties, buy prices, monthly supply, sell prices,
+    /// planned sailing days) once at UW4SR_SCOUT_DAY to UW4SR_SCOUT_OUT, for offline trade-loop ranking.</summary>
+    private void DumpMarketScout()
+    {
+        _scoutDone = true;
+        var towns = new List<object>();
+        var pairs = new HashSet<(int, int)>();
+        var active = Enumerable.Range(0, W.Towns.Length).Where(t => t < Uw4Constants.TOWN_COUNT && TownQueries.IsActive(W, t)).ToList();
+        foreach (int t in active)
+        {
+            var slots = new List<object>();
+            for (int slot = 0; slot < 5; slot++)
+            {
+                int grade = R.Specialty.GetSpecialtyGrade(t, slot);
+                int cid = R.Specialty.GetSpecialtyCommodity(t, slot, true);
+                if (grade >= Uw4Constants.NO_SLOT || cid == Uw4Constants.NO_COMMODITY) continue;
+                int full = W.TownStatics[t].SpecialtySlots[slot].BaseSupply * (W.Towns[t].EconomyDev / 50 + 100) / 100;
+                slots.Add(new { slot, cid, grade, buy = R.Prices.GetBuyPrice(t, cid, grade), full, stock = W.Towns[t].SpecialtySlots[slot].Stock });
+                pairs.Add((cid, grade));
+            }
+            towns.Add(new { id = t, name = _bs.TownName(t), area = W.TownStatics[t].SeaAreaId, eco = W.Towns[t].EconomyDev, mil = W.Towns[t].MilitaryDev, share = _planner.Share(t), slots });
+        }
+        var sell = pairs.Select(pg => new { cid = pg.Item1, grade = pg.Item2, price = active.Select(t => (long)R.Prices.GetSellPrice(t, pg.Item1, pg.Item2)).ToArray() }).ToList();
+        var days = active.Select(a => active.Select(b => a == b ? 0.0 : Math.Round(_planner.Days(a, b), 1)).ToArray()).ToArray();
+        string outPath = Environment.GetEnvironmentVariable("UW4SR_SCOUT_OUT") ?? "scout.json";
+        File.WriteAllText(outPath, System.Text.Json.JsonSerializer.Serialize(new { day = _bs.ElapsedDays, gold = _bs.Gold, cargo = _planner.CargoCapacity(), active, towns, sell, days }));
+    }
+
     private void StepGameplay(PendingInput p)
     {
+        if (!_scoutDone && _bs.ElapsedDays >= ScoutDay && p.Screen != ScreenId.OceanSceneView && p.Screen != ScreenId.NavalBattleView)
+            try { DumpMarketScout(); } catch (Exception ex) { Console.Error.WriteLine("SCOUT_FAIL " + ex); }
         if (_bs.ElapsedDays >= TraceFrom && p.Screen != ScreenId.OceanSceneView && p.Screen != ScreenId.NavalBattleView && _log.Count < 20000)
             _log.Add($"[TR] d{_bs.ElapsedDays} st{_bs.Steps} {p.Kind}/{p.Screen} msg={p.MsgId} txt={p.Text?.Replace("\n"," ")} opts=[{string.Join(",", (p.MenuOptions ?? Array.Empty<MenuChoice>()).Select(o => (o.Enabled ? "" : "x") + o.Text.Trim()))}] rej={_bs.LastReject}");
         switch (p.Kind)
@@ -675,6 +708,11 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
             // 波斯灣三港只補溫和商投拉高特產配額，不抽乾買貨週轉金
             orders.Add(NewOrder(town, OrderKind.InvestEco, $"波斯灣商投增配額({_bs.TownName(town)})", maxBags: 15, maxGold: 30000, reserveGold: 60000));
         }
+        else if (town is 42 or 44 && IndiaLoopActive() && _planner.Share(town) > 0 && _planner.FreeSharePoints(town) > 0 && _bs.Gold >= 40000)
+        {
+            orders.Add(NewOrder(town, OrderKind.InvestEco, $"India loop quota ({_bs.TownName(town)})", maxBags: 20,
+                maxGold: Uw4.Bot.Player.Tun.L("P0_INDIA_LOOP_INV", 60000), reserveGold: 40000));
+        }
         else if (town is 43 or 42 or 44 or 78 or 45 or 80 or 47 && _planner.Share(town) <= 0 && _bs.Gold >= 20000)
         {
             // 東進沿岸樞紐港只簽 1 袋開交易所與自動航行（每港 1 天、<3,000 金！）
@@ -682,7 +720,7 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         }
 
         // 9. 單趟交易籃投影賣買合一（+1 天完成賣＋買！）
-        bool doTrade = (town is 38 or 41 or 40)
+        bool doTrade = (town is 38 or 41 or 40) || (town is 42 or 44 && IndiaLoopActive())
             || (_planner.Share(town) > 0 && (_planner.HeldCargo().Count > 0 || (nextDest >= 0 && _planner.Share(nextDest) > 0 && _bs.Gold < 280000)));
         if (doTrade && _planner.Share(town) > 0)
         {
@@ -778,9 +816,15 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         int indInf = W.Forces[W.PlayerForceId].SeaAreaInfluence[3];
         if (indInf < 1000 && _bs.ElapsedDays < _cfg.MaxIndiaDay - 15) return false;
         if (_bs.Gold >= _cfg.DepartIndiaGold) return true;
-        if (HasSurveyor() && _bs.Gold >= 180000) return true;
+        if (HasSurveyor() && _bs.Gold >= Uw4.Bot.Player.Tun.L("P0_SURVEYOR_GOLD", 180000)) return true;
         return false;
     }
+
+    /// <summary>R31 (default off): after E100, trade Calicut (42) &lt;-&gt; Ceylon (44) until UW4T_P0_INDIA_LOOP_GOLD or the day cap.</summary>
+    private bool IndiaLoopActive()
+        => _bs.Session.PlayedEvents.Contains(100) && _item167Day < 0
+           && _bs.Gold < Uw4.Bot.Player.Tun.L("P0_INDIA_LOOP_GOLD", 0)
+           && _bs.ElapsedDays < Uw4.Bot.Player.Tun.L("P0_INDIA_LOOP_MAXDAY", 700);
 
     private int ChooseNextDestination(int town)
     {
@@ -814,6 +858,10 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         else if (!hasE100)
         {
             target = town == 42 ? 44 : 42; // 卡利亥特觸發 E100
+        }
+        else if (IndiaLoopActive())
+        {
+            target = town == 42 ? 44 : 42; // R31 money loop Calicut <-> Ceylon until the gold goal
         }
         else if (!has167)
         {

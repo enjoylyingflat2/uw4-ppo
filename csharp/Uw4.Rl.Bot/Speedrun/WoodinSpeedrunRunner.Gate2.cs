@@ -363,7 +363,9 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         // 6. 若無法在公會宣戰 #11 且非洲無空額 → 就近出海攔截 #11 弱艦開戰
-        if (inAf && needAfInf && !declaredWarHere && !AtWar(11) && f11HasAf && (availAf < 40 || maxAfPortAvail < 12 || (SpeedrunFlags.WestAfrica11 && inWestAf && westAvailNow < 15)))
+        if (SpeedrunFlags.P5Fix && AtWar(11)) _p5HuntTries = 0;
+        bool p5HuntOk = !SpeedrunFlags.P5Fix || _bs.ElapsedDays >= _p5HuntBlockUntil;
+        if (p5HuntOk && inAf && needAfInf && !declaredWarHere && !AtWar(11) && f11HasAf && (availAf < 40 || maxAfPortAvail < 12 || (SpeedrunFlags.WestAfrica11 && inWestAf && westAvailNow < 15)))
         {
             int f11Fleet = FindSeaRivalFleet(11);
             if (f11Fleet >= 0)
@@ -372,6 +374,7 @@ public sealed partial class WoodinSpeedrunRunner
                 double distHere = PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, rf.PosX, rf.PosY);
                 if (distHere <= 1800)
                 {
+                    if (SpeedrunFlags.P5Fix && ++_p5HuntTries >= 3) { _p5HuntTries = 0; _p5HuntBlockUntil = _bs.ElapsedDays + 180; }
                     _activeHuntFleet = f11Fleet;
                     _chaseStartDay = _bs.ElapsedDays;
                     _lastChaseUpdateStep = _bs.Steps;
@@ -383,6 +386,20 @@ public sealed partial class WoodinSpeedrunRunner
             }
         }
 
+        // P5_FIX：船體太低又沒造船廠 → 直航最近非敵獨佔非洲造船廠（杜絕「緊急折返同一無船廠港」無限循環）
+        if (SpeedrunFlags.P5Fix && inAf && (W.Towns[town].FacilityBitmask & (1u << 2)) == 0 && _nav.MinHullRatio() < 0.6)
+        {
+            TownStatic ct = W.TownStatics[town];
+            int yard = AfricaTowns.Where(t => t != town && !IsHostileExclusiveTown(t) && (W.Towns[t].FacilityBitmask & (1u << 2)) != 0)
+                .OrderBy(t => PassMap.PixelDistance(ct.MapX, ct.MapY, W.TownStatics[t].MapX, W.TownStatics[t].MapY)).DefaultIfEmpty(-1).First();
+            if (yard >= 0 && PassMap.PixelDistance(ct.MapX, ct.MapY, W.TownStatics[yard].MapX, W.TownStatics[yard].MapY) <= 1600)
+            {
+                orders.Add(NewOrder(town, OrderKind.Depart, $"P5修船→{_bs.TownName(yard)}", destinationTownId: yard, allowAutoSail: true));
+                LogPort(town, "P5", yard, orders, $"REPAIR_SEEK hull={_nav.MinHullRatio():F2}");
+                return;
+            }
+        }
+
         int nextDest = ChooseNextP5(town, afInf, targetAfInf, inAf, willHaveE189, willHaveE191, hasMaskFlag75, willHave165, willHave176, willHaveE107, willHave183, willHave157);
         int tradeRes = Math.Min(15000, (int)(_bs.Gold / 4));
         // 綠角(#32)北上大西洋逆風跨海往拉斯帕馬斯(#31)/塞爾維亞(#13)解面具任務時，只賣不買把全貨艙留給水糧保長續航！
@@ -390,9 +407,13 @@ public sealed partial class WoodinSpeedrunRunner
         if ((_planner.Share(town) > 0 || contractedHere) && nextDest >= 0 && (_planner.Share(nextDest) > 0 || _planner.HeldCargo().Count > 0))
             orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P5賣買→{_bs.TownName(nextDest)}", destinationTownId: nextDest, reserveGold: tradeRes, sellOnly: maskNorthLeg));
         orders.Add(NewOrder(town, OrderKind.Depart, $"P5往{_bs.TownName(nextDest)}", destinationTownId: nextDest, allowAutoSail: true));
-        LogPort(town, "P5", nextDest, orders, $"afInf={afInf}(av={availAf}) r11={R.Ruins.IsDiscovered(34)} r10={R.Ruins.IsDiscovered(29)} e189={willHaveE189} e191={willHaveE191} f75={hasMaskFlag75} #165={willHave165} #176={willHave176} e107={willHaveE107} e124={Played(124)} #183={willHave183} #157={willHave157}");
+        LogPort(town, "P5", nextDest, orders, $"afInf={afInf}(av={availAf}) r11={R.Ruins.IsDiscovered(34)} r10={R.Ruins.IsDiscovered(29)} e189={willHaveE189} e191={willHaveE191} f75={hasMaskFlag75} #165={willHave165} #176={willHave176} e107={willHaveE107} e124={Played(124)} #183={willHave183} #157={willHave157}" + (SpeedrunFlags.P5Dbg ? P5Dbg() : ""));
     }
 
+    private string _p5Br = "";
+    private bool _p5Seen29;
+    private int _p5HuntTries;
+    private long _p5HuntBlockUntil;
     private int ChooseNextP5(
         int town, int afInf, int targetAfInf, bool inAf,
         bool hasE189, bool hasE191, bool hasMask75, bool has165,
@@ -401,35 +422,35 @@ public sealed partial class WoodinSpeedrunRunner
         // A. 剛從塞爾維亞 (#13) 買回面具 (flag 75) → 南下回聖喬治 (#29) 交面具拿 #165 + 開 Ruin 10！
         if (hasMask75 && !has165)
         {
-            if (town is 13 or 12 or 11) return 31;
-            if (town is 31 or 30) return 32;
-            if (inAf) return RouteAfricaStep(town, 29);
-            return 31;
+            if (town is 13 or 12 or 11) { _p5Br = "L404"; return 31; }
+            if (town is 31 or 30) { _p5Br = "L405"; return 32; }
+            if (inAf) { _p5Br = "L406"; return RouteAfricaStep(town, 29); }
+            _p5Br = "L407"; return 31;
         }
 
         // B. 已完成聖喬治廣場 E191，還沒買回面具 (flag 75) → 需帶 ≥ 25,000 金才北上去塞爾維亞 (#13) 買面具（杜絕 0 金破產空飛！）
         if (hasE191 && !hasMask75 && !has165 && (_bs.Gold >= 25000 || town is 13 or 12 or 11 or 31))
         {
-            if (town == 13) return _bs.Gold >= 10000 ? 31 : 32;
-            if (town is 31 or 30 or 12 or 11) return _bs.Gold >= 15000 ? 13 : 32;
-            if (town == 32) return 31;
-            if (inAf) return RouteAfricaStep(town, 32);
-            return 31;
+            if (town == 13) { _p5Br = "L413"; return _bs.Gold >= 10000 ? 31 : 32; }
+            if (town is 31 or 30 or 12 or 11) { _p5Br = "L414"; return _bs.Gold >= 15000 ? 13 : 32; }
+            if (town == 32) { _p5Br = "L415"; return 31; }
+            if (inAf) { _p5Br = "L416"; return RouteAfricaStep(town, 32); }
+            _p5Br = "L417"; return 31;
         }
 
         // C. 若還在印度側還沒進非洲（索哥德拉 #76 → 摩加迪休 #37）
         if (!inAf)
         {
-            if (town is 76 or 39) return 37;
-            if (town is 31 or 30 or 12 or 13 or 11) return 32;
-            return 76;
+            if (town is 76 or 39) { _p5Br = "L423"; return 37; }
+            if (town is 31 or 30 or 12 or 13 or 11) { _p5Br = "L424"; return 32; }
+            _p5Br = "L425"; return 76;
         }
 
         // D. 已持 #157 → 直航北上西非 #72 希拉雷奧湟撈 #194（不繞小港！）
         if (has157 && !OwnsItem(194))
         {
             int launch = !IsHostileExclusiveTown(72) ? 72 : 32;
-            return RouteAfricaStep(town, launch);
+            _p5Br = "L432"; return RouteAfricaStep(town, launch);
         }
 
         // E. 已觸發 E124，去索法拉 (#34) 遺跡觸發 E221 取 #183！
@@ -437,17 +458,17 @@ public sealed partial class WoodinSpeedrunRunner
         if (Played(124) && !has183)
         {
             if ((IsHostileExclusiveTown(34) || IsHostileExclusiveTown(35)) && AtWar(12))
-                return town == 29 ? 73 : RouteAfricaStep(town, 29);
-            return RouteAfricaStep(town, 34);
+                { _p5Br = "L440"; return town == 29 ? 73 : RouteAfricaStep(town, 29); }
+            _p5Br = "L441"; return RouteAfricaStep(town, 34);
         }
 
         // F. 條件已齊（#176 + Ruin 11 + afInf >= 2000）卻還沒觸發 E124 → 去最近非 #29/#34 的非洲港（往索法拉順路！）
         if (has176 && R.Ruins.IsDiscovered(34) && afInf >= 2000 && !Played(124))
-            return town == 29 ? 73 : (town == 34 ? 35 : RouteAfricaStep(town, 34));
+            { _p5Br = "L446"; return town == 29 ? 73 : (town == 34 ? 35 : RouteAfricaStep(town, 34)); }
 
         // G. 已持 #165 但還沒開聖喬治 Ruin 10 (#176 + E107) → 直奔聖喬治 #29！
         if (has165 && (!has176 || !hasE107))
-            return RouteAfricaStep(town, 29);
+            { _p5Br = "L450"; return RouteAfricaStep(town, 29); }
 
         // H. 還沒開索法拉 Ruin 11（剛進東非）→ 單向前進（絕不往回頭走！）沿東非收免費港到索法拉 #34！
         if (!R.Ruins.IsDiscovered(34))
@@ -459,22 +480,23 @@ public sealed partial class WoodinSpeedrunRunner
                 int t = eastChain[k];
                 if (IsHostileExclusiveTown(t)) continue;
                 if (t == 34 || (AvailableShareRoom(t) >= 20 && _bs.Gold >= 60000))
-                    return RouteAfricaStep(town, t);
+                    { _p5Br = "L462"; return RouteAfricaStep(town, t); }
             }
-            return RouteAfricaStep(town, 34);
+            _p5Br = "L464"; return RouteAfricaStep(town, 34);
         }
 
         // I. 已觸發 E189 但還沒解 E191 → 直奔聖喬治 #29 一次做完 E190(公會)+E191(廣場)！
         if (hasE189 && !hasE191 && !has165)
-            return RouteAfricaStep(town, 29);
+            { _p5Br = "L469"; return RouteAfricaStep(town, 29); }
 
         // J. 還沒觸發 E189（需要 afInf >= 1000 於非聖喬治碼頭）或還沒衝到目標勢力值（1,850 / 2,050）：
         //    1) 若已達 1000 且人在聖喬治 #29，先跳最近的聖多美 #73 碼頭立刻觸發 E189！
         if (!hasE189 && afInf >= 1000 && town == 29)
-            return 73;
+            { _p5Br = "L474"; return 73; }
 
         //    2) 首圈單向西進直衝西非（趁 #12 尚未敵對一口氣吃下開普敦 #35 → 盧安達 #33 → 聖多美 #73 → 聖喬治 #29 宣戰 #11！絕不回頭！）
-        bool reachedStGeorge = _planner.Share(29) > 0 || AtWar(11);
+        if (town == 29) _p5Seen29 = true;
+        bool reachedStGeorge = _planner.Share(29) > 0 || AtWar(11) || (SpeedrunFlags.P5Fix && _p5Seen29);
         if (!reachedStGeorge && town is 37 or 75 or 36 or 74 or 34 or 35 or 33 or 73 && afInf < targetAfInf)
         {
             int[] westChain = { 34, 35, 33, 73, 29 };
@@ -484,20 +506,20 @@ public sealed partial class WoodinSpeedrunRunner
                 int t = westChain[k];
                 if (IsHostileExclusiveTown(t)) continue;
                 if (t == 29 || t == 35 || (AvailableShareRoom(t) >= 15 && _bs.Gold >= 70000))
-                    return RouteAfricaStep(town, t);
+                    { _p5Br = "L487"; return RouteAfricaStep(town, t); }
             }
-            if (!IsHostileExclusiveTown(29)) return RouteAfricaStep(town, 29);
+            if (!IsHostileExclusiveTown(29)) { _p5Br = "L489"; return RouteAfricaStep(town, 29); }
         }
 
         //    3) 衝勢力值到 targetAfInf（優先同側最近可投港/高持股可軍投港，杜絕跨非洲 29↔33 乒乓！）
         if (afInf < targetAfInf)
         {
             int pick = PickNextAfricaInvestPort(town);
-            if (pick >= 0 && pick != town) return RouteAfricaStep(town, pick);
+            if (pick >= 0 && pick != town) { _p5Br = "L496"; return RouteAfricaStep(town, pick); }
         }
 
         int fallback = !has165 ? RouteAfricaStep(town, 29) : RouteAfricaStep(town, 34);
-        return GuardBounce(fallback, AfricaTowns, town);
+        _p5Br = "L500"; return GuardBounce(fallback, AfricaTowns, town);
     }
 
     /// <summary>沿非洲沿海單線拓撲安全分段跳轉，嚴格避開敵對獨佔港，避免 L2 無限原地折返！</summary>
@@ -541,6 +563,14 @@ public sealed partial class WoodinSpeedrunRunner
         for (int k = iCur - dir; k >= 0 && k < spine.Length; k -= dir)
             if (!IsHostileExclusiveTown(spine[k])) return spine[k];
         return cur;
+    }
+
+    private string P5Dbg()
+    {
+        var sb = new System.Text.StringBuilder(" DBG br=" + _p5Br + " w11=" + AtWar(11) + " w12=" + AtWar(12) + " ");
+        foreach (int t in AfricaTowns)
+            sb.Append($"{t}:{_planner.Share(t)}/{AvailableShareRoom(t)}{(IsHostileExclusiveTown(t) ? "H" : "")}m{W.Towns[t].MilitaryDev / 100} ");
+        return sb.ToString();
     }
 
     private int PickNextAfricaInvestPort(int curTown)

@@ -406,7 +406,9 @@ public sealed partial class WoodinSpeedrunRunner
             if (town is 11 or 12 or 13 && _bs.Gold < 90000 && NorthSeaTowns.Count(t => _planner.Share(t) > 0) <= 1)
             {
                 int ibTrade = PickNorthSeaTradePort(town);
-                if (ibTrade >= 0 && ibTrade != town && _planner.Share(ibTrade) > 0) return ibTrade;
+                // R31: an owned North Sea port is a 60-day leg from Iberia for a slow fleet, which bounces back forever.
+                if (ibTrade >= 0 && ibTrade != town && _planner.Share(ibTrade) > 0
+                    && !(SpeedrunFlags.P7Unstick && Array.IndexOf(NorthSeaTowns, ibTrade) >= 0)) return ibTrade;
             }
             int gib = !IsHostileExclusiveTown(12) ? 12 : (!IsHostileExclusiveTown(13) ? 13 : 11);
             int iberia = !IsHostileExclusiveTown(11) ? 11 : (!IsHostileExclusiveTown(13) ? 13 : 4);
@@ -564,7 +566,9 @@ public sealed partial class WoodinSpeedrunRunner
             if (!neededPorts.Any(p => HoldsExclusive(p, f))) tier1.Add(f);
         }
         if (tier1.Count > 0) return tier1.ToArray();
-        if (TotalAvailableShare(NorthSeaTowns) < 25 && CountRapidGunShips() >= 3 && tier2.Count > 0)
+        // R31: with no free share left anywhere in the North Sea, waiting for a 3rd rapid ship never ends (no shipyard share to
+        // build one), so open war on a weak league anyway.
+        if (TotalAvailableShare(NorthSeaTowns) < 25 && (CountRapidGunShips() >= 3 || (SpeedrunFlags.P7Unstick && TotalAvailableShare(NorthSeaTowns) == 0)) && tier2.Count > 0)
             return tier2.ToArray();
         // 僅在 #1/#2/#5 三商會合計市占 < 80%（代表克利福德軍 #4 幾乎統一全北海！）且我方有 ≥3 艘連射戰艦且 #174 已完成或無他路時才碰 #4！
         if (!AtWar(4) && weakTotalShare < 80 && TotalAvailableShare(NorthSeaTowns) < 25 && CountRapidGunShips() >= 3)

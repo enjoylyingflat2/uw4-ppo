@@ -65,6 +65,13 @@ public static class SpeedrunFlags
     /// <summary>R30: water target (days at required crew) for the P8 Atlantic supply refit; 0 keeps the old 25-day target.
     /// Basis: Cape Verde -> Cayenne took 31-35 days and Cayenne -> St John's 37-41 days in rI logs, so 25 days bounced fleets back.</summary>
     public static readonly int AtlanticDays = int.TryParse(Env("UW4SR_ATL_DAYS"), out int ad) ? ad : 0;
+    /// <summary>R31: gold at which a normal-money P8 run strikes #19 in stages (port by port) instead of waiting for the whole
+    /// squeeze cost, which grows with #19 and is never caught at ~1,100 gold a day; 0 keeps the old all-at-once war chest.</summary>
+    public static readonly long P8Stage = long.TryParse(Env("UW4SR_P8_STAGE"), out long ps) ? ps : 0;
+    /// <summary>R31: P7 anti-stall (Iberia trade never targets a North Sea port; war allowed when the North Sea has no free share).</summary>
+    public static readonly bool P7Unstick = Env("UW4SR_P7_UNSTICK") == "1";
+    public static readonly bool P5Dbg = Env("UW4SR_P5_DBG") == "1";
+    public static readonly bool P5Fix = Env("UW4SR_P5_FIX") == "1";
     /// Default off (= v10f).</summary>
     public static readonly bool P9Truce = Env("UW4SR_P9_TRUCE") == "1";
 

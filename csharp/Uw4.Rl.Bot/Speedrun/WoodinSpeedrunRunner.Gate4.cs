@@ -405,6 +405,8 @@ public sealed partial class WoodinSpeedrunRunner
 
         // 1. Dynamic war chest: compute exact cost to sweep all of tf's ports in ONE clean pass.
         if (!_nwStrike && (_bs.Gold >= warChestGoal || (tfTotal <= 50 && _bs.Gold >= squeezeCost + 25_000L))) _nwStrike = true;
+        // R31: strike #19 in stages once a smaller chest is saved; each burst finishes whole ports (canFinishPort below).
+        if (!_nwStrike && tf == 19 && SpeedrunFlags.P8Stage > 0 && _bs.Gold >= SpeedrunFlags.P8Stage) _nwStrike = true;
         if (_nwStrike && tf == 19 && _bs.Gold < Math.Min(Uw4.Bot.Player.Tun.L("G4_STRIKE_ABORT", 220_000L), squeezeCost) && tfTotal > 35) _nwStrike = false;
         if (_nwStrike && tf == 18 && _bs.Gold < 35_000 && tfTotal > 15) _nwStrike = false;
 

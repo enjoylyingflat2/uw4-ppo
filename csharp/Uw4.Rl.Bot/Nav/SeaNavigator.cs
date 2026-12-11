@@ -1023,6 +1023,8 @@ public sealed partial class SeaNavigator
             if (Destination?.TownId is int dt0 && (W.Towns[dt0].FacilityBitmask & 4u) != 0) return;
             int yard = NearestKnownTown(x, y, -1, needShipyard: true);
             if (yard >= 0 && EstimateDays(x, y, yard) <= Math.Max(3, days - 2)) nearest = yard;
+            // UW4SR_P5_FIX：到不了任何造船廠時，改道去沒造船廠的港也修不了船 → 照原目的地走，不無限折返。
+            else if (Uw4.Bot.Player.SpeedrunFlags.P5Fix && nearest >= 0 && (W.Towns[nearest].FacilityBitmask & 4u) == 0) return;
         }
         if (nearest < 0 || nearest == Destination?.TownId) return;
         double nd = EstimateDays(x, y, nearest);
