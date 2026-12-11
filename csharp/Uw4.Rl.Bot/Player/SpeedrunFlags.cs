@@ -29,6 +29,15 @@ public static class SpeedrunFlags
     /// (no E188 Portobelo round trip), then enters the Veracruz gate in the same stop (ruin 20; E121 fires on the way back to the street).</summary>
     public static readonly bool KnifeSheath = Env("UW4SR_KNIFE") == "1";
 
+    /// <summary>UW4SR_P8_FAST=1: P8 squeezes every #18/#19 port only down to a common keep level (the capital to its fleet floor),
+    /// so the force keeps its towns (no 10-round buy-back, no sieges of ports it left), then one or two naval victories
+    /// (-2% at every port within 3,333px, no floor) dissolve it in one go. Engages per force only with 2x the keep-level
+    /// squeeze (+200k) in hand; until then the old P8 logic runs. Default off.</summary>
+    public static readonly bool NewWorldFast = Env("UW4SR_P8_FAST") == "1";
+
+    /// <summary>UW4SR_P8_KEEP=N: share P8_FAST leaves the force in each non-capital port (default 2).</summary>
+    public static readonly int NewWorldFastKeep = int.TryParse(Env("UW4SR_P8_KEEP"), out int k) ? k : 2;
+
     /// <summary>UW4SR_START_GOLD=N sets the treasury once at the start (diagnostic: how much of the bot's time is money). Default off.</summary>
     public static readonly uint StartGold = uint.TryParse(Env("UW4SR_START_GOLD"), out uint g) ? g : 0;
 

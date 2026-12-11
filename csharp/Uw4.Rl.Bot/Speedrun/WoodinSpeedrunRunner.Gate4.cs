@@ -36,6 +36,8 @@ public sealed partial class WoodinSpeedrunRunner
     private int _nwTradeOrigin = -1;
     private int _nwTradeHop = -1;
     private int _nwTradeReturns;
+    private int _nwFastTf = -1;
+    private bool _nwFastOn;
 
     private bool EndingReached()
     {
@@ -390,10 +392,29 @@ public sealed partial class WoodinSpeedrunRunner
         long squeezeCost = SqueezeCostOf(tf);
         long warChestGoal = tf == 18 ? Math.Min(550_000L, squeezeCost + 60_000L) : Math.Min(2_400_000L, squeezeCost + 200_000L);
 
+        // P8_FAST keep levels: the capital can only be squeezed to its fleet floor (TownShareRules.cs:273-277), every other
+        // port is left at an even keep >= that floor, so ceil(keep/2) victories (NavalBattleRules.Loot.cs:367, no floor) clear
+        // all ports in the same battle and CheckLostTown (NpcFleetRules.AutoSiege.cs:404) dissolves the force.
+        if (SpeedrunFlags.NewWorldFast && tf != _nwFastTf) { _nwFastTf = tf; _nwFastOn = false; }
+        int fastKeep = SpeedrunFlags.NewWorldFastKeep;
+        int fastCapTarget = Math.Max(Math.Min(1, fastKeep), CountActiveForceFleets(tf));
+        int FastExcess(int t) => Math.Max(0, ShareOf(t, tf) - (t == tfCap ? fastCapTarget : fastKeep));
+        long FastCost(int t) => (long)FastExcess(t) * Math.Max(1, W.Towns[t].EconomyDev / 2);
+        int[] fastPorts = CaribbeanTowns.Where(t => TownQueries.IsActive(W, t) && FastExcess(t) > 2).ToArray();
+        long fastCost = CaribbeanTowns.Where(t => TownQueries.IsActive(W, t)).Sum(FastCost);
+        // commit to the fast plan for this force only with twice the keep-level squeeze in hand (buy-backs and re-sieges during the
+        // sweep roughly double the bill; an underfunded fast sweep is slower than the old P8), until then the old P8 runs
+        if (SpeedrunFlags.NewWorldFast && !_nwFastOn && _bs.Gold >= 2 * fastCost + 200_000L) { _nwFastOn = true; _nwStrike = true; }
+        bool fast = _nwFastOn;
+        bool fastFinish = fast && AtWar(tf) && fastPorts.Length == 0;
+
         // 1. Dynamic war chest: compute exact cost to sweep all of tf's ports in ONE clean pass.
-        if (!_nwStrike && (_bs.Gold >= warChestGoal || (tfTotal <= 50 && _bs.Gold >= squeezeCost + 25_000L))) _nwStrike = true;
-        if (_nwStrike && tf == 19 && _bs.Gold < Math.Min(220_000L, squeezeCost) && tfTotal > 35) _nwStrike = false;
-        if (_nwStrike && tf == 18 && _bs.Gold < 35_000 && tfTotal > 15) _nwStrike = false;
+        if (!fast)
+        {
+            if (!_nwStrike && (_bs.Gold >= warChestGoal || (tfTotal <= 50 && _bs.Gold >= squeezeCost + 25_000L))) _nwStrike = true;
+            if (_nwStrike && tf == 19 && _bs.Gold < Math.Min(220_000L, squeezeCost) && tfTotal > 35) _nwStrike = false;
+            if (_nwStrike && tf == 18 && _bs.Gold < 35_000 && tfTotal > 15) _nwStrike = false;
+        }
 
         int ownedCarib = CaribbeanTowns.Count(t => _planner.Share(t) > 0);
         // Anti-bankruptcy 2-port rule: always get a 2nd Caribbean port (1 bag) so we can trade if gold runs low!
@@ -470,7 +491,23 @@ public sealed partial class WoodinSpeedrunRunner
         long invReserve = town is 69 or 71 ? 15_000 : (ownedCarib < 2 ? 45_000 : (_nwStrike ? 25_000 : 40_000));
         long portHereCost = (long)enemyHere * Math.Max(1, W.Towns[town].EconomyDev / 2);
         bool canFinishPort = tf == 18 || _bs.Gold >= Math.Min(portHereCost + invReserve, 380_000L) || enemyHere <= 10;
-        if (squeezeOk && canFinishPort && !deferCapital && enemyHere > 0 && room > 0 && _bs.Gold >= invReserve + 10_000)
+        if (fast)
+        {
+            // squeeze this port down to its keep level in one stay (20 bags/day), any port order, capital included
+            int ex = FastExcess(town);
+            long step = Math.Max(1, W.Towns[town].EconomyDev / 2);
+            if (AtWar(tf) && _nwStrike && ex > 0 && room > 0 && _bs.Gold >= 20_000 + Math.Min(ex, 20) * step)
+            {
+                if (_planner.Share(town) <= 0)
+                    orders.Add(NewOrder(town, OrderKind.ContractTown, $"contract {_bs.TownName(town)}", maxBags: 20, reserveGold: 15_000));
+                int fill = _planner.Share(town) > 0 ? UnoccupiedShare(town) : 0;
+                // a sieged port is angry: exchange closed, so squeeze with palace military investment (also rolls the anger off)
+                bool angry = (W.Towns[town].TownFlags & 4) != 0;
+                orders.Add(NewOrder(town, angry ? OrderKind.InvestMil : OrderKind.InvestEco,
+                    $"fast squeeze #{tf} {_bs.TownName(town)} ({enemyHere}% -> keep {enemyHere - ex}%)", maxBags: ex + fill, reserveGold: 20_000));
+            }
+        }
+        else if (squeezeOk && canFinishPort && !deferCapital && enemyHere > 0 && room > 0 && _bs.Gold >= invReserve + 10_000)
         {
             if (_planner.Share(town) <= 0)
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"contract {_bs.TownName(town)}", maxBags: 20, reserveGold: Math.Min(invReserve, 15_000)));
@@ -478,6 +515,46 @@ public sealed partial class WoodinSpeedrunRunner
         }
         bool willInvest = orders.Any(o => o.Kind is OrderKind.InvestEco or OrderKind.ContractTown);
         long estGold = willInvest ? invReserve : _bs.Gold;
+
+        // P8_FAST sweep: nearest port above its keep level; a 100% tf port is sieged first (TownCaptured: tf -12, we +10,
+        // NavalBattleRules.Siege.cs:128 -> NpcFleetRules.AutoSiege.cs:283), the rest are entered and squeezed. Once every
+        // port sits at its keep level, the hunt below (fastFinish) collects the finishing victories.
+        if (fast && AtWar(tf) && _nwStrike && town is not (69 or 71) && fastPorts.Length > 0)
+        {
+            bool fastHealthy = CountRapidGunShips() >= 3 && _nav.MinHullRatio() >= 0.80 && _bs.PlayerFleet.Fatigue < 40;
+            double Dist(int t) => PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, W.TownStatics[t].MapX, W.TownStatics[t].MapY);
+            int goal = fastPorts.Where(t => t != town && (fastHealthy || !IsHostileExclusiveTown(t))
+                    && estGold >= 20_000 + Math.Min(FastExcess(t), 20) * Math.Max(1, W.Towns[t].EconomyDev / 2))
+                .OrderBy(Dist).DefaultIfEmpty(-1).First();
+            if (goal >= 0)
+            {
+                if (IsHostileExclusiveTown(goal) && Dist(goal) <= 1500 && !willInvest)
+                {
+                    bool attackable = false;
+                    try { attackable = R.NavalBattle.ClassifyTownTarget(goal) == TownTargetVerdict.Attackable; } catch { }
+                    if (attackable)
+                    {
+                        TownStatic gst = W.TownStatics[goal];
+                        _siegeSpot = NavalBattleController.FiringSpot(PassMap.Shared(R.Sailing), W, goal) ?? (gst.SeaEntryX, gst.SeaEntryY);
+                        _activeSiegeTown = goal;
+                        _chaseStartDay = _bs.ElapsedDays;
+                        _combat.BeginSiege(goal, $"P8 fast siege {_bs.TownName(goal)}");
+                        orders.Add(NewOrder(town, OrderKind.Depart, $"fast siege {_bs.TownName(goal)}", destX: _siegeSpot.Value.X, destY: _siegeSpot.Value.Y, allowAutoSail: false));
+                        LogPort(town, "P8", -1, orders, $"FAST_SIEGE#{goal} keep={fastKeep}/{fastCapTarget} {NwStatus()}");
+                        return;
+                    }
+                }
+                int fastHop = RouteNewWorldStep(town, goal);
+                if (fastHop != town)
+                {
+                    if (_planner.Share(town) > 0 && (_planner.Share(fastHop) > 0 || _planner.HeldCargo().Count > 0))
+                        orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P8 trade -> {_bs.TownName(fastHop)}", destinationTownId: fastHop, reserveGold: willInvest ? 0 : Math.Min(15000, _bs.Gold / 4)));
+                    orders.Add(NewOrder(town, OrderKind.Depart, $"P8 fast sweep -> {_bs.TownName(fastHop)}", destinationTownId: fastHop, allowAutoSail: true));
+                    LogPort(town, "P8", fastHop, orders, $"FAST_SWEEP goal={_bs.TownName(goal)} tf={tf} keep={fastKeep}/{fastCapTarget} cost={fastCost} left={fastPorts.Length} {NwStatus()}");
+                    return;
+                }
+            }
+        }
 
         // 4. Landfall / South-America outpost ports (69 / 71):
         //    From Pernambuco (69), ALWAYS hop to Cayenne (71) first (~1,800px); 69 -> Caribbean directly (~4,000px) always aborts!
@@ -521,7 +598,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool finishCap = tfTowns == 1 && tfCap < W.Towns.Length && (ShareOf(tfCap, tf) <= 6 || AvailableShareRoom(tfCap) <= 0);
         bool needBattleToOpen = caribLocked && !caribReachable && warChest;
         bool needBattleToDeclare = !AtWar(tf) && warChest && !declaredWarHere;
-        int target = healthy ? FindNewWorldEnemyFleet(maxDist: (finishCap || needBattleToOpen) ? 2600 : 1800, onlyForce: tf) : -1;
+        int target = healthy ? FindNewWorldEnemyFleet(maxDist: (finishCap || needBattleToOpen || fastFinish) ? 2600 : 1800, onlyForce: tf) : -1;
         // Track whether our last HUNT from this same port actually fought a battle; after 2 dry hunts, reposition closer or siege!
         if (_nwLastHuntEngaged >= 0)
         {
@@ -531,7 +608,7 @@ public sealed partial class WoodinSpeedrunRunner
             _nwLastHuntEngaged = -1;
         }
         bool huntDryHere = _nwHuntFailTown == town && _nwHuntFails >= 2;
-        bool wantHunt = target >= 0 && !huntDryHere && !need187BeforeWar19 && !willInvest && (needBattleToDeclare || finishCap || needBattleToOpen || tfTotal <= 6);
+        bool wantHunt = target >= 0 && !huntDryHere && !need187BeforeWar19 && !willInvest && (needBattleToDeclare || finishCap || needBattleToOpen || tfTotal <= 6 || fastFinish);
 
         if (wantHunt)
         {
@@ -559,7 +636,7 @@ public sealed partial class WoodinSpeedrunRunner
             _lastChaseUpdateStep = _bs.Steps;
             _combat.BeginHunt(target, declare: !AtWar(tf), $"NW hunt f#{tf} fleet#{target}");
             orders.Add(NewOrder(town, OrderKind.Depart, $"hunt force #{tf}", destX: rf.PosX, destY: rf.PosY, allowAutoSail: false));
-            LogPort(town, "P8", -1, orders, $"HUNT f{tf}#{target} cap={finishCap} open={needBattleToOpen} towns={tfTowns} total={tfTotal} cost={squeezeCost} {NwStatus()}");
+            LogPort(town, "P8", -1, orders, $"HUNT f{tf}#{target} cap={finishCap} open={needBattleToOpen} fast={fastFinish} keep={fastKeep}/{fastCapTarget} towns={tfTowns} total={tfTotal} cost={squeezeCost} {NwStatus()}");
             return;
         }
 
@@ -590,7 +667,7 @@ public sealed partial class WoodinSpeedrunRunner
             next = CaribbeanTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && _planner.Share(t) <= 0 && AvailableShareRoom(t) > 0).DefaultIfEmpty(-1).First();
         if (next < 0 && squeezeOk && (willInvest || estGold >= 35_000))
             next = PickNewWorldSqueezePort(town, tf, tfTowns, allowOutposts: !caribReachable && !caribLocked);
-        if (next < 0 && ((!AtWar(tf) && warChest) || needBattleToOpen || finishCap))
+        if (next < 0 && ((!AtWar(tf) && warChest) || needBattleToOpen || finishCap || fastFinish))
         {
             // Sail to the open Caribbean port closest to tf's remaining Caribbean ports (so we intercept fleets right outside 65/66 or 61/62!)
             int[] tfCarib = CaribbeanTowns.Where(t => TownQueries.IsActive(W, t) && ShareOf(t, tf) > 0).ToArray();
@@ -629,7 +706,7 @@ public sealed partial class WoodinSpeedrunRunner
         if (_planner.Share(town) > 0 && (_planner.Share(next) > 0 || _planner.HeldCargo().Count > 0))
             orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P8 trade -> {_bs.TownName(next)}", destinationTownId: next, reserveGold: willInvest ? 0 : Math.Min(15000, _bs.Gold / 4)));
         orders.Add(NewOrder(town, OrderKind.Depart, $"P8 -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: autoSail));
-        LogPort(town, "P8", next, orders, $"tf={tf} strike={_nwStrike} cost={squeezeCost} towns={tfTowns} total={tfTotal} rapid={rapid} {NwStatus()}");
+        LogPort(town, "P8", next, orders, $"tf={tf} strike={_nwStrike} cost={squeezeCost} fast={fastCost}/{fastPorts.Length}/keep{fastKeep} towns={tfTowns} total={tfTotal} rapid={rapid} {NwStatus()}");
     }
 
     /// <summary>Handles the case where #18/#19 has 0 New World shares left but still survives in Africa/Europe (e.g. #18 in London/Amsterdam or #19 in West Africa 32/72/29/33).</summary>
