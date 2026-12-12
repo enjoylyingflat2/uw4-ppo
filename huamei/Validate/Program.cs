@@ -79,6 +79,28 @@ if (mode == "trade")
     File.WriteAllLines("D:/UW4_PPO/huamei/notes/trade_sell_day0.tsv", S);
     Console.WriteLine($"wrote trade_day0.tsv {L.Count - 1} rows"); return;
 }
+if (mode == "crew")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var rbk = bs.Queries.For(W);
+    var ab = rbk.Ability;
+    var fl = W.Fleets[W.PlayerFleetId];
+    var ids = new HashSet<int>();
+    foreach (var pid in W.FlagshipCabinPersonIds) if (pid != 236) ids.Add(pid);
+    for (int pid = 0; pid < W.Persons.Length; pid++) if (W.GetPerson(pid).ForceId == W.PlayerForceId) ids.Add(pid);
+    foreach (int it in new[] { 112, 113 })
+        Console.WriteLine($"ITEM {it}: " + System.Text.Json.JsonSerializer.Serialize(W.Items[it], new System.Text.Json.JsonSerializerOptions { IncludeFields = true }));
+    for (int pid = 0; pid < W.Persons.Length; pid++)
+    {
+        int ac; try { ac = ab.CalcAccountingCap(pid); } catch { continue; }
+        var pp = W.GetPerson(pid);
+        if (ac >= 150) Console.WriteLine($"CAND P{pid} acct {ac} force {pp.ForceId}");
+    }
+    foreach (var pid in ids.OrderBy(x => x))
+        Console.WriteLine($"P{pid} force {W.GetPerson(pid).ForceId} acct {ab.CalcAccountingCap(pid)} purserRole? {(rbk.Crew.FindFlagshipRolePerson(3) == pid)}");
+    return;
+}
 if (mode == "yard")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
