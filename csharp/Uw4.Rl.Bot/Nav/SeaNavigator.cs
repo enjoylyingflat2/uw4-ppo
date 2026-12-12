@@ -228,6 +228,7 @@ public sealed partial class SeaNavigator
     public bool AvoidHostilePortZones { get; set; }
     /// <summary>追艦時關閉海上避敵，避免 4 連射戰艦主動獵敵卻被避敵演算法轉向逃跑。</summary>
     public bool SuppressAvoid { get; set; }
+    /// <summary>北海缺船時，航路上的海盜與無砲敵艦即使戰力低也要避開。</summary>
     public bool AvoidBoardingFleets { get; set; }
     /// <summary>高續航長段（如 P9 盧安達→開普敦已改裝補給艙）跳過無謂的補給村繞路。</summary>
     public bool SuppressVillageDetour { get; set; }
@@ -428,7 +429,7 @@ public sealed partial class SeaNavigator
                 {
                     _avoidLogDay = _bs.ElapsedDays;
                     _log.Add(boardingFleet != null
-                        ? $"[NORM4] d{_bs.ElapsedDays} boarding fleet ahead at {threat.Dist:F0}px (power ratio {threat.Ratio:F2}), heading {desired}->{avoid}"
+                        ? $"[NORM4] d{_bs.ElapsedDays} 避接舷 距離 {threat.Dist:F0} 戰力比 {threat.Ratio:F2} 航向 {desired}→{avoid}"
                         : $"[避敵] 第 {_bs.ElapsedDays} 天 ({x},{y}) 敵對艦隊在 {threat.Dist:F0} 像素外（戰力比 {threat.Ratio:F1}），航向 {desired}→{avoid}");
                 }
                 desired = avoid;
@@ -1189,8 +1190,8 @@ public sealed partial class SeaNavigator
         double distance = 240;
         foreach (Fleet fleet in W.Fleets)
         {
-            // Core can start a pirate encounter with a fleet still moored at a port.
-            if ((fleet.NavigationFlags & 5) != 0 || fleet.ShipInstanceIds[0] == Uw4Constants.NO_SHIP) continue;
+            // Skip inactive and already encountered fleets, but moored fleets can still attack.
+            if ((fleet.NavigationFlags & 5) != 0 || fleet.ActionOrderMode == 6 || fleet.ShipInstanceIds[0] == Uw4Constants.NO_SHIP) continue;
             double d = PassMap.PixelDistance(x, y, fleet.PosX, fleet.PosY);
             if (d >= distance) continue;
             double angle = SignedAngle(Sail.DirectionTo(x, y, fleet.PosX, fleet.PosY) - heading) * Math.PI / 128;
@@ -1198,7 +1199,7 @@ public sealed partial class SeaNavigator
             var kind = rules.NavalBattle.ClassifyEncounter(fleet);
             if (kind == NavalBattleRules.EncounterKind.None) continue;
             int flag = fleet.ShipInstanceIds[0];
-            if (kind != NavalBattleRules.EncounterKind.Pirate && (_bs.ShipCount >= 5 || flag < 100
+            if (kind != NavalBattleRules.EncounterKind.Pirate && (flag < 100
                 || _bs.Data.Texts.Battle.NpcShips[flag - 100].CannonId != 0)) continue;
             nearest = fleet;
             distance = d;

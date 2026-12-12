@@ -736,10 +736,6 @@ public sealed partial class WoodinSpeedrunRunner
 
     private int PickNorthSeaTradePort(int curTown, int[]? poolOverride = null)
     {
-        if (Norm4On && _phase == 7 && poolOverride == null
-            && (_planner.Share(curTown) > 0 || W.Forces[W.PlayerForceId].SeaAreaInfluence[0] >= 1000)
-            && Norm4TradePort(curTown, includeIberia: true) is int trade && trade >= 0)
-            return trade;
         TownStatic cur = W.TownStatics[curTown];
         var held = _planner.HeldCargo();
         int free = Math.Max(0, _planner.CargoCapacity() - held.Count);
@@ -750,6 +746,12 @@ public sealed partial class WoodinSpeedrunRunner
         // 同時納入已持股之北海港＋近鄰伊比利港（#11/#13/#12），北海段嚴格排除怒港（交易所關閉，杜絕 s11 南特↔布魯日空跑 66 趟 400 天！）
         int[] tradePool = poolOverride ?? NorthSeaTowns.Concat(new[] { 11, 13, 12 }).ToArray();
         var owned = tradePool.Where(t => TownQueries.IsActive(W, t) && _planner.Share(t) > 0 && !IsHostileExclusiveTown(t) && (!filterAngry || (W.Towns[t].TownFlags & 4) == 0)).Distinct().ToList();
+
+        // Before the 1,000 influence event, keep the original approach from unowned ports.
+        if (Norm4On && _phase == 7 && poolOverride == null
+            && (_planner.Share(curTown) > 0 || W.Forces[W.PlayerForceId].SeaAreaInfluence[0] >= 1000)
+            && Norm4TradePort(curTown, owned) is int trade)
+            return trade;
 
         int best = -1;
         double bestScore = 0;

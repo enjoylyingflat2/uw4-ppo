@@ -1000,7 +1000,7 @@ public sealed class SpeedrunPortExecutor
                     if (!c.IsRoom || c.CommodityId is not int cid || c.IsNewPurchase || _tradeSkipped.Contains((slot, c.CargoSlot))) continue;
                     uint price = c.UnitPrice ?? 0;
                     int cost = c.CostPrice ?? 0;
-                    // 賣出條件：SellOnly 模式無條件清倉（供改艙）；否則有利潤或到目的地即賣
+                    // SellOnly 清倉後不買，LiquidateCargo 清倉後按新目的港補貨。
                     bool sell = o.SellOnly || o.LiquidateCargo || (o.LoopAhead is { } ahead
                         ? price >= ahead.Max(t => _planner.SellPrice(t, cid, c.Grade ?? 1)) // no port ahead in the loop pays more
                         : price > cost || _planner.ShouldSellHere(Town, cid, c.Grade ?? 1, cost, price, true, 1));
