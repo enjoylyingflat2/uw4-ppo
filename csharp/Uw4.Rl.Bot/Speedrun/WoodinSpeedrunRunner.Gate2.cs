@@ -370,14 +370,16 @@ public sealed partial class WoodinSpeedrunRunner
         // A win gives about +400 influence and the war opens #11's shares to buy.
         bool normalHunt = availAf < 40 || maxAfPortAvail < 12 || (SpeedrunFlags.WestAfrica11 && inWestAf && westAvailNow < 15);
         bool earlyHunt = SpeedrunFlags.EarlyFix && inWestAf;
-        if (inAf && needAfInf && !declaredWarHere && (!AtWar(11) || earlyHunt) && f11HasAf && (normalHunt || earlyHunt))
+        bool questReady = (willHaveE189 && !willHave165) || (hasMaskFlag75 && !willHave176);
+        if (inAf && needAfInf && !declaredWarHere && (!AtWar(11) || earlyHunt) && f11HasAf && (normalHunt || earlyHunt)
+            && (!P35On || !questReady))
         {
             int f11Fleet = FindSeaRivalFleet(11);
             if (f11Fleet >= 0)
             {
                 Fleet rf = W.Fleets[f11Fleet];
                 double distHere = PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, rf.PosX, rf.PosY);
-                if (distHere <= (!normalHunt ? 900 : earlyHunt ? 3500 : 1800))
+                if (distHere <= (P35On ? 900 : !normalHunt ? 900 : earlyHunt ? 3500 : 1800))
                 {
                     _activeHuntFleet = f11Fleet;
                     _chaseStartDay = _bs.ElapsedDays;

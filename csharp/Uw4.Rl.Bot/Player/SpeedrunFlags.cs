@@ -134,6 +134,9 @@ public static class SpeedrunFlags
     /// (and 4+ ships) saves for the next one and sails to a yard to refit it. Default off.</summary>
     public static readonly bool Norm3Fix = Env("UW4SR_NORM3_FIX") == "1";
 
+    /// <summary>UW4SR_P35_FIX=1: normal-money Southeast Asia and Africa influence routing. Default off.</summary>
+    public static readonly bool P35Fix = Env("UW4SR_P35_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 

@@ -702,6 +702,9 @@ public sealed partial class WoodinSpeedrunRunner
             target = town == 47 ? 48 : 47; // 異港酒館觸發 E229
         else if (seaInf >= 1000 && !Played(163) && town == 47)
             target = !IsHostileExclusiveTown(80) ? 80 : 48; // 異港碼頭觸發 E163（避開敵獨佔港！）
+        else if (P35On && _phase == 3 && seaInf < 2000 && _bs.ElapsedDays - _phaseDays[3] >= 240
+            && P35SeaSharePort(town) is int sharePort and >= 0)
+            target = sharePort;
         else if (_phase == 3 && seaInf < 2050 && (AtWar(15) || !SeaTowns.Any(t => W.Towns[t].ForceShares.Any(s => s.ForceId == 15 && s.SharePercent > 0)))
             && (SeaTowns.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max() < 12
                 || (seaInf >= 1500 && _bs.Gold >= 200000 && SeaTowns.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max() < 25))
