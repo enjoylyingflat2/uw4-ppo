@@ -144,6 +144,8 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_P9S_FIX=1: P8+ homeward, a siege that opened the enemy port we were heading to docks there
     /// instead of turning back to the nearest safe port (s11: Sofala opened, bot sailed 20 days back to Cape Town).</summary>
     public static readonly bool P9sFix = Env("UW4SR_P9S_FIX") == "1";
+    /// <summary>UW4SR_P5H_FIX=1 (docs/claude_line/AQ item 1): P5 does not send a declare-war hunt on #11 while at war with #11.</summary>
+    public static readonly bool P5hFix = Env("UW4SR_P5H_FIX") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.

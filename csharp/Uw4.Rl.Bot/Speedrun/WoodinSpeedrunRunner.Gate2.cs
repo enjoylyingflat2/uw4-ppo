@@ -370,7 +370,9 @@ public sealed partial class WoodinSpeedrunRunner
         // A win gives about +400 influence and the war opens #11's shares to buy.
         bool normalHunt = availAf < 40 || maxAfPortAvail < 12 || (SpeedrunFlags.WestAfrica11 && inWestAf && westAvailNow < 15);
         bool earlyHunt = SpeedrunFlags.EarlyFix && inWestAf;
-        if (inAf && needAfInf && !declaredWarHere && (!AtWar(11) || earlyHunt) && f11HasAf && (normalHunt || earlyHunt))
+        // P5H_FIX (docs/claude_line/AQ): at war with #11 already -> no new declare-war hunt; the sea side calls such a hunt done at
+        // once (StepOceanGate1B P5), so s11 sailed out and back 35 times (d1312-1378, d1439-1469). Invest / trade / quests instead.
+        if (inAf && needAfInf && !declaredWarHere && (!AtWar(11) || earlyHunt && !SpeedrunFlags.P5hFix) && f11HasAf && (normalHunt || earlyHunt))
         {
             int f11Fleet = FindSeaRivalFleet(11);
             if (f11Fleet >= 0)
