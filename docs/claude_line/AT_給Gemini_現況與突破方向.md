@@ -341,6 +341,6 @@ GPT（6.3 Astra）擔任顧問，負責讀紀錄和程式，找出下一個最�
   - 每個海域做得好可再省半個月到兩個月，全局極限約再省半年。
 - **航程下限**：只算必經港的最短航程，約 800 天。
 - **倉庫**：
-  - GitHub `enjoylyingflat2/UW4_PPO`（RL 線）；
+  - GitHub `enjoylyingflat2/uw4-ppo`（RL 線）；
   - `uw4-game` 分支 `core-audit`（Core）。
   - Bot 是 C#（`csharp/Uw4.Rl.Bot`），旗標在 `Player/SpeedrunFlags.cs`。
