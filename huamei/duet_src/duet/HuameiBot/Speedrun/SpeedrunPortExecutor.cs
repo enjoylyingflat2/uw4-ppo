@@ -317,7 +317,7 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.InvestMil:
                 return _investDone || SpeedrunGuards.IsMilitaryInvestForbidden(Town) || W.Towns[Town].MilitaryDev >= 9900;
             case OrderKind.TradeSingleVisit:
-                return _tradeDone || _planner.Share(Town) <= 0;
+                return _tradeDone || (_planner.Share(Town) <= 0 && !o.Why.StartsWith("spice"));
             case OrderKind.RecruitSailors:
                 return _entered && (!_recruitPlanned || _recruitRounds <= 0);
             case OrderKind.RepairAll:
@@ -1034,7 +1034,7 @@ public sealed class SpeedrunPortExecutor
             _tradeShipIdx = 0;
 
             // 交易籃投影：用「清空後的空艙數」與「現有金庫＋本趟賣出收入－保留金」計算本港買進清單！
-            if (!o.SellOnly && o.DestinationTownId >= 0 && o.DestinationTownId != Town && _planner.Share(o.DestinationTownId) > 0)
+            if (!o.SellOnly && o.DestinationTownId >= 0 && o.DestinationTownId != Town && (_planner.Share(o.DestinationTownId) > 0 || o.Why.StartsWith("spice")))
             {
                 int cap = _planner.CargoCapacity();
                 int remainingHeld = _tradeSkipped.Count;
