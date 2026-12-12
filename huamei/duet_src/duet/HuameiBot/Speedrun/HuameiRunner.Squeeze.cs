@@ -1,0 +1,57 @@
+using Uw4.Core.Rules;
+using Uw4.Data;
+
+namespace Uw4.Bot.Speedrun;
+
+// claude line: remove a house by squeezing its shares (stay at war; commercial/military investment beyond the
+// free shares comes out of an at-war owner). Core CheckLostTown: a force whose share hits 0 in a town is checked;
+// 0 towns left -> dissolve; 1 town left and treasury < 1000 -> sell-ship rescue, else dissolve. The capital keeps
+// a floor = active fleet count (%). HM_SQUEEZE=<force> inserts the step after the first econ step and turns truce off.
+public sealed partial class HuameiRunner
+{
+    private static readonly int SqueezeForce = EnvInt("HM_SQUEEZE", -1);
+    private static readonly int SqueezeKeep = EnvInt("HM_SQUEEZE_KEEP", 6_000);
+
+    private int ShareOf(int town, int force) => W.Towns[town].ForceShares.Where(s => s.ForceId == force).Sum(s => (int)s.SharePercent);
+    private bool ForceGone(int force) => W.Forces[force].CapitalTownId == Uw4Constants.NO_TOWN;
+    private int[] ForceTowns(int force) => Enumerable.Range(0, Math.Min(W.Towns.Length, 97)).Where(t => ShareOf(t, force) > 0).ToArray();
+    private int SqueezeFloor(int force, int town) => W.Forces[force].CapitalTownId == town ? HouseFleets(force).Count() : 0;
+
+    private string SqueezeState(int force)
+        => ForceGone(force) ? $"F{force} DISSOLVED" :
+           $"F{force} treasury {W.Forces[force].TreasuryGold:N0} cap T{W.Forces[force].CapitalTownId} fleets {HouseFleets(force).Count()} towns {string.Join(" ", ForceTowns(force).Select(t => $"T{t}:{ShareOf(t, force)}(me{_planner.Share(t)})"))} war={AtWar(force)}";
+
+    private RouteStep SqueezeStep(int force) => new(
+        $"擠股移除勢力 #{force}", () => ForceGone(force) || ForceTowns(force).All(t => ShareOf(t, force) <= SqueezeFloor(force, t)),
+        here =>
+        {
+            var towns = ForceTowns(force).Where(t => ShareOf(t, force) > SqueezeFloor(force, t)).ToArray();
+            if (towns.Length == 0) return -1;
+            if (_bs.Gold < SqueezeKeep + 20_000) return -1;   // trade first
+            return towns.OrderBy(t => t == W.Forces[force].CapitalTownId ? 1 : 0).ThenBy(t => _planner.Share(t) > 0 ? 0 : 1).First();
+        },
+        (here, o) =>
+        {
+            Note($"[SQZ] d{_bs.ElapsedDays} at {_bs.TownName(here)} gold {_bs.Gold:N0} | {SqueezeState(force)}");
+            if (ShareOf(here, force) <= SqueezeFloor(force, here)) return;
+            if (_planner.Share(here) <= 0)
+            {
+                o.Add(NewOrder(here, OrderKind.ContractTown, $"squeeze open {_bs.TownName(here)}", maxBags: ContractBags, reserveGold: SqueezeKeep));
+                return;
+            }
+            var pl = InvestPlan(here, Math.Max(0, (long)_bs.Gold - SqueezeKeep));
+            if (pl.Eco > 0) o.Add(NewOrder(here, OrderKind.InvestEco, $"squeeze F{force}", maxBags: pl.Eco, reserveGold: SqueezeKeep));
+            if (pl.Mil > 0) o.Add(NewOrder(here, OrderKind.InvestMil, $"squeeze F{force}", maxBags: pl.Mil, reserveGold: SqueezeKeep));
+        },
+        Live: true, Econ: false);
+
+    private long _sqzLastMonth = -1;
+    private void SqueezeMonthly()
+    {
+        if (SqueezeForce < 0 || _inTitle) return;
+        long m = _bs.ElapsedDays / 30;
+        if (m == _sqzLastMonth) return;
+        _sqzLastMonth = m;
+        Note($"[SQZ-M] d{_bs.ElapsedDays} {SqueezeState(SqueezeForce)} | me gold {_bs.Gold:N0} eaInf {Influence(5)}");
+    }
+}

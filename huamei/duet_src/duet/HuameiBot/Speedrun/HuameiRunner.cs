@@ -88,6 +88,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
             if (_bs.Steps >= _cfg.MaxSteps) { stop = $"max steps {_cfg.MaxSteps}"; break; }
             if (DateTime.UtcNow > deadline) { stop = "wall timeout"; break; }
             UpdateProofs();
+            SqueezeMonthly();
             if (EndingReached()) { stop = $"ending on day {_bs.ElapsedDays}"; break; }
 
             PendingInput p = _bs.Pending;

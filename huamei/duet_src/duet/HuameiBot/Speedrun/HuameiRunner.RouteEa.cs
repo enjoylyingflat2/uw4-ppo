@@ -202,6 +202,11 @@ public sealed partial class HuameiRunner
                     Ready: () => TalkMark(226) >= 2 && IsFirst(3)),
             });
         }
+        if (SqueezeForce >= 0)
+        {
+            int first = r.FindIndex(x => x.Name.StartsWith("跑商、投資到東亞第一"));
+            r.Insert(first, SqueezeStep(SqueezeForce));
+        }
         if (Spice == 1)
         {
             int eq = r.FindIndex(x => x.Name.StartsWith("#13 裝上算盤"));
