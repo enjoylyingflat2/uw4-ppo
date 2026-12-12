@@ -54,6 +54,7 @@ public sealed partial class HuameiRunner
         _sqzLastMonth = m;
         {
             var hp = W.Persons[(int)W.ProtagonistId];
+            Note($"[I111] d{_bs.ElapsedDays} flags {W.Items[111].Flags} wearers [{string.Join(",", Enumerable.Range(0, W.Persons.Length).Where(i => W.Persons[i].EquippedItems.Contains((byte)111)))}] heroEq [{string.Join(",", W.Persons[(int)W.ProtagonistId].EquippedItems)}]");
             Note($"[LV-M] d{_bs.ElapsedDays} hero sea {AbilityRules.ExpLevel(hp.SeaExp)} trade {AbilityRules.ExpLevel(hp.TradeExp)} scheme {R.Ability.GetPersonStat((int)W.ProtagonistId, 8, 19, 0)} #13 scheme {R.Ability.GetPersonStat(13, 8, 19, 0)} gold {_bs.Gold:N0}");
         }
         if (SqueezeForce < 0) return;

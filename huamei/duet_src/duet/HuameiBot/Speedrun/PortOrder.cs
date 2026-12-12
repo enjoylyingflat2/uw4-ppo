@@ -39,6 +39,8 @@ public enum OrderKind
     TreatFarm,
     /// <summary>claude line: plaza shop talks (free, no time) until the treat roll lines up (see TreatOffset), then leave.</summary>
     PlazaBurn,
+    /// <summary>claude line: tavern plan "壞話" (slander) against force TargetItemId at town DestinationTownId (staff in the flagship's room 19).</summary>
+    Slander,
 }
 
 public enum DeckTemplate

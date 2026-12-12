@@ -35,6 +35,7 @@ public sealed partial class HuameiRunner
     private List<RouteStep> _route = new();
     private int _stepIdx = -1;
     private int _replans;
+    private long _replanDayB = -1;
     private RouteStep? _replanStep;
     private static readonly int MaxReplans = EnvInt("HM_MAX_REPLANS", 4);
     private int _replanSerial = -1;
@@ -221,6 +222,8 @@ public sealed partial class HuameiRunner
     private void PlanRoutePort(int town, List<PortOrder> orders)
     {
         if (_replanSerial != _bs.ArrivalSerial) { _replanSerial = _bs.ArrivalSerial; _replans = 0; _waitHere = false; }
+        else if (RouteB && _bs.ElapsedDays != _replanDayB && _replans > 2) _replans = 2; // B: a day passed in port (waiting) → fresh re-plans
+        _replanDayB = _bs.ElapsedDays;
         bool waited = _waitHere;
         _waitHere = false;
         _replans++;
@@ -261,6 +264,13 @@ public sealed partial class HuameiRunner
         }
         int dest = s.Dest(town);
         if (dest >= 0 && dest != town) dest = Hop(town, dest);
+        if ((dest < 0 || dest == town) && RouteB)
+        {
+            // B: never sail an econ leg (it can cross the world); wait a day here instead
+            Note($"[ROUTE] d{_bs.ElapsedDays} {s.Name}: nothing to do at {_bs.TownName(town)} → wait a day");
+            orders.Add(NewOrder(town, OrderKind.RestAtInn, "wait (route B idle)"));
+            return;
+        }
         if (dest < 0 || dest == town)
         {
             // nothing to do here and nowhere to go: trade a leg rather than loop in port

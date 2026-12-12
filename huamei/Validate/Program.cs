@@ -23,6 +23,19 @@ SailingRules sail = bs.Queries.For(W).Sailing;
 var shipsR = bs.Queries.For(W).Ships;
 var planner = new Planner(SailTables.Load(data.DataDir), sail);
 
+if (mode == "destroy")
+{
+    var kn = new Uw4.Bot.Graph.GameKnowledge(System.IO.Path.Combine(root, "data"), System.IO.Path.Combine(root, "saves"));
+    for (int h = 0; h < 7; h++)
+    {
+        var g = Uw4.Bot.Graph.EventGraphBuilder.Build(kn, h);
+        foreach (var kv in g.ByEvent)
+            foreach (var e in kv.Value.Effects)
+                if (e.Effect.Class == 9)
+                    Console.WriteLine($"hero {h} E{kv.Key} pc {e.Pc} cls 9 sub {e.Effect.Sub} {e.Effect.Summary} core={e.ReachableInCore}");
+    }
+    return;
+}
 if (mode == "req")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
@@ -84,6 +97,10 @@ if (mode == "schem")
         var item = W.Items[it];
         if (item.EquipEffectType == 19 || item.EquipEffectType == 2 && false) Console.WriteLine($"SC item {it} effect {item.EquipEffectType} bonus {item.BonusValue} home T{item.HomeTownId} flags {item.Flags}");
     }
+    var rb = bs.Queries.For(W);
+    foreach (int t in new[] { 42, 38, 43, 0, 2, 5, 13, 54, 59, 47 })
+        Console.WriteLine($"SC yard T{t} r{Uw4.Core.Rules.TownQueries.RegionOf(W, t)} build [{string.Join(" ", rb.Shipyard.BuildableSpecs(t, 4).Select(x => x.Id))}]");
+    { int fl0 = W.Fleets[W.PlayerFleetId].ShipInstanceIds[0]; Console.WriteLine($"SC flagship {fl0} type {W.Ships[fl0].ShipTypeId} rooms [{string.Join(",", W.Ships[fl0].RoomTypes)}] cabins [{string.Join(",", W.FlagshipCabinPersonIds.Take(W.Ships[fl0].RoomTypes.Length))}]"); }
     foreach (int pid in new[] { 3, 13, 14, 15, 24 }) Console.WriteLine($"SC member P{pid} seaLv {Uw4.Core.Rules.AbilityRules.ExpLevel(W.Persons[pid].SeaExp)} tradeLv {Uw4.Core.Rules.AbilityRules.ExpLevel(W.Persons[pid].TradeExp)} scheme {ab.GetPersonStat(pid, 8, staffRoom, 0)} stats [{string.Join(",", W.Persons[pid].Stats)}] type {W.Persons[pid].PersonType}");
     foreach (int f in new[] { 4, 12, 16, 17, 19 }) { int L = W.Forces[f].LeaderPersonId; Console.WriteLine($"SC leader F{f} P{L} {W.Persons[L].FirstName} scheme {ab.GetPersonStat(L, 8, 0, 0)}"); }
     return;

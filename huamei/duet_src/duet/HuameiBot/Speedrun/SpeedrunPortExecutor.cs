@@ -156,6 +156,8 @@ public sealed class SpeedrunPortExecutor
         _facilityDone = false;
         _guildBought = false;
         _plazaOwnedAtStart = null;
+        _slanderPicked = false;
+        _slanderSent = false;
         _goodsBought = 0;
         _goodsDumped = 0;
         _deckTarget.Clear();
@@ -281,7 +283,7 @@ public sealed class SpeedrunPortExecutor
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
         OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.SendGoodwill or OrderKind.AcceptRequest or OrderKind.GuildSellItem => 5,
         OrderKind.PlazaFarm or OrderKind.PlazaBurn => 0,
-        OrderKind.Drink or OrderKind.TreatFarm => 4,
+        OrderKind.Drink or OrderKind.TreatFarm or OrderKind.Slander => 4,
         OrderKind.RestAtInn => 8,
         OrderKind.EnterFacility => o.FacilityId,
         OrderKind.Depart => 3,
@@ -330,6 +332,7 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.RepairAll:
                 return _bs.PlayerShips.All(sh => sh.MaxDurability == 0 || sh.Durability >= sh.MaxDurability * 0.95);
             case OrderKind.RestAtInn:
+                if (o.Why.StartsWith("wait")) return _facilityDone || _menuPicks > 0;
                 return _facilityDone || _bs.PlayerFleet.Fatigue <= 15 || (SpeedrunFlags.SailFix && !FatigueNearLimitNextLeg());
             case OrderKind.EnterFacility:
                 return _entered || _facilityDone;
@@ -338,6 +341,7 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.TreatFarm:
                 return _facilityDone || RegionInf(Town) >= o.MaxGold;
             case OrderKind.PlazaBurn:
+            case OrderKind.Slander:
                 return _facilityDone;
             case OrderKind.PlazaFarm:
                 return _facilityDone || PlazaGiftOwned();
@@ -507,6 +511,30 @@ public sealed class SpeedrunPortExecutor
                 }
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
+            case ScreenId.TavernMenu when o.Kind == OrderKind.Slander:
+                if (!_slanderPicked && _ui.ChooseByText(p, "確定計劃"))
+                {
+                    _slanderPicked = true;
+                    return true;
+                }
+                if (!_slanderPicked) SlanderNoMenu++;
+                _facilityDone = true;
+                return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+            case ScreenId.PlanMenu when o.Kind == OrderKind.Slander:
+                if (!_slanderSent && _ui.ChooseByText(p, "壞話")) return true;
+                return _ui.ChooseByText(p, "取消") || _ui.LeaveMenu(p);
+            case ScreenId.SelectTownView when o.Kind == OrderKind.Slander:
+            {
+                if (!_slanderSent && p.Panel is SelectListPanel tl && tl.Ids.Count > 0)
+                {
+                    int ti = Math.Max(0, tl.Ids.ToList().IndexOf(o.DestinationTownId));
+                    _slanderSent = true;
+                    SlanderSent++;
+                    return _ui.Do(new ChooseMenuItem(ti), $"壞話港 {tl.Ids[ti]}");
+                }
+                _slanderSent = true;
+                return _ui.LeaveMenu(p);
+            }
             case ScreenId.TavernMenu when o.Kind == OrderKind.TreatFarm:
             {
                 int cost = W.Towns[Town].EconomyDev / 25 + 100;
@@ -621,6 +649,16 @@ public sealed class SpeedrunPortExecutor
                 _guildBought = true;
                 return _ui.ChooseByText(p, "取消", "離開") || _ui.LeaveMenu(p);
 
+            case ScreenId.SelectForceView when o.Kind == OrderKind.Slander:
+            {
+                if (!_slanderSent && p.Panel is SelectListPanel fl)
+                {
+                    int fi = fl.Ids.ToList().IndexOf(o.TargetItemId);
+                    if (fi >= 0) return _ui.Do(new ChooseMenuItem(fi), $"壞話勢力 #{o.TargetItemId}");
+                }
+                _slanderSent = true;
+                return _ui.LeaveMenu(p);
+            }
             case ScreenId.SelectForceView:
                 if (o.Kind is OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.SendGoodwill && !_guildBought)
                 {
@@ -641,7 +679,7 @@ public sealed class SpeedrunPortExecutor
                 return _ui.LeaveMenu(p);
 
             case ScreenId.InnMenu:
-                if (o.Kind == OrderKind.RestAtInn && _bs.PlayerFleet.Fatigue > 15 && _menuPicks < 6 && _bs.Gold >= 200)
+                if (o.Kind == OrderKind.RestAtInn && (_bs.PlayerFleet.Fatigue > 15 || o.Why.StartsWith("wait") && _menuPicks == 0) && _menuPicks < 6 && _bs.Gold >= 200)
                 {
                     _menuPicks++;
                     return _ui.Do(new SelectInnMenu(0), $"旅館住1天清疲勞(現{_bs.PlayerFleet.Fatigue})");
@@ -1376,6 +1414,9 @@ public sealed class SpeedrunPortExecutor
     private bool _reqAccepting;
     private bool _sellingItem;
     private bool _treatFarmAsk;
+    private bool _slanderPicked, _slanderSent;
+    public int SlanderSent { get; set; }
+    public int SlanderNoMenu { get; set; }
     private int _goodsBought, _goodsDumped;
     /// <summary>Cargo rooms holding commodity cid across the player fleet.</summary>
     public int CratesOf(int cid)
@@ -1440,8 +1481,13 @@ public sealed class SpeedrunPortExecutor
         return -1;
     }
 
+    /// <summary>claude line: forces whose incoming truce offers are refused (houses being squeezed out).</summary>
+    public Func<int, bool>? KeepWar { get; set; }
+
     public bool? DecideYesNo(YesNoAsk a)
     {
+        if (Uw4.Bot.Player.PortManager.IncomingTrucePolicy(_bs, a, KeepWar) is bool truce) return truce;
+        if (_current?.Kind == OrderKind.Slander) return true; // confirm the plan (and the low-odds warning)
         if (_current?.Kind == OrderKind.TreatFarm)
         {
             if (_treatFarmAsk)

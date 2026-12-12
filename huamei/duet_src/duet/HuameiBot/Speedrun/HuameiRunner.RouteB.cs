@@ -110,6 +110,7 @@ public sealed partial class HuameiRunner
         if (RouteBStop > 2)
         {
             r.Add(BuyStep("卡利亥特公會買遺跡地圖 #171", 171, Calicut, () => Played(277) || Flag(34)));
+            if (EnvInt("HM_CALICUT_26", 1) == 1) r.Add(FastShipStepAt(Calicut, 26, () => ShipIds().Any(i => W.Ships[i].ShipTypeId == 26 && W.Ships[i].SailorCount >= R.Ships.RequiredCrew(W.Ships[i]))));
             r.Add(EvStep("E134 卡利亥特廣場收塞維", 134, Calicut, FPlaza));
             r.Add(MeetStep("卡利亥特酒館認識委奈治爾", 226, Calicut, () => OwnsItem(177)));
             r.Add(GiftStep("卡利亥特酒館送黑琉璃碗", 226, 142, Calicut, () => OwnsItem(177)));
@@ -122,6 +123,210 @@ public sealed partial class HuameiRunner
         if (RouteBStop > 4) r.AddRange(SegReturn());
         return r;
     }
+
+    private readonly Dictionary<int, long> _warSentDay = new();
+    private bool WarPending(int force) => _warSentDay.TryGetValue(force, out long d) && _bs.ElapsedDays - d < 16;
+    /// <summary>Send the declaration from the first guild of the region; it settles 8-12 days later, the route goes on meanwhile.</summary>
+    private RouteStep WarStep(int force, int town) => new($"對 #{force} 宣戰", () => AtWar(force) || Gone(force) || WarPending(force) || _houseSqueezed.Contains(force),
+        here => FacilityOpenAt(here, FGuild) && TownQueries.RegionOf(W, here) == TownQueries.RegionOf(W, town) ? here
+            : Nearest(here, RegionTownsB(TownQueries.RegionOf(W, town)).Where(t => FacilityOpenAt(t, FGuild)).DefaultIfEmpty(town).ToArray()),
+        (here, o) =>
+        {
+            if (!FacilityOpenAt(here, FGuild) || TownQueries.RegionOf(W, here) != TownQueries.RegionOf(W, town)) return;
+            _warSentDay[force] = _bs.ElapsedDays;
+            if (R.Crew.FindFlagshipRolePerson(1) != (int)W.ProtagonistId)
+            {
+                _port.HeroRoomType = 6;
+                o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the aide's cabin (letters)"));
+            }
+            o.Add(NewOrder(here, OrderKind.SendDeclareWar, $"declare war on #{force}", targetItemId: force));
+        }, Ready: () => !HouseTownsB(force).Any(FullyHeld) && (!_openNeeded.Contains(force) || HouseOpened(force)));
+
+    private int Unoccupied(int t) => 100 - W.Towns[t].ForceShares.Where(x => x.ForceId != Uw4Constants.NO_FORCE).Sum(x => (int)x.SharePercent);
+    private readonly Dictionary<int, int[]> _houseTowns = new();
+    private int[] HouseTownsB(int force)
+    {
+        var now = ForceTowns(force);
+        if (!_houseTowns.TryGetValue(force, out var seen)) seen = Array.Empty<int>();
+        return _houseTowns[force] = seen.Union(now).ToArray();
+    }
+    /// <summary>A port of the house is finished when the house is at its floor there and no free share is left for it to buy back.</summary>
+    private bool HousePortDone(int force, int t, bool capital = true) => !capital && W.Forces[force].CapitalTownId == t || ShareOf(t, force) <= SqueezeFloor(force, t) && (Unoccupied(t) <= 0 || ShareOf(t, force) == 0 && R.Town.GetPlayerShare(t) <= 0 && Unoccupied(t) <= 0);
+
+    /// <summary>B: war-squeeze every port of a house to its floor and fill the freed room ourselves, so it cannot buy back.</summary>
+    private RouteStep SqueezeB(int force, bool capital = true) => new($"擠股清除 #{force}{(capital ? "" : "（外港）")}", () => Gone(force) || HouseTownsB(force).All(t => HousePortDone(force, t, capital)),
+        here =>
+        {
+            if (!AtWar(force) && !HouseTownsB(force).Contains(here)) return Nearest(here, HouseTownsB(force).Where(t => FacilityOpenAt(t, FGuild)).DefaultIfEmpty(Sofala).ToArray());
+            if (!AtWar(force)) return here;
+            var todo = HouseTownsB(force).Where(t => !HousePortDone(force, t, capital) && (!FullyHeld(t) || CanSlander())).ToArray();
+            if (todo.Length == 0) return -1;
+            return todo.OrderBy(t => t == here ? 0 : _planner.Days(here, t)).First();
+        },
+        (here, o) =>
+        {
+            _port.KeepWar ??= f => f is 4 or 12 or 16 or 19 && !Gone(f) && !_houseSqueezed.Contains(f);
+            if (!AtWar(force))
+            {
+                o.Add(NewOrder(here, OrderKind.RestAtInn, $"wait for the war on #{force}"));
+                return;
+            }
+            if (CrewShort(here, o)) return;
+            if (!HouseTownsB(force).Contains(here) || HousePortDone(force, here, capital)) return;
+            Note($"[SQZB] d{_bs.ElapsedDays} {_bs.TownName(here)} | {SqueezeState(force)} free {Unoccupied(here)}");
+            if (FullyHeld(here))
+            {
+                // no room to contract: slander from the tavern to open a gap first
+                var blocked = HouseTownsB(force).Where(t => FullyHeld(t) && ShareOf(t, force) > 0 && TownQueries.RegionOf(W, t) == TownQueries.RegionOf(W, here)).OrderBy(t => t == here ? 0 : 1).ToArray();
+                if (CanSlander()) SlanderAct(force, here, blocked, o);
+                return;
+            }
+            if (R.Town.GetPlayerShare(here) <= 0)
+            {
+                o.Add(NewOrder(here, OrderKind.ContractTown, $"squeeze open {_bs.TownName(here)}", maxBags: 100, reserveGold: 50_000));
+                return;
+            }
+            int need = Math.Max(0, ShareOf(here, force) - SqueezeFloor(force, here)) + Unoccupied(here);
+            for (int k = 0; k < Math.Max(1, (need + 19) / 20); k++)
+                o.Add(NewOrder(here, k % 2 == 0 ? OrderKind.InvestEco : OrderKind.InvestMil, $"squeeze F{force}", maxBags: 100, reserveGold: 50_000));
+        }, Live: true);
+
+    private readonly Dictionary<int, long> _houseTruceDay = new();
+    /// <summary>After the squeeze: truce at once, so the house cannot squeeze our shares back.</summary>
+    private RouteStep HouseTruceStep(int force, int town) => new($"寄停戰信給 #{force}（等生效）", () => !AtWar(force) || Gone(force),
+        here => FacilityOpenAt(here, FGuild) ? here : town,
+        (here, o) =>
+        {
+            if (!FacilityOpenAt(here, FGuild)) return;
+            if (_houseTruceDay.TryGetValue(force, out long d0) && _bs.ElapsedDays - d0 < 14)
+            {
+                o.Add(NewOrder(here, OrderKind.RestAtInn, $"wait for the truce with #{force}"));
+                return;
+            }
+            _houseTruceDay[force] = _bs.ElapsedDays;
+            if (R.Crew.FindFlagshipRolePerson(1) != (int)W.ProtagonistId)
+            {
+                _port.HeroRoomType = 6;
+                o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the aide's cabin (letters)"));
+            }
+            Note($"[TRUCE-H] d{_bs.ElapsedDays} #{force} me {W.Forces[W.PlayerForceId].SeaAreaInfluence.Sum(x => (int)x)} vs {W.Forces[force].SeaAreaInfluence.Sum(x => (int)x)}");
+            o.Add(NewOrder(here, OrderKind.SendTruce, $"truce to #{force}", targetItemId: force));
+        }, Ready: () => !Gone(force) && AtWar(force) && _houseSqueezed.Contains(force));
+
+    /// <summary>The whole house-removal block: war, squeeze to the floor, truce; slander the capital remnant later.</summary>
+    private IEnumerable<RouteStep> HouseBlock(int force, int town, int region, bool slander = true)
+    {
+        yield return new($"probe #{force}", () =>
+        {
+            Note($"[HPROBE] d{_bs.ElapsedDays} #{force} gone {Gone(force)} war {AtWar(force)} hann {HasHannibal()} own {OwnsItem(111)} wear {_port.Wears((int)W.ProtagonistId, 111)} t26 {ShipIds().Any(i => W.Ships[i].ShipTypeId == 26)} ships [{string.Join(",", ShipIds().Select(i => W.Ships[i].ShipTypeId))}] full [{string.Join(",", HouseTownsB(force).Select(t => $"T{t}:{ShareOf(t, force)}/{FullyHeld(t)}"))}] sq {_houseSqueezed.Contains(force)} i111 flags {W.Items[111].Flags} home {W.Items[111].HomeTownId} heroEq [{string.Join(",", W.Persons[(int)W.ProtagonistId].EquippedItems)}] pid {W.ProtagonistId}");
+            return true;
+        }, _ => -1);
+        yield return FlagTypeStep(26, () => !Gone(force) && !_houseSqueezed.Contains(force) && HasHannibal() && HouseTownsB(force).Any(FullyHeld)) with { Name = $"旗艦換 26 型（壞話開缺口 #{force}）" };
+        yield return OpenStep(force);
+        yield return WarStep(force, town);
+        yield return SqueezeB(force) with { Ready = () => WarPending(force) || AtWar(force) && HouseTownsB(force).Any(t => !HousePortDone(force, t) && (!FullyHeld(t) || CanSlander())), Done = () => Gone(force) || _houseSqueezed.Contains(force) || HouseTownsB(force).All(t => HousePortDone(force, t)) && _houseSqueezed.Add(force) };
+        yield return HouseTruceStep(force, town);
+        if (!slander) yield break;
+        yield return FlagTypeStep(26, () => !Gone(force) && _houseSqueezed.Contains(force) && HasHannibal());
+        yield return SlanderStep(force, region);
+    }
+    private readonly HashSet<int> _houseSqueezed = new();
+
+    private int FlagshipId() => _bs.PlayerFleet.ShipInstanceIds[0] is byte f && f != Uw4Constants.NO_SHIP ? f : -1;
+    private bool FlagHasStaffRoom() => FlagshipId() is int f && f >= 0 && W.Ships[f].RoomTypes.Contains((byte)19);
+    private int HeroScheme() => R.Ability.GetPersonStat((int)W.ProtagonistId, 8, 19, 0);
+
+    /// <summary>Make the ship of this type the flagship (appoint Huamei its captain at a shipyard).</summary>
+    private RouteStep FlagTypeStep(int type, Func<bool>? ready = null) => new($"旗艦換成 {type} 型", () => FlagshipId() is int f && f >= 0 && W.Ships[f].ShipTypeId == type,
+        here => FacilityOpenAt(here, FYard) ? here : Nearest(here, Enumerable.Range(0, 97).Where(t => TownQueries.IsActive(W, t) && FacilityOpenAt(t, FYard)).ToArray()),
+        (here, o) =>
+        {
+            int id = ShipIds().FirstOrDefault(i => W.Ships[i].ShipTypeId == type, -1);
+            if (id >= 0 && FacilityOpenAt(here, FYard)) o.Add(NewOrder(here, OrderKind.AppointCaptain, $"flagship #{id} (type {type})", targetShipId: id));
+        }, Ready: () => (ready?.Invoke() ?? true) && ShipIds().Any(i => W.Ships[i].ShipTypeId == type));
+
+    private readonly List<long> _slanderDays = new();
+    private int _slanderSeen, _slanderNoMenuSeen;
+
+    /// <summary>Slander letters from a tavern in the house's region until it has no share left anywhere (it dissolves).</summary>
+    private RouteStep SlanderStep(int force, int region) => new($"壞話清除 #{force}", () => Gone(force),
+        here =>
+        {
+            if (TownQueries.RegionOf(W, here) == region && FacilityOpenAt(here, FTavern)) return here;
+            int cap = W.Forces[force].CapitalTownId;
+            return cap < 97 && FacilityOpenAt(cap, FTavern) ? cap : Nearest(here, RegionTownsB(region).Where(t => FacilityOpenAt(t, FTavern)).ToArray());
+        },
+        (here, o) =>
+        {
+            if (TownQueries.RegionOf(W, here) != region || !FacilityOpenAt(here, FTavern)) return;
+            var mine = ForceTowns(force).Where(t => TownQueries.RegionOf(W, t) == region).OrderByDescending(t => ShareOf(t, force)).ToArray();
+            SlanderAct(force, here, mine, o);
+        }, Ready: () => !Gone(force) && CanSlander(), Live: true);
+
+    private bool CrewShort(int here, List<PortOrder> o)
+    {
+        int f = FlagshipId();
+        if (f < 0 || W.Ships[f].SailorCount >= R.Ships.RequiredCrew(W.Ships[f]) || !FacilityOpenAt(here, FTavern)) return false;
+        o.Add(NewOrder(here, OrderKind.RecruitSailors, "crew the flagship (house war)", allowTreatAll: true));
+        return true;
+    }
+
+    /// <summary>Before the war: slander every port the house holds 100% until there is a gap, then contract it (no war needed).</summary>
+    private RouteStep OpenStep(int force) => new($"壞話開缺口＋簽約 #{force}", () => Gone(force) || _houseSqueezed.Contains(force) || !_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0),
+        here =>
+        {
+            int reg = TownQueries.RegionOf(W, W.Forces[force].CapitalTownId);
+            _openNeeded.Add(force);
+            var open = HouseTownsB(force).Where(t => ShareOf(t, force) > 0 && R.Town.GetPlayerShare(t) <= 0 && !FullyHeld(t)).ToArray();
+            if (open.Length > 0) return Nearest(here, open);
+            if (TownQueries.RegionOf(W, here) == reg && FacilityOpenAt(here, FTavern)) return here;
+            return Nearest(here, RegionTownsB(reg).Where(t => FacilityOpenAt(t, FTavern)).ToArray());
+        },
+        (here, o) =>
+        {
+            if (CrewShort(here, o)) return;
+            if (ShareOf(here, force) > 0 && R.Town.GetPlayerShare(here) <= 0 && !FullyHeld(here))
+            {
+                o.Add(NewOrder(here, OrderKind.ContractTown, $"contract the gap {_bs.TownName(here)}", maxBags: 100, reserveGold: 50_000));
+                return;
+            }
+            if (HouseTownsB(force).Any(t => t != here && ShareOf(t, force) > 0 && R.Town.GetPlayerShare(t) <= 0 && !FullyHeld(t))) return; // a gap elsewhere: sail and contract it
+            var blocked = HouseTownsB(force).Where(t => FullyHeld(t) && Unoccupied(t) <= 0 && ShareOf(t, force) > 0).OrderBy(t => t == here ? 0 : 1).ToArray();
+            SlanderAct(force, here, blocked, o);
+        }, Ready: () => !Gone(force) && CanSlander() && (_openNeeded.Contains(force) || HouseTownsB(force).Any(FullyHeld)), Live: true);
+
+    private readonly HashSet<int> _openNeeded = new();
+    private readonly List<(long Day, int Town)> _slanderTo = new();
+    private bool HouseOpened(int force) => HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0);
+    private bool HasHannibal() => OwnsItem(111) || W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111);
+    private bool CanSlander() => FlagHasStaffRoom() && HasHannibal();
+    /// <summary>One slander from this tavern at targets[0] (or wait a day when the plan menu is closed / enough letters are pending).</summary>
+    private bool SlanderAct(int force, int here, int[] targets, List<PortOrder> o)
+    {
+        if (!FacilityOpenAt(here, FTavern) || targets.Length == 0) return false;
+        for (; _slanderSeen < _port.SlanderSent; _slanderSeen++) _slanderDays.Add(_bs.ElapsedDays);
+        bool noMenu = _port.SlanderNoMenu > _slanderNoMenuSeen;
+        _slanderNoMenuSeen = _port.SlanderNoMenu;
+        if (R.Crew.FindFlagshipRolePerson(2) != (int)W.ProtagonistId)
+        {
+            _port.HeroRoomType = 19;
+            o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the staff room (plans)"));
+            return true;
+        }
+        int left = targets.Sum(t => ShareOf(t, force));
+        int pending = _slanderDays.Count(d => _bs.ElapsedDays - d <= 13);
+        Note($"[SLANDER] d{_bs.ElapsedDays} {_bs.TownName(here)} #{force} left {left} at [{string.Join(",", targets.Select(t => $"T{t}:{ShareOf(t, force)}"))}] pending {pending} sent {_port.SlanderSent} nomenu {_port.SlanderNoMenu} scheme {HeroScheme()} st {W.GetPerson((int)W.ProtagonistId).State} type {W.GetPerson((int)W.ProtagonistId).PersonType} hp {W.GetPerson((int)W.ProtagonistId).CurrentHp} eq [{string.Join(",", W.GetPerson((int)W.ProtagonistId).EquippedItems)}]");
+        if (noMenu || pending >= Math.Min(10, left / 3 + 2))
+        {
+            o.Add(NewOrder(here, OrderKind.RestAtInn, "wait (plan menu / letters settling)"));
+            return true;
+        }
+        int pick = targets.OrderBy(t => _slanderTo.Count(x => x.Town == t && _bs.ElapsedDays - x.Day <= 13)).ThenBy(t => Array.IndexOf(targets, t)).First();
+        _slanderTo.Add((_bs.ElapsedDays, pick));
+        o.Add(NewOrder(here, OrderKind.Slander, $"slander #{force} at T{pick}", targetItemId: force, destinationTownId: pick));
+        return true;
+    }
+    private bool FullyHeld(int t) => R.Town.GetPlayerShare(t) <= 0 && (Unoccupied(t) <= 0 || !W.Towns[t].ForceShares.Any(x => x.ForceId == Uw4Constants.NO_FORCE));
 
     private bool Gone(int force) => W.Forces[force].CapitalTownId == Uw4Constants.NO_TOWN || W.Forces[force].OverlordForceId == PF;
 
@@ -161,16 +366,21 @@ public sealed partial class HuameiRunner
     private List<RouteStep> SegWest()
     {
         int[] afr = RegionTownsB(2), med = RegionTownsB(1), ns = RegionTownsB(0), nw = RegionTownsB(6);
-        return new List<RouteStep>
+        var list = new List<RouteStep>
         {
             // Africa (first visit; E47 plays on any Africa town and starts the war with #12)
             TreatFirstStep("請全場到非洲第一", 2, 1100, Sofala, () => Played(290) && Played(49)),
-            new("E49 索法拉（#12 已除）", () => Played(49), _ => Sofala, (h, o) => { }, Ready: () => Gone(12) && IsFirst(2)),
+            HouseTruceStep(12, Sofala) with { Name = "先跟 #12 停戰（E47 開的戰）", Ready = () => !Gone(12) && AtWar(12) && !_houseSqueezed.Contains(12) && !Played(290) },
+        };
+        list.AddRange(new RouteStep[] {
             EvStep("E290 聖喬治公會", 290, StGeorge, FGuild, () => Influence(2) >= 1000),
             EvStep("E140 聖喬治碼頭收曼努埃爾", 140, StGeorge, FDock),
             BuyStep("聖喬治公會買 #165", 165, StGeorge, () => Played(288)),
             // Mediterranean
-            BuyStep("塞維亞公會買漢尼拔戰記 #111", 111, Seville),
+            BuyStep("塞維亞公會買漢尼拔戰記 #111", 111, Seville) with { Done = HasHannibal },
+            new("華梅裝上 #111（謀略）", () => W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111), here => here,
+                (here, o) => o.Add(NewOrder(here, OrderKind.EquipItem, "equip #111 on Huamei", targetItemId: 111, facilityId: (int)W.ProtagonistId)),
+                Ready: () => OwnsItem(111)),
             FastShipStepAt(Seville, EnvInt("HM_MED_SHIP", 5), () => EnvInt("HM_MED_SHIP", 5) < 0 || Flag(33)),
             GoodsStep("買甲冑 5", 93, 5, new[] { Seville, Genoa, 8 }, () => Played(291)),
             GoodsStep("買洋槍 5", 90, 5, new[] { Seville, Lisbon, London, 3 }, () => Played(292)),
@@ -211,9 +421,13 @@ public sealed partial class HuameiRunner
             TreatFirstStep("請全場到北海第一", 0, 800, London, () => Played(256) && Played(124)),
             DockStep("E256 北海碼頭", 256, ns, () => TalkMark(215) >= 2 && Influence(0) >= 700),
             EvStep("E257 倫敦公會（借藥）", 257, London, FGuild, () => Played(256)),
+        });
+        list.AddRange(HouseBlock(4, London, 0));
+        list.AddRange(new RouteStep[] {
             EvStep("E124 倫敦碼頭（#4 已除）", 124, London, FDock, () => Gone(4) && IsFirst(0)),
             EvStep("E125 阿姆斯特丹酒館 #181", 125, Amsterdam, FTavern, () => Played(124)),
             // New World
+            WarStep(19, Havana),
             TreatFirstStep("請全場到新大陸 2000", 6, 2100, Havana, () => Played(298)),
             EvStep("E298 哈瓦那公會", 298, Havana, FGuild, () => Influence(6) >= 2000),
             new("E34 加勒比入港", () => Played(34), here => here == Havana ? 62 : Havana, (h, o) => { }, Ready: () => Played(298)),
@@ -221,6 +435,9 @@ public sealed partial class HuameiRunner
             BuyStep("委拉克路斯公會買 #172", 172, Veracruz, () => Played(296)),
             EvStep("E296 哈瓦那城門、遺跡 19", 296, Havana, FGate, () => Played(299) && OwnsItem(172)),
             new("E102 哈瓦那街上 #180", () => OwnsItem(180), _ => Havana, (h, o) => { }, Ready: () => Played(296)),
+        });
+        list.AddRange(HouseBlock(19, Havana, 6));
+        list.AddRange(new RouteStep[] {
             EvStep("E127 委拉克路斯總督府（#19 已除）", 127, Veracruz, FGov, () => Gone(19)),
             new("喀勞 E301 #187", () => OwnsItem(187) || Played(301), _ => -1, SeaPoint: () => VillagePoint(17), Village: 17, Ready: () => Played(127)),
             DockStep("E128 新大陸碼頭合成", 128, nw, () => OwnsItem(180) && OwnsItem(187)),
@@ -231,7 +448,8 @@ public sealed partial class HuameiRunner
             new("E90 倫敦街上 #174", () => OwnsItem(174), _ => London, (h, o) => { }, Ready: () => Played(255)),
             DockStep("E126 北海碼頭合成", 126, ns, () => OwnsItem(174) && OwnsItem(181)),
             SearchStep("海上探索北海霸者之證 #148", 148, () => Played(126)),
-        };
+        });
+        return list;
     }
 
     /// <summary>Return: West Africa deliveries, Africa proof, Basra, India proof, South-East Asia, East Asia tail, ending.</summary>
@@ -240,6 +458,10 @@ public sealed partial class HuameiRunner
         int[] afr = RegionTownsB(2), ind = RegionTownsB(3), sea = RegionTownsB(4), ea = RegionTownsB(5);
         var list = new List<RouteStep>
         {
+        };
+        list.AddRange(HouseBlock(12, Sofala, 2));
+        list.AddRange(new RouteStep[] {
+            new("E49 索法拉（#12 已除）", () => Played(49), _ => Sofala, (h, o) => { }, Ready: () => Gone(12) && IsFirst(2)),
             EvStep("E291 聖喬治交甲冑", 291, StGeorge, FGuild, () => Played(290) && _port.CratesOf(93) >= 5),
             EvStep("E292 聖喬治交洋槍", 292, StGeorge, FGuild, () => Played(291) && _port.CratesOf(90) >= 5),
             EvStep("E293 聖喬治交大砲", 293, StGeorge, FGuild, () => Played(292) && _port.CratesOf(91) >= 2),
@@ -255,6 +477,7 @@ public sealed partial class HuameiRunner
             SearchStep("海上探索印度霸者之證 #151", 151, () => Played(117)),
             // South-East Asia
             GoodsStep("買魚翅 1", 21, 1, new[] { 55, 84, 93 }, () => Played(264) || Played(265)),
+            WarStep(16, Malacca),
             BuyStep("雅加達公會買 #168", 168, Jakarta, () => Played(262)),
             TreatFirstStep("請全場到東南亞第一", 4, 1100, Malacca, () => Played(263) && Played(112)),
             EvStep("E263 麻六甲公會", 263, Malacca, FGuild, () => Mine(25) && Mine(20) && Influence(4) >= 1000),
@@ -262,6 +485,9 @@ public sealed partial class HuameiRunner
             EvStep("E264 麻六甲公會（魚翅）", 264, Malacca, FGuild, () => Played(263) && _port.CratesOf(21) >= 1 && !Played(265)),
             EvStep("E262 麻六甲城門、遺跡 14", 262, Malacca, FGate, () => (Played(264) || Played(265)) && OwnsItem(168)),
             EvStep("E266 麻六甲城門 #178", 266, Malacca, FGate, () => Played(262)),
+        });
+        list.AddRange(HouseBlock(16, Malacca, 4));
+        list.AddRange(new RouteStep[] {
             DockStep("E112 東南亞碼頭（#16 已除）", 112, sea.Where(t => t != Malacca).ToArray(), () => Gone(16) && IsFirst(4)),
             EvStep("E113 麻六甲碼頭", 113, Malacca, FDock, () => Played(112)),
             new("關島 E300 #185", () => OwnsItem(185) || Played(300), _ => -1, SeaPoint: () => VillagePoint(20), Village: 20, Ready: () => Played(113)),
@@ -277,7 +503,7 @@ public sealed partial class HuameiRunner
             SearchStep("海上探索東亞霸者之證 #153", 153, () => OwnsItem(160)),
             new("E54/E56 杭州結局", () => Played(56), _ => Hangzhou, (h, o) => { },
                 Ready: () => new[] { 148, 149, 150, 151, 152, 153, 154 }.All(OwnsItem)),
-        };
+        });
         // phase gates: Africa/India after the west, South-East Asia after Africa/India, the East Asia tail after South-East Asia
         int sea0 = list.FindIndex(x => x.Name.StartsWith("買魚翅")), ea0 = list.FindIndex(x => x.Name.StartsWith("E277"));
         for (int i = 0; i < list.Count; i++)
