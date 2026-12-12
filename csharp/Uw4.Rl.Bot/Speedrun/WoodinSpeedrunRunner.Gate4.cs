@@ -1327,17 +1327,30 @@ public sealed partial class WoodinSpeedrunRunner
                 LogPort(town, "P9", -1, orders, $"SEARCH#195 d={dHere:F0}");
                 return;
             }
-            int hop195 = RouteIndiaStep(town, 79);
-            orders.Add(NewOrder(town, OrderKind.Depart, $"P9 -> {_bs.TownName(hop195)} (to #195)", destinationTownId: hop195, allowAutoSail: false));
+            int hop195 = P9AutoGoal(town, 79) ?? RouteIndiaStep(town, 79);
+            orders.Add(NewOrder(town, OrderKind.Depart, $"P9 -> {_bs.TownName(hop195)} (to #195)", destinationTownId: hop195, allowAutoSail: SpeedrunFlags.P9Auto));
             LogPort(town, "P9", hop195, orders, "to #195");
             return;
         }
 
         int goalInd = !Played(224) ? 42 : !Played(225) ? 38 : !Played(226) ? 42 : 38;
-        int next = RouteIndiaStep(town, goalInd);
+        int next = P9AutoGoal(town, goalInd) ?? RouteIndiaStep(town, goalInd);
         if (next == town) next = town == 38 ? 40 : 38;
-        orders.Add(NewOrder(town, OrderKind.Depart, $"P9 -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: false));
+        orders.Add(NewOrder(town, OrderKind.Depart, $"P9 -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: SpeedrunFlags.P9Auto));
         LogPort(town, "P9", next, orders, $"E224={Played(224)} E225={Played(225)} E226={Played(226)} E228={Played(228)} E258={Played(258)} f11={(W.Towns[38].FacilityBitmask & (1u << 11)) != 0} fl={W.Towns[38].TownFlags} sh38={_planner.Share(38)}");
+    }
+
+    /// <summary>P9_AUTO (docs/claude_line/AR item 1): India legs by Core auto-move when both ends hold our share and we have a
+    /// surveyor. Auto-move makes 4 px/tick at least whatever the wind; by hand against the monsoon s11 made 66 px/day (Calicut ->
+    /// Basra 27 days with a water bail-out at Muscat, Muscat -> Karachi -> Calicut 28 days, 8 days the other season).
+    /// Sails straight to the goal when an auto-move route exists; else the hop chain (each hop may still go by auto-move).</summary>
+    private int? P9AutoGoal(int town, int goal)
+    {
+        if (!SpeedrunFlags.P9Auto || town == goal || _planner.Share(town) <= 0 || _planner.Share(goal) <= 0 || IsHostileExclusiveTown(goal)) return null;
+        _nav.ManualFaster(town, goal, out double autoDays, out double manualDays);
+        if (autoDays <= 0 || autoDays > 30) return null;
+        if (_log.Count < 8000) _log.Add($"[P9_AUTO] d{_bs.ElapsedDays} {_bs.TownName(town)} -> {_bs.TownName(goal)} auto {autoDays:F1} manual {manualDays:F1}");
+        return goal;
     }
 
     /// <summary>Coastal hop chain in India (every leg <= 1,400px: avoids 3,746px Basra->Calicut water aborts).</summary>
