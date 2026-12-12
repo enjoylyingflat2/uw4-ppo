@@ -75,6 +75,7 @@ public sealed partial class HuameiRunner
 
     private List<RouteStep> BuildRouteB()
     {
+        foreach (int k in new[] { 93, 90, 91, 21 }) _port.KeepCids.Add(k); // armour, muskets, cannons, shark fin (story deliveries)
         var r = new List<RouteStep>();
         // ── segment 0: Hangzhou, day 0 ──
         r.Add(FarmStep());
@@ -142,7 +143,7 @@ public sealed partial class HuameiRunner
                 o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the aide's cabin (letters)"));
             }
             o.Add(NewOrder(here, OrderKind.SendDeclareWar, $"declare war on #{force}", targetItemId: force));
-        }, Ready: () => !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)));
+        }, Ready: () => !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)) && (FootholdsOk(force) || !CanSlander()));
 
     private int Unoccupied(int t) => 100 - W.Towns[t].ForceShares.Where(x => x.ForceId != Uw4Constants.NO_FORCE).Sum(x => (int)x.SharePercent);
     private readonly Dictionary<int, int[]> _houseTowns = new();
@@ -159,8 +160,14 @@ public sealed partial class HuameiRunner
     private RouteStep SqueezeB(int force, bool capital = true) => new($"擠股清除 #{force}{(capital ? "" : "（外港）")}", () => Gone(force) || HouseTownsB(force).All(t => HousePortDone(force, t, capital)),
         here =>
         {
-            if (!AtWar(force) && !HouseTownsB(force).Contains(here)) return Nearest(here, HouseTownsB(force).Where(t => FacilityOpenAt(t, FGuild)).DefaultIfEmpty(Sofala).ToArray());
-            if (!AtWar(force)) return here;
+            if (!AtWar(force))
+            {
+                // wait for the war at the thinnest foothold: it is squeezed first, before the house buys it back
+                var weak = HouseTownsB(force).Where(t => R.Town.GetPlayerShare(t) is > 0 and < 15 && ShareOf(t, force) > 30).ToArray();
+                if (weak.Length > 0) return weak.Contains(here) ? here : weak.OrderBy(t => _planner.Days(here, t)).First();
+                if (!HouseTownsB(force).Contains(here)) return Nearest(here, HouseTownsB(force).Where(t => FacilityOpenAt(t, FGuild)).DefaultIfEmpty(Sofala).ToArray());
+                return here;
+            }
             var todo = HouseTownsB(force).Where(t => !HousePortDone(force, t, capital) && !FullyHeld(t)).ToArray();
             if (todo.Length == 0)
             {
@@ -171,12 +178,17 @@ public sealed partial class HuameiRunner
             }
             // biggest remaining work first (20 points a day in port), small leftovers in one sweep at the end
             int Work(int t) => Math.Max(0, ShareOf(t, force) - SqueezeFloor(force, t)) + Unoccupied(t);
+            // at war the house buys back a few points a month: a foothold under 15% can vanish, and a 100% house port then fires on us
+            var thin = todo.Where(t => R.Town.GetPlayerShare(t) is > 0 and < 15 && ShareOf(t, force) > 30).ToArray();
+            if (AtWar(force) && thin.Length > 0) return thin.OrderBy(t => t == here ? 0 : _planner.Days(here, t)).First();
             var pool = todo.Any(t => Work(t) > 12) ? todo.Where(t => Work(t) > 12).ToArray() : todo;
             return pool.OrderByDescending(t => Work(t) - 10 * (t == here ? 0 : _planner.Days(here, t))).First();
         },
         (here, o) =>
         {
             _port.KeepWar ??= f => f is 4 or 12 or 16 or 19 && !Gone(f) && !_houseSqueezed.Contains(f);
+            var thinB = HouseTownsB(force).Where(t => R.Town.GetPlayerShare(t) is > 0 and < 15 && ShareOf(t, force) > 30).ToArray();
+            if (thinB.Length > 0 && !thinB.Contains(here) && !HousePortWorkHere(force, here)) return; // sail to the thin foothold first
             if (CrewShort(here, o)) return; // recruiting passes days: do it while the war letter settles
             if (!AtWar(force))
             {
@@ -291,6 +303,7 @@ public sealed partial class HuameiRunner
         }, Ready: () => !Gone(force) && CanSlander(), Live: true);
 
     /// <summary>The house port to sit at while clearing it: at war its biggest share (investing takes from the house), at peace its biggest share + free room.</summary>
+    private bool HousePortWorkHere(int force, int here) => false;
     private int SlanderTop(int force) => ForceTowns(force).Where(t => ShareOf(t, force) > 0 && (AtWar(force) || Unoccupied(t) > 0 || FacilityOpenAt(t, FTavern)))
         .OrderByDescending(t => ShareOf(t, force) + (AtWar(force) ? 0 : Unoccupied(t))).DefaultIfEmpty(-1).First();
     private int _crewDay = -1;
@@ -321,7 +334,7 @@ public sealed partial class HuameiRunner
 
     /// <summary>Before the war: slander every port the house holds 100% until there is a gap, then contract it (no war needed).</summary>
     private RouteStep OpenStep(int force) => new($"壞話開缺口＋簽約 #{force}", () => Gone(force) || _houseSqueezed.Contains(force) || AtWar(force) || WarPending(force) ||
-        !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)) && HouseTownsB(force).Where(t => !FullyHeld(t)).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0) && HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) || !_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0),
+        FootholdsOk(force) && !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)) && HouseTownsB(force).Where(t => !FullyHeld(t)).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0) && HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) || FootholdsOk(force) && (!_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0)),
         here =>
         {
             int reg = TownQueries.RegionOf(W, W.Forces[force].CapitalTownId);
@@ -339,11 +352,23 @@ public sealed partial class HuameiRunner
                 return;
             }
             if (HouseTownsB(force).Any(t => t != here && ShareOf(t, force) > 0 && R.Town.GetPlayerShare(t) <= 0 && !FullyHeld(t))) return; // a gap elsewhere: sail and contract it
-            var blocked = HouseTownsB(force).Where(t => FullyHeld(t) && Unoccupied(t) <= 0 && ShareOf(t, force) > 0).OrderBy(t => t == here ? 0 : 1).ToArray();
+            if (ShareOf(here, force) > 0 && R.Town.GetPlayerShare(here) > 0 && Unoccupied(here) > 0)
+            {
+                o.Add(NewOrder(here, OrderKind.InvestEco, $"take the freed share {_bs.TownName(here)}", maxBags: 100, reserveGold: 50_000));
+                return;
+            }
+            OpenDays(force);
+            // thin footholds (< 10%) too: a war buys them back within days, and a 100% house port fires on us
+            var blocked = HouseTownsB(force).Where(t => FullyHeld(t) && Unoccupied(t) <= 0 && ShareOf(t, force) > 0).Concat(ThinFootholds(force))
+                .Distinct().OrderBy(t => t == here ? 0 : 1).ToArray();
             SlanderAct(force, here, blocked, o);
-        }, Ready: () => !Gone(force) && CanSlander() && (_openNeeded.Contains(force) || HouseTownsB(force).Any(FullyHeld)), Live: true);
+        }, Ready: () => !Gone(force) && CanSlander() && (_openNeeded.Contains(force) || HouseTownsB(force).Any(FullyHeld) || ThinFootholds(force).Any()), Live: true);
 
     private readonly HashSet<int> _openNeeded = new();
+    private readonly Dictionary<int, long> _openStart = new();
+    private long OpenDays(int force) { if (!_openStart.ContainsKey(force)) _openStart[force] = _bs.ElapsedDays; return _bs.ElapsedDays - _openStart[force]; }
+    private bool FootholdsOk(int force) => !ThinFootholds(force).Any() || _openStart.TryGetValue(force, out long st) && _bs.ElapsedDays - st > 120;
+    private IEnumerable<int> ThinFootholds(int force) => HouseTownsB(force).Where(t => ShareOf(t, force) > 30 && R.Town.GetPlayerShare(t) is > 0 and < 10);
     private readonly List<(long Day, int Town)> _slanderTo = new();
     private bool HouseOpened(int force) => HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0);
     private bool HasHannibal() => OwnsItem(111) || W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111);
@@ -374,7 +399,7 @@ public sealed partial class HuameiRunner
         int pick = targets.OrderBy(t => _slanderTo.Count(x => x.Town == t && _bs.ElapsedDays - x.Day <= 13)).ThenBy(t => Array.IndexOf(targets, t)).First();
         _slanderTo.Add((_bs.ElapsedDays, pick));
         // scheme >= 200: a bribe moves 1..5 points straight to us (opens a fully held port, no contract needed)
-        bool bribe = HeroScheme() >= 200 && R.Town.GetPlayerShare(pick) <= 0;
+        bool bribe = HeroScheme() >= 200 && R.Town.GetPlayerShare(pick) < 10;
         o.Add(NewOrder(here, OrderKind.Slander, $"{(bribe ? "bribe" : "slander")} #{force} at T{pick}", targetItemId: force, destinationTownId: pick));
         return true;
     }
@@ -405,36 +430,39 @@ public sealed partial class HuameiRunner
     private static readonly int WarShips = EnvInt("HM_WAR_SHIPS", 2), WarType = EnvInt("HM_WAR_TYPE", 6);
     /// <summary>House wars: swap empty weak hulls for warships (fleet speed follows the flagship only).</summary>
     private RouteStep WarFleetStep(int town, int force) => new($"{_bs.TownName(town)}換戰艦（{WarShips} 艘 {WarType} 型，#{force} 戰前）",
-        () => Gone(force) || ShipIds().Count(i => W.Ships[i].ShipTypeId == WarType) >= WarShips && ShipIds().All(i => W.Ships[i].SailorCount >= R.Ships.RequiredCrew(W.Ships[i])), _ => town,
+        () => Gone(force) || (ShipIds().Count(i => W.Ships[i].ShipTypeId == WarType) >= WarShips || _warFleetGiveUp.Contains(force)) && ShipIds().All(i => W.Ships[i].SailorCount >= R.Ships.RequiredCrew(W.Ships[i])), _ => town,
         (here, o) =>
         {
             if (here != town || !FacilityOpenAt(here, FYard)) return;
             int f = FlagshipId();
-            if (_bs.ShipCount >= 5 && ShipIds().Count(i => W.Ships[i].ShipTypeId == WarType) < WarShips)
+            if (_bs.ShipCount >= 5 && ShipIds().Count(i => W.Ships[i].ShipTypeId == WarType) < WarShips && !_warFleetGiveUp.Contains(force))
             {
                 int sell = ShipIds().Where(i => i != f && W.Ships[i].ShipTypeId != WarType && CratesOn(i) == 0 && !W.Ships[i].RoomTypes.Contains((byte)19))
                     .OrderBy(i => R.Ships.MaxDurability(W.Ships[i])).DefaultIfEmpty(-1).First();
                 Note($"[WARFLEET] d{_bs.ElapsedDays} ships [{string.Join(",", ShipIds().Select(i => $"{i}:t{W.Ships[i].ShipTypeId}/c{CratesOn(i)}"))}] sell #{sell} power {_nav.War.MyPower():F0}");
-                if (sell < 0) { _warFleetGiveUp = true; return; }
-                o.Add(NewOrder(here, OrderKind.SellShip, $"sell #{sell} for a warship", targetShipId: sell));
-                return;
+                if (sell < 0) _warFleetGiveUp.Add(force); // keep what we have, but still crew it below
+                else
+                {
+                    o.Add(NewOrder(here, OrderKind.SellShip, $"sell #{sell} for a warship", targetShipId: sell));
+                    return;
+                }
             }
-            if (ShipIds().Count(i => W.Ships[i].ShipTypeId == WarType) < WarShips)
+            if (ShipIds().Count(i => W.Ships[i].ShipTypeId == WarType) < WarShips && _bs.ShipCount < 5)
             {
                 o.Add(NewOrder(here, OrderKind.BuyNewShip, $"buy type {WarType} (escort)", targetShipId: WarType, reserveGold: 200_000));
                 return;
             }
             if (FacilityOpenAt(here, FTavern)) o.Add(NewOrder(here, OrderKind.RecruitSailors, "crew the warships", allowTreatAll: true));
-        }, Ready: () => !_warFleetGiveUp);
-    private bool _warFleetGiveUp;
+        });
+    private readonly HashSet<int> _warFleetGiveUp = new();
     /// <summary>After a house war: sell the warships (their crew eats the supply range on long legs).</summary>
     private RouteStep SellWarFleetStep(string name, int[] towns, Func<bool> ready, Func<bool> over) => new(name,
-        () => over() || !ShipIds().Any(i => W.Ships[i].ShipTypeId == WarType && i != FlagshipId()),
+        () => over() || !ShipIds().Any(i => W.Ships[i].ShipTypeId == WarType && i != FlagshipId() && CratesOn(i) == 0),
         here => towns.Contains(here) && FacilityOpenAt(here, FYard) ? here : Nearest(here, towns.Where(t => FacilityOpenAt(t, FYard)).ToArray()),
         (here, o) =>
         {
             if (!FacilityOpenAt(here, FYard)) return;
-            int sell = ShipIds().Where(i => W.Ships[i].ShipTypeId == WarType && i != FlagshipId()).DefaultIfEmpty(-1).First();
+            int sell = ShipIds().Where(i => W.Ships[i].ShipTypeId == WarType && i != FlagshipId() && CratesOn(i) == 0).DefaultIfEmpty(-1).First();
             if (sell >= 0) o.Add(NewOrder(here, OrderKind.SellShip, $"sell warship #{sell}", targetShipId: sell));
         }, Ready: ready);
 

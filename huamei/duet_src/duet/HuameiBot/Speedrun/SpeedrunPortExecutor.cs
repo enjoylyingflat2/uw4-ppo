@@ -1174,7 +1174,7 @@ public sealed class SpeedrunPortExecutor
                     if (tv.SelectedShipSlot != slot) return _ui.Do(new SelectShip(slot));
                 }
                 // every hold is full: sell one room of other cargo on the selected ship, then buy into it
-                CargoView? dump = tv.CargoSlots.FirstOrDefault(c => c.IsRoom && c.CommodityId is int k && k != cid && !c.IsNewPurchase);
+                CargoView? dump = tv.CargoSlots.FirstOrDefault(c => c.IsRoom && c.CommodityId is int k && k != cid && !KeepCids.Contains(k) && !c.IsNewPurchase);
                 if (dump != null && _goodsDumped < 40)
                 {
                     _goodsDumped++;
@@ -1195,7 +1195,7 @@ public sealed class SpeedrunPortExecutor
                 if (tv.SelectedShipSlot != slot) return _ui.Do(new SelectShip(slot));
                 foreach (CargoView c in tv.CargoSlots)
                 {
-                    if (!c.IsRoom || c.CommodityId is not int cid || c.IsNewPurchase || _tradeSkipped.Contains((slot, c.CargoSlot))) continue;
+                    if (!c.IsRoom || c.CommodityId is not int cid || c.IsNewPurchase || _tradeSkipped.Contains((slot, c.CargoSlot)) || KeepCids.Contains(cid)) continue;
                     uint price = c.UnitPrice ?? 0;
                     int cost = c.CostPrice ?? 0;
                     // SellOnly 清倉後不買，LiquidateCargo 清倉後按新目的港補貨。
@@ -1433,6 +1433,8 @@ public sealed class SpeedrunPortExecutor
     public int SlanderNoMenu { get; set; }
     private int _goodsBought, _goodsDumped;
     /// <summary>Cargo rooms holding commodity cid across the player fleet.</summary>
+    /// <summary>Story goods (deliveries): ordinary trading never sells them.</summary>
+    public HashSet<int> KeepCids { get; } = new();
     public int CratesOf(int cid)
     {
         int n = 0;

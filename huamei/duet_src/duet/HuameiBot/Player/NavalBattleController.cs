@@ -864,7 +864,9 @@ public sealed class NavalBattleController
         // 全艦戰力掉到開戰時的 55% 以下、艦隊疲勞 >= 82 或剩餘水糧 < 4 天也撤（防止攻城 33 天餓死僚艦剩 1/1/1 水手）。
         bool siegeStarve = _bs.PlayerFleet.Fatigue >= 82 || _nav.SailableDays() < 4;
         bool crewLow = me.SailorCount < _siegeStartSailors * 0.5 || myP < _siegeStartPower * 0.55 || siegeStarve;
-        if (!_siegeRetreat && (HullRatio(me) < 0.45 || crewLow || (enemies.Count > 0 && enP * 1.35 > myP) || _battleSteps > 3000))
+        // a port that opened fire on us (we never ask for a siege in the speedrun) with more guns than our fleet: leave at once
+        bool outgunned = w.Towns[town].MilitaryDev > myP * 1.2;
+        if (!_siegeRetreat && (HullRatio(me) < 0.45 || crewLow || outgunned || (enemies.Count > 0 && enP * 1.35 > myP) || _battleSteps > 3000))
         {
             _siegeRetreat = true;
             _fight = false;

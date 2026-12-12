@@ -96,6 +96,11 @@ public sealed partial class HuameiRunner : IYesNoPolicy
 
             PendingInput p = _bs.Pending;
             if (_bs.Steps / 1_000_000 != _beatM) { _beatM = _bs.Steps / 1_000_000; Note($"[BEAT] {_bs.Steps} d{_bs.ElapsedDays} screen {p.Screen} kind {p.Kind} step {(_route != null ? Cur?.Name : "")} town {_bs.CurrentTown} pos {W.Fleets[W.PlayerFleetId].PosX},{W.Fleets[W.PlayerFleetId].PosY} status {W.PlayerFleetStatus}"); }
+            if (_route != null && W.Fleets.Length > 0)
+            {
+                string cg = string.Join(",", _bs.PlayerShips.SelectMany(x => x.CargoSlots).Where(c => c.CommodityId != 106).GroupBy(c => c.CommodityId).OrderBy(g => g.Key).Select(g => $"{g.Key}x{g.Count()}"));
+                if (cg != _cargoSeen) { Note($"[CARGO] d{_bs.ElapsedDays} {_cargoSeen} -> {cg} screen {p.Screen} town {_bs.CurrentTown} status {W.PlayerFleetStatus} ships {_bs.ShipCount}"); _cargoSeen = cg; }
+            }
             if (p.Kind == PendingKind.GameOver) { stop = $"GameOver day {_bs.ElapsedDays}"; break; }
             if (_inTitle)
             {
@@ -123,6 +128,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
     }
 
     private long _beatM;
+    private string _cargoSeen = "";
 
     // ───────────────────────── proofs and ending ─────────────────────────
 
@@ -262,6 +268,9 @@ public sealed partial class HuameiRunner : IYesNoPolicy
 
     public bool? Decide(YesNoAsk ask)
     {
+        // never start a siege (checked first: a stale port order must not answer the navigator's "attack the port?")
+        if (_cfg.Stage != "hunt" && ask.BaseScreen == ScreenId.OceanSceneView && (ask.MsgId is >= 2028 and <= 2035 || ask.Has("攻打") || ask.Has("砲擊城市")))
+            return false;
         if (_port.DecideYesNo(ask) is bool p) return p;
         // never start a siege or declare war unless a stage asks for it
         if (_cfg.Stage == "hunt" && _combat.HuntFleet >= 0 && ask.BaseScreen == ScreenId.OceanSceneView && (ask.Has("攻打") || ask.Has("進攻") || ask.Has("開戰") || ask.Has("宣戰")))

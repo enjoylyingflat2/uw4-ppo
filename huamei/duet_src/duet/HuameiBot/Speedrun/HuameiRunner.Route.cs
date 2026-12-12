@@ -232,7 +232,7 @@ public sealed partial class HuameiRunner
         if (!ReferenceEquals(s, _replanStep)) { _replanStep = s; if (_replans > 1) _replans = 2; } // a new step gets its own few re-plans
         if (_replans == 1)
         {
-            Note($"[PORT] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} sail={_nav.SailableDays()} fat={_bs.PlayerFleet.Fatigue} step={s?.Name} crew={_bs.PlayerShips.Sum(x => (int)x.SailorCount)}/{_bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x))} w={_bs.PlayerShips.Sum(x => (int)x.Water)} f={_bs.PlayerShips.Sum(x => (int)x.Food)} sup={_bs.PlayerShips.Sum(x => x.RoomTypes.Count(r => r == 9))} eaInf={Influence(5)} war17={AtWar(17)} ships={_bs.ShipCount} dip={R.Crew.FindFlagshipRolePerson(1)}");
+            Note($"[PORT] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} sail={_nav.SailableDays()} fat={_bs.PlayerFleet.Fatigue} step={s?.Name} crew={_bs.PlayerShips.Sum(x => (int)x.SailorCount)}/{_bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x))} w={_bs.PlayerShips.Sum(x => (int)x.Water)} f={_bs.PlayerShips.Sum(x => (int)x.Food)} sup={_bs.PlayerShips.Sum(x => x.RoomTypes.Count(r => r == 9))} arms={_port.CratesOf(93)}/{_port.CratesOf(90)}/{_port.CratesOf(91)} eaInf={Influence(5)} war17={AtWar(17)} ships={_bs.ShipCount} dip={R.Crew.FindFlagshipRolePerson(1)}");
             Housekeeping(town, orders);
             ReqHousekeeping(town, orders);
             if (RouteB) TrimCrewB(town, orders);
