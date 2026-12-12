@@ -152,6 +152,8 @@ public static class SpeedrunFlags
     public static readonly bool P8bFix = Env("UW4SR_P8B_FIX") == "1";
     /// <summary>UW4SR_P9_AUTO=1 (docs/claude_line/AR item 1): P9 India legs may use Core auto-move (straight to the goal if routed).</summary>
     public static readonly bool P9Auto = Env("UW4SR_P9_AUTO") == "1";
+    /// <summary>UW4SR_P9_AUTO2=1: the P9 ending leg back to Basra may use Core auto-move as well.</summary>
+    public static readonly bool P9Auto2 = Env("UW4SR_P9_AUTO2") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.

@@ -1287,8 +1287,9 @@ public sealed partial class WoodinSpeedrunRunner
         {
             if (town == 38 && !Played(114))
                 orders.Add(NewOrder(38, OrderKind.EnterFacility, "Basra gate (ending fallback)", facilityId: 11));
-            int dest = inIndia ? RouteIndiaStep(town, 38) : EastHomeStep(town);
-            orders.Add(NewOrder(town, OrderKind.Depart, $"P9 ending -> {_bs.TownName(dest)}", destinationTownId: dest, allowAutoSail: false));
+            // P9_AUTO2: the ending leg back to Basra by auto-move too (s11: #195 d3138 -> E114 d3163 by hand, 25 days)
+            int dest = inIndia ? (SpeedrunFlags.P9Auto2 ? P9AutoGoal(town, 38) : null) ?? RouteIndiaStep(town, 38) : EastHomeStep(town);
+            orders.Add(NewOrder(town, OrderKind.Depart, $"P9 ending -> {_bs.TownName(dest)}", destinationTownId: dest, allowAutoSail: SpeedrunFlags.P9Auto2));
             LogPort(town, "P9", dest, orders, $"E113={Played(113)} E114={Played(114)}");
             return;
         }
@@ -1346,7 +1347,7 @@ public sealed partial class WoodinSpeedrunRunner
     /// Sails straight to the goal when an auto-move route exists; else the hop chain (each hop may still go by auto-move).</summary>
     private int? P9AutoGoal(int town, int goal)
     {
-        if (!SpeedrunFlags.P9Auto || town == goal || _planner.Share(town) <= 0 || _planner.Share(goal) <= 0 || IsHostileExclusiveTown(goal)) return null;
+        if (!(SpeedrunFlags.P9Auto || SpeedrunFlags.P9Auto2) || town == goal || _planner.Share(town) <= 0 || _planner.Share(goal) <= 0 || IsHostileExclusiveTown(goal)) return null;
         _nav.ManualFaster(town, goal, out double autoDays, out double manualDays);
         if (autoDays <= 0 || autoDays > 30) return null;
         if (_log.Count < 8000) _log.Add($"[P9_AUTO] d{_bs.ElapsedDays} {_bs.TownName(town)} -> {_bs.TownName(goal)} auto {autoDays:F1} manual {manualDays:F1}");
