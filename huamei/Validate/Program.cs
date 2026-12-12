@@ -62,6 +62,54 @@ if (mode == "rew")
     }
     return;
 }
+if (mode == "hshare")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    foreach (int f in new[] { 4, 12, 16, 17, 19 })
+    {
+        var fo = W.Forces[f];
+        var reg = Enumerable.Range(0, 7).Select(r => (int)fo.SeaAreaInfluence[r]).ToArray();
+        var sum = new double[7];
+        for (int t = 0; t < 97; t++)
+        {
+            var tw = W.Towns[t];
+            foreach (var fs in tw.ForceShares)
+            {
+                if (fs.ForceId != f || fs.SharePercent == 0) continue;
+                int r = Uw4.Core.Rules.TownQueries.RegionOf(W, t);
+                int k = tw.EconomyDev + tw.MilitaryDev + 1000;
+                sum[r] += fs.SharePercent * k / 2000.0;
+                string others = string.Join(" ", tw.ForceShares.Where(x => x.ForceId != 255 && x.ForceId != f).Select(x => $"F{x.ForceId}:{x.SharePercent}"));
+                Console.WriteLine($"HS F{f} T{t} r{r} share {fs.SharePercent} eco {tw.EconomyDev} mil {tw.MilitaryDev} inf/pt {k / 2000.0:F2} gold/inf {1000.0 * tw.EconomyDev / k:F0} cap={(t == fo.CapitalTownId)} others [{others}]");
+            }
+        }
+        Console.WriteLine($"HS F{f} inf [{string.Join(",", reg)}] shareSum [{string.Join(",", sum.Select(x => x.ToString("F0")))}]");
+    }
+    return;
+}
+if (mode == "subj")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    int P = W.PlayerForceId;
+    int totA = W.Forces[P].SeaAreaInfluence.Sum(x => (int)x);
+    Console.WriteLine($"SUBJ player F{P} totInf {totA} inf [{string.Join(",", W.Forces[P].SeaAreaInfluence)}]");
+    var abil = bs.Queries.For(W).Ability;
+    foreach (int pid in Enumerable.Range(0, 235).Where(i => W.Persons[i].ForceId == P))
+        Console.WriteLine($"SUBJ member P{pid} eloquence {abil.GetPersonStat(pid, 7, 0, 0)}");
+    for (int f = 0; f < 24; f++)
+    {
+        var fo = W.Forces[f]; if (fo.CapitalTownId >= 97) continue;
+        int totB = fo.SeaAreaInfluence.Sum(x => (int)x);
+        int reg = Uw4.Core.Rules.TownQueries.RegionOf(W, fo.CapitalTownId);
+        int capInf = W.Forces[P].SeaAreaInfluence[reg];
+        long ratio = (totA + capInf * 4L) * 5 / Math.Max(1, totB);
+        int fr = Uw4.Core.Rules.SchemeRules.Friendship(W, P, f);
+        Console.WriteLine($"SUBJ F{f} cap T{fo.CapitalTownId} r{reg} totB {totB} capInf {capInf} ratio {ratio} friendship {fr} gold {fo.TreasuryGold}");
+    }
+    return;
+}
 if (mode == "house")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
