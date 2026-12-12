@@ -502,6 +502,7 @@ public sealed partial class HuameiRunner
     private bool Gone(int force) => W.Forces[force].CapitalTownId == Uw4Constants.NO_TOWN || W.Forces[force].OverlordForceId == PF;
 
     private readonly HashSet<(int Cid, int Town)> _goodsBan = new();
+    private readonly HashSet<(int Cid, int Day)> _goodsRefit = new();
     private readonly Dictionary<(int Cid, int Town), int> _goodsTries = new();
 
     private bool GoodsTownOk(int cid, int t)
@@ -514,6 +515,20 @@ public sealed partial class HuameiRunner
             (here, o) =>
             {
                 if (!towns.Contains(here) || !GoodsTownOk(cid, here)) return;
+                int need = crates - _port.CratesOf(cid), free = CargoRooms() - CratesAboard();
+                if (need > free && FacilityOpenAt(here, FYard) && _goodsRefit.Add((cid, (int)_bs.ElapsedDays)))
+                {
+                    // holds were turned into supply rooms for the ocean legs: turn some back into cargo rooms
+                    int left = need - free;
+                    foreach (int sid in ShipIds())
+                    {
+                        if (left <= 0) break;
+                        byte[] want = (byte[])W.Ships[sid].RoomTypes.Clone();
+                        for (int k2 = 0; k2 < want.Length && left > 0; k2++) if (want[k2] == 9 && W.Ships[sid].RoomTypes.Count(r => r == 9) - (want.Length - want.Count(r => r != 9)) >= 0) { want[k2] = 10; left--; }
+                        if (!want.SequenceEqual(W.Ships[sid].RoomTypes)) o.Add(NewOrder(here, OrderKind.RemodelShip, $"cargo room for {cid} #{sid}", targetShipId: sid, desiredCabins: want));
+                    }
+                    if (o.Count > 0) return;
+                }
                 int sh = R.Town.GetPlayerShare(here);
                 int tries = _goodsTries.TryGetValue((cid, here), out int k) ? k + 1 : 1;
                 _goodsTries[(cid, here)] = tries;
@@ -642,6 +657,10 @@ public sealed partial class HuameiRunner
             new("E90 倫敦街上 #174（遺跡 0 從城門進）", () => OwnsItem(174), _ => London, Enter(London, FGate), Ready: () => Played(255)),
             DockStep("E126 北海碼頭合成", 126, ns, () => OwnsItem(174) && OwnsItem(181)),
             SearchStep("海上探索北海霸者之證 #148", 148, () => Played(126)),
+            // the house wars and the Atlantic lose crates (plunder, sunk escorts): top them up while still in Europe
+            GoodsStep("補買甲冑 5", 93, 5, new[] { Seville, Genoa, 8 }, () => Played(291)),
+            GoodsStep("補買洋槍 5", 90, 5, new[] { Seville, Lisbon, London, 3 }, () => Played(292)),
+            GoodsStep("補買大砲 2", 91, 2, new[] { London, 9 }, () => Played(293)),
         });
         return list;
     }
