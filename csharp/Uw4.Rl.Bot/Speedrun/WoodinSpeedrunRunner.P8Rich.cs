@@ -99,7 +99,8 @@ public sealed partial class WoodinSpeedrunRunner
         int[] ports = NewWorldTowns.Where(t => TownQueries.IsActive(W, t) && foes.Any(f => ShareOf(t, f) > 0)).ToArray();
         // two rapid-fire ships are enough: a third that will not refit (seed 28: REFIT left rapid=2 three times) must not stop
         // every siege and hunt for 1,600 days while money piles up
-        bool healthy = CountRapidGunShips() >= SpeedrunFlags.P8RichRapid && _nav.MinHullRatio() >= SpeedrunFlags.P8HealthyHull && _bs.PlayerFleet.Fatigue < 40;
+        // P8S: fatigue holds nothing back (read before this visit's inn rest; the owner ignores it)
+        bool healthy = CountRapidGunShips() >= SpeedrunFlags.P8RichRapid && _nav.MinHullRatio() >= SpeedrunFlags.P8HealthyHull && (_bs.PlayerFleet.Fatigue < 40 || P8sOn);
         if (_v2HuntEngaged >= 0) { _v2DryHunts = _battle.Engaged > _v2HuntEngaged ? 0 : _v2DryHunts + 1; _v2HuntEngaged = -1; }
         if (town != _v2HuntTown) _v2DryHunts = 0;
         bool canHunt = healthy && _v2DryHunts < SpeedrunFlags.P8DryHunts;
@@ -155,8 +156,9 @@ public sealed partial class WoodinSpeedrunRunner
         if (atPeace.Length > 0 && !lettered)
         {
             bool letterOk = !SpeedrunFlags.LateFix || atPeace.Any(f => LateOpenAfterWar(new[] { f }));
-            if (canHunt && (SpeedrunFlags.LateFix ? atPeace.Any(f => V2Hunt(town, orders, f, SpeedrunFlags.P8DeclareDist, "declare"))
-                    : V2Hunt(town, orders, atPeace[0], SpeedrunFlags.P8DeclareDist, "declare"))) return;
+            double declareDist = P8sOn ? SpeedrunFlags.P8sDeclareDist : SpeedrunFlags.P8DeclareDist;
+            if (canHunt && (SpeedrunFlags.LateFix ? atPeace.Any(f => V2Hunt(town, orders, f, declareDist, "declare"))
+                    : V2Hunt(town, orders, atPeace[0], declareDist, "declare"))) return;
             int letter = !letterOk ? -1 : NewWorldTowns.Where(t => t != town && TownQueries.IsActive(W, t) && !IsHostileExclusiveTown(t) && !V2Avoided(t)
                 && !P8Banned("letter", t) && TryQueueGuildDeclareWar(t, new List<PortOrder>(), atPeace)).OrderBy(t => V2Route(town, t)).DefaultIfEmpty(-1).First();
             if (letter >= 0)

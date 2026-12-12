@@ -328,6 +328,9 @@ public sealed partial class WoodinSpeedrunRunner
             }
         }
 
+        // P8S: war on sight with a beatable #18/#19 fleet at peace (starts the hunt handled just below)
+        P8sSeaContact();
+
         // 2. 追艦（P2 獵佐伯 #4；P3 獵東南亞勢力；P5 獵非洲 #11；P6 獵巴夏軍 #9/#44 取 #182！）
         if (_activeHuntFleet >= 0)
         {
@@ -364,7 +367,7 @@ public sealed partial class WoodinSpeedrunRunner
                 Fleet cf = W.Fleets[_activeHuntFleet];
                 bool atSea = IsNpcFleetAtSea(cf);
                 if (!atSea || _bs.ElapsedDays - _chaseStartDay > 45 || _nav.MinHullRatio() < 0.65
-                    || _nav.SailableDays() < 8 || _bs.PlayerFleet.Fatigue >= 55)
+                    || _nav.SailableDays() < 8 || _bs.PlayerFleet.Fatigue >= 55 && !P8sOn)
                 {
                     _activeHuntFleet = -1;
                     _combat.Clear();

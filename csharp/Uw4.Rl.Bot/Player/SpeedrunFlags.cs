@@ -137,6 +137,11 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_NORM4_FIX=1: North Sea trade planning and pirate avoidance for normal-money Woodin. Default off.</summary>
     public static readonly bool Norm4Fix = Env("UW4SR_NORM4_FIX") == "1";
 
+    /// <summary>UW4SR_P8S_FIX=1 (docs/claude_line/AK_正常資金新大陸.md), normal money only: P8 war on sight. Sailing in the New
+    /// World with #18/#19 at peace, a beatable fleet of theirs within UW4SR_P8P_SIGHT px is hunted and war declared on contact;
+    /// in port the declaring hunt looks across the New World; fatigue does not hold back P8 hunts. Default off.</summary>
+    public static readonly bool P8sFix = Env("UW4SR_P8S_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 
@@ -170,6 +175,10 @@ public static class SpeedrunFlags
     public static readonly int P8FbMisses = (int)P8P("FB_MISSES", 2);
     /// <summary>...for this many days.</summary>
     public static readonly int P8FbBan = (int)P8P("FB_BAN", 60);
+    /// <summary>P8S: sight radius (px) at sea for war on contact with a fleet of #18/#19 at peace.</summary>
+    public static readonly double P8Sight = P8P("SIGHT", 1200);
+    /// <summary>P8S: search radius (px) in port for a fleet to declare war on by contact (P8DeclareDist without P8S).</summary>
+    public static readonly double P8sDeclareDist = P8P("S_DECLARE_DIST", 6000);
 
     private static double P8P(string name, double fallback)
         => double.TryParse(Env("UW4SR_P8P_" + name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : fallback;
