@@ -967,11 +967,14 @@ public sealed partial class WoodinSpeedrunRunner
     // Rapid-fire cannon #5 needs a shipyard town with military >= 7,000; no New World port starts above 2,500, so pull one of
     // our own shipyard ports up with military investment, then buy #6 (large Spanish square-rigger, the biggest New World
     // build) and refit to 3 gun decks + #5.
-    private int PickNewWorldShipyard()
+    private int PickNewWorldShipyard(int here = -1)
     {
         int best = -1, bestScore = int.MinValue;
         foreach (int t in CaribbeanTowns)
         {
+            // P8Y_FIX (docs/claude_line/AQ item 5): a yard we failed to reach twice is avoided for 60 days (V2CheckHop); s408 still
+            // picked it four times from Maracaibo (d3834-3928) and lost 109 days. Use it only once there.
+            if (SpeedrunFlags.P8yFix && t != here && V2Avoided(t)) continue;
             if (!TownQueries.IsActive(W, t) || IsHostileExclusiveTown(t) || (W.Towns[t].FacilityBitmask & (1u << 2)) == 0) continue;
             bool ready = W.Towns[t].MilitaryDev >= 7000;
             bool canInvest = !SpeedrunGuards.IsMilitaryInvestForbidden(t) && (_planner.Share(t) > 0 || AvailableShareRoom(t) > 0);
@@ -989,7 +992,7 @@ public sealed partial class WoodinSpeedrunRunner
         int ships = _bs.ShipCount;
         bool need = rapid < 3 || ships < SpeedrunFlags.P8RebuildShips;
         if (!need || P8Banned("refit", 0)) return false;
-        int yard = PickNewWorldShipyard();
+        int yard = PickNewWorldShipyard(town);
         if (yard < 0) return false;
         bool ready = W.Towns[yard].MilitaryDev >= 7000;
         if (!ready && SpeedrunGuards.MilitaryDevNextMonth(W, yard) >= 7000) return false; // paid for: 7,000 at the month start
