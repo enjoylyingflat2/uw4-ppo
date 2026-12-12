@@ -444,10 +444,7 @@ public sealed class SpeedrunPortExecutor
                     }
                     else if (_menuPicks < Math.Max(5, (o.MaxBags + 19) / 20))
                     {
-                        bool hangzhouYard = Town == 54 && SpeedrunFlags.P2MoneyFix && !SpeedrunFlags.Rich
-                            && (o.Why.Contains("7000") || o.Why.StartsWith("杭州順手軍投"));
                         if ((Town == 54 && o.Why.Contains("7000") && W.Towns[54].MilitaryDev >= 7000)
-                            || (hangzhouYard && SpeedrunGuards.MilitaryDevNextMonth(W, Town) >= 7000)
                             || ((o.Why.StartsWith("NW shipyard") || o.Why.StartsWith("rich shipyard") || o.Why.StartsWith("NORM3 yard")) && SpeedrunGuards.MilitaryDevNextMonth(W, Town) >= 7000)
                             || W.Towns[Town].MilitaryDev >= 9900
                             || ((o.Why.Contains("解怒") || (SpeedrunFlags.Rich && o.Why.Contains("de-anger"))) && (W.Towns[Town].TownFlags & 4) == 0)
