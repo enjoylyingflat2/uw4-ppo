@@ -260,6 +260,24 @@ public sealed partial class HuameiRunner
     }
     private readonly HashSet<int> _houseSqueezed = new();
 
+    /// <summary>Fleet speed is the flagship's: for long search legs lead with the best-sailed ship (the staff ship is slow).</summary>
+    private int SailSum(int sid) { var p = R.Ships.SailPower(W.Ships[sid]); return p.Front + p.Main + p.Mizzen + p.Lateen; }
+    private int FastestShip() => ShipIds().OrderByDescending(SailSum).FirstOrDefault(-1);
+    private readonly HashSet<string> _fastFlagDone = new();
+    private RouteStep FastFlagStep(string tag, Func<bool> ready) => new($"旗艦換最快船（{tag}）",
+        () => _fastFlagDone.Contains(tag) || FlagshipId() is int f && f >= 0 && SailSum(f) >= SailSum(FastestShip()) * 0.95,
+        here => FacilityOpenAt(here, FYard) ? here : Enumerable.Range(0, 97).Where(t => TownQueries.IsActive(W, t) && FacilityOpenAt(t, FYard) && _planner.Days(here, t) <= 8)
+            .OrderBy(t => _planner.Days(here, t)).DefaultIfEmpty(-1).First(),
+        (here, o) =>
+        {
+            int id = FastestShip();
+            Note($"[FASTFLAG] d{_bs.ElapsedDays} {tag} at {_bs.TownName(here)} flag #{FlagshipId()} sail {SailSum(FlagshipId())} -> #{id} sail {(id >= 0 ? SailSum(id) : 0)}");
+            if (!FacilityOpenAt(here, FYard) || id < 0) { _fastFlagDone.Add(tag); return; }
+            if (!_fastFlagTries.Add((tag, (int)_bs.ElapsedDays))) { _fastFlagDone.Add(tag); return; }
+            o.Add(NewOrder(here, OrderKind.AppointCaptain, $"fast flagship #{id}", targetShipId: id));
+        }, Ready: ready);
+    private readonly HashSet<(string, int)> _fastFlagTries = new();
+
     private int FlagshipId() => _bs.PlayerFleet.ShipInstanceIds[0] is byte f && f != Uw4Constants.NO_SHIP ? f : -1;
     private bool FlagHasStaffRoom() => FlagshipId() is int f && f >= 0 && W.Ships[f].RoomTypes.Contains((byte)19);
     private int HeroScheme() => R.Ability.GetPersonStat((int)W.ProtagonistId, 8, 19, 0);
@@ -410,7 +428,8 @@ public sealed partial class HuameiRunner
     private int CratesAboard() => ShipIds().Sum(CratesOn);
     /// <summary>Before an ocean crossing: every cargo room beyond (crates aboard + spare) becomes a supply room.</summary>
     private RouteStep OceanRefitStep(string name, int town, int spare, Func<bool>? ready = null) => new(name, () => CargoRooms() <= CratesAboard() + spare,
-        here => FacilityOpenAt(here, FYard) ? here : town,
+        here => FacilityOpenAt(here, FYard) ? here : town >= 0 ? town
+            : Nearest(here, Enumerable.Range(0, 97).Where(t => TownQueries.IsActive(W, t) && FacilityOpenAt(t, FYard)).ToArray()),
         (here, o) =>
         {
             if (!FacilityOpenAt(here, FYard)) return;
@@ -681,12 +700,16 @@ public sealed partial class HuameiRunner
             EvStep("E288 聖喬治城門、遺跡 10", 288, StGeorge, FGate, () => Played(293) && OwnsItem(165)),
             new("E99 聖喬治街上 #176", () => OwnsItem(176), _ => StGeorge, (h, o) => { }, Ready: () => Played(288)),
             DockStep("E119 非洲碼頭合成", 119, afr, () => OwnsItem(176) && OwnsItem(183)),
+            // the crates are delivered: every empty hold becomes a supply room for the leg round the Cape
+            OceanRefitStep("非洲證前改補給艙（繞好望角）", -1, 0, () => Played(119)),
+            FastFlagStep("非洲證", () => Played(119)),
             SearchStep("海上探索非洲霸者之證 #150", 150, () => Played(119)),
             EvStep("E275 巴斯拉造船廠（查理）", 275, Basra, FYard, () => Mine(21) && !Flag(30)),
             EvStep("E276 巴斯拉公會 #184", 276, Basra, FGuild, () => Flag(30)),
             new("E117 印度旅館合成", () => Played(117), here => Nearest(here, ind.Where(t => FacilityOpenAt(t, FInn)).ToArray()),
                 (here, o) => { if (ind.Contains(here)) o.Add(NewOrder(here, OrderKind.EnterFacility, "E117 inn", facilityId: FInn)); },
                 Ready: () => OwnsItem(177) && OwnsItem(184)),
+            FastFlagStep("印度證", () => Played(117)),
             SearchStep("海上探索印度霸者之證 #151", 151, () => Played(117)),
             // South-East Asia
             GoodsStep("買魚翅 1", 21, 1, new[] { 55, 84, 93 }, () => Played(264) || Played(265)),
@@ -705,6 +728,7 @@ public sealed partial class HuameiRunner
             EvStep("E113 麻六甲碼頭", 113, Malacca, FDock, () => Played(112)),
             new("關島 E300 #185", () => OwnsItem(185) || Played(300), _ => -1, SeaPoint: () => VillagePoint(20), Village: 20, Ready: () => Played(113)),
             DockStep("E114 東南亞碼頭合成", 114, sea, () => OwnsItem(178) && OwnsItem(185)),
+            FastFlagStep("東南亞證", () => Played(114)),
             SearchStep("海上探索東南亞霸者之證 #152", 152, () => Played(114)),
             // East Asia tail
             EvStep("E277 大阪城門、遺跡 18、E96", 277, Osaka, FGate, () => OwnsItem(171) && Played(282)),

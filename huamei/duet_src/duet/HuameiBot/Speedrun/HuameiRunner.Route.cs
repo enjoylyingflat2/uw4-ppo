@@ -259,6 +259,18 @@ public sealed partial class HuameiRunner
             PlanEconLeg(town, orders);
             return;
         }
+        if (s.SeaPoint?.Invoke() is (int, int) pt0 && RouteB && s.Village < 0)
+        {
+            // a far sea point: first sail to the port nearest to it (supply relay), then out to the point
+            int near = Enumerable.Range(0, Math.Min(97, W.Towns.Length)).Where(t => TownQueries.IsActive(W, t))
+                .OrderBy(t => _nav.EstimateDays(pt0.X, pt0.Y, t)).First();
+            if (near != town && _nav.EstimateDays(pt0.X, pt0.Y, town) > 12 && _nav.EstimateDays(pt0.X, pt0.Y, near) + 3 < _nav.EstimateDays(pt0.X, pt0.Y, town))
+            {
+                Note($"[ROUTE] d{_bs.ElapsedDays} {s.Name}: point far from {_bs.TownName(town)} → relay via {_bs.TownName(near)}");
+                orders.Add(NewOrder(town, OrderKind.Depart, s.Name + " (relay)", destinationTownId: Hop(town, near)));
+                return;
+            }
+        }
         if (s.SeaPoint?.Invoke() is (int X, int Y) pt)
         {
             orders.Add(NewOrder(town, OrderKind.Depart, s.Name, destX: pt.X, destY: pt.Y, allowAutoSail: false));
