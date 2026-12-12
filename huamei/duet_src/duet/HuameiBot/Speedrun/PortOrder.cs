@@ -6,6 +6,8 @@ public enum OrderKind
     RemodelShip,
     BuyCustomShip,
     BuyNewShip,
+    /// <summary>Shipyard: sell ship TargetShipId (claude line: swap weak hulls for warships).</summary>
+    SellShip,
     RepairAll,
     ContractTown,
     InvestEco,

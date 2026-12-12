@@ -277,7 +277,7 @@ public sealed class SpeedrunPortExecutor
 
     private int FacilityFor(PortOrder o) => o.Kind switch
     {
-        OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.BuyNewShip or OrderKind.RepairAll or OrderKind.AppointCaptain => 2,
+        OrderKind.RemodelShip or OrderKind.BuyCustomShip or OrderKind.BuyNewShip or OrderKind.RepairAll or OrderKind.AppointCaptain or OrderKind.SellShip => 2,
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
         OrderKind.RecruitSailors => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
@@ -309,6 +309,8 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.BuyCustomShip:
             case OrderKind.BuyNewShip:
                 return _bs.ShipCount >= 5 || (_entered && _bs.ShipCount > _customShipCountBefore);
+            case OrderKind.SellShip:
+                return !_bs.PlayerFleet.ShipInstanceIds.Contains((byte)o.TargetShipId);
             case OrderKind.RemodelShip:
                 if (_remodelAborted || o.TargetShipId < 0 || o.TargetShipId >= W.Ships.Length) return true;
                 Ship s = W.Ships[o.TargetShipId];
@@ -390,6 +392,11 @@ public sealed class SpeedrunPortExecutor
                 {
                     _menuPicks++;
                     if (_ui.ChooseByText(p, "改造")) return true;
+                }
+                if (o.Kind == OrderKind.SellShip && !IsOrderSatisfied(o) && _menuPicks == 0)
+                {
+                    _menuPicks++;
+                    if (_ui.ChooseByText(p, "賣出")) return true;
                 }
                 if (o.Kind == OrderKind.RepairAll && !IsOrderSatisfied(o) && _menuPicks == 0)
                 {
@@ -891,6 +898,11 @@ public sealed class SpeedrunPortExecutor
                         if (idx >= 0) return _ui.Do(new SelectShipSlot(idx), $"選船改造 #{o.TargetShipId}");
                     }
                     return _ui.Do(new SelectShipSlot(-1), "改造完成");
+                }
+                if (p.ShipKind == ShipSelectKind.Sell && o.Kind == OrderKind.SellShip)
+                {
+                    int idx = IsOrderSatisfied(o) ? -1 : list.ToList().FindIndex(c => c.ShipId == o.TargetShipId);
+                    return _ui.Do(new SelectShipSlot(idx), idx >= 0 ? $"賣船 #{o.TargetShipId}" : "賣船完成");
                 }
                 if (p.ShipKind == ShipSelectKind.Repair && o.Kind == OrderKind.RepairAll)
                 {
@@ -1488,6 +1500,7 @@ public sealed class SpeedrunPortExecutor
     {
         if (Uw4.Bot.Player.PortManager.IncomingTrucePolicy(_bs, a, KeepWar) is bool truce) return truce;
         if (_current?.Kind == OrderKind.Slander) return true; // confirm the plan (and the low-odds warning)
+        if (_current?.Kind == OrderKind.SellShip) return true;
         if (_current?.Kind == OrderKind.TreatFarm)
         {
             if (_treatFarmAsk)

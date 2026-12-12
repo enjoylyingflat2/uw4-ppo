@@ -242,6 +242,7 @@ public sealed partial class HuameiRunner
             else orders.Add(NewOrder(town, OrderKind.Depart, "econ leg", destinationTownId: town == 54 ? 55 : 54));
             return;
         }
+        if (s == null && RouteB) { Note($"[ROUTE] d{_bs.ElapsedDays} no step ready at {_bs.TownName(town)} → wait a day"); orders.Add(NewOrder(town, OrderKind.RestAtInn, "wait (route B: no step ready)")); return; }
         if (s == null) { orders.Add(NewOrder(town, OrderKind.Depart, "route finished", destinationTownId: town == 54 ? 55 : 54)); return; }
 
         long need = s.NeedGold?.Invoke() ?? 0;

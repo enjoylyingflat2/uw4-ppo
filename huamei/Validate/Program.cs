@@ -23,6 +23,25 @@ SailingRules sail = bs.Queries.For(W).Sailing;
 var shipsR = bs.Queries.For(W).Ships;
 var planner = new Planner(SailTables.Load(data.DataDir), sail);
 
+if (mode == "yardbig")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var yard = bs.Queries.For(W).Shipyard;
+    foreach (int t in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 24, 61, 62 })
+    {
+        IReadOnlyList<Uw4.Core.Text.ShipBuildSpec> specs;
+        try { specs = yard.BuildableSpecs(t, 4); } catch { continue; }
+        Console.WriteLine($"T{t} eco {W.Towns[t].EconomyDev} mil {W.Towns[t].MilitaryDev}: " + string.Join(" ", specs.Select(x => $"{x.Id}:{yard.AdjustShipPriceByMarket(t, yard.ShipTypeBaseCost(x.Id))}")));
+    }
+    return;
+}
+if (mode == "item")
+{
+    foreach (int i in new[] { 21, 148, 149, 150, 154 })
+        Console.WriteLine($"ITEM {i} flags {W.Items[i].Flags} pos ({W.Items[i].PosX},{W.Items[i].PosY}) home {W.Items[i].HomeTownId}");
+    return;
+}
 if (mode == "destroy")
 {
     var kn = new Uw4.Bot.Graph.GameKnowledge(System.IO.Path.Combine(root, "data"), System.IO.Path.Combine(root, "saves"));
@@ -31,8 +50,8 @@ if (mode == "destroy")
         var g = Uw4.Bot.Graph.EventGraphBuilder.Build(kn, h);
         foreach (var kv in g.ByEvent)
             foreach (var e in kv.Value.Effects)
-                if (e.Effect.Class == 9)
-                    Console.WriteLine($"hero {h} E{kv.Key} pc {e.Pc} cls 9 sub {e.Effect.Sub} {e.Effect.Summary} core={e.ReachableInCore}");
+                if (e.Effect.Class == 9 || kv.Key is 255 or 267 or 296 or 288)
+                    Console.WriteLine($"hero {h} E{kv.Key} pc {e.Pc} cls {e.Effect.Class} sub {e.Effect.Sub} {e.Effect.Summary} core={e.ReachableInCore}");
     }
     return;
 }
