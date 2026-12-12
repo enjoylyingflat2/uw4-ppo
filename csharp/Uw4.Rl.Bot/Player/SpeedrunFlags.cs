@@ -136,6 +136,8 @@ public static class SpeedrunFlags
 
     /// <summary>UW4SR_NORM4_FIX=1: North Sea trade planning and pirate avoidance for normal-money Woodin. Default off.</summary>
     public static readonly bool Norm4Fix = Env("UW4SR_NORM4_FIX") == "1";
+    /// <summary>UW4SR_P8N_FIX=1: normal-money P8 starts the #198 search from Veracruz after the final tavern event. Default off.</summary>
+    public static readonly bool P8nFix = Env("UW4SR_P8N_FIX") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
