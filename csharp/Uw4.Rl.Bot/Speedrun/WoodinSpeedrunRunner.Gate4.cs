@@ -303,7 +303,16 @@ public sealed partial class WoodinSpeedrunRunner
             {
                 if (chainWhy.StartsWith("tavern")) orders.Add(NewOrder(town, OrderKind.EnterFacility, $"#187 chain {chainWhy}", facilityId: 4));
                 if (SpeedrunFlags.KnifeSheath && chainWhy == "tavern E187")
+                {
                     orders.Add(NewOrder(town, OrderKind.EnterFacility, "#187 chain Veracruz gate ruin 20 (E187 #173)", facilityId: 11));
+                    if (SpeedrunFlags.P8nFix && !SpeedrunFlags.Rich && !f18 && !f19 && Played(161))
+                    {
+                        // E121 plays on leaving the gate. Get the map at this dock, then replan the search in this visit.
+                        orders.Add(NewOrder(town, OrderKind.EnterFacility, "dock E263 (#180+#187)", facilityId: 3));
+                        LogPort(town, "P8", -1, orders, "#187 chain finish at Veracruz");
+                        return;
+                    }
+                }
                 else if (chainWhy.StartsWith("gate")) orders.Add(NewOrder(town, OrderKind.EnterFacility, "#187 chain Veracruz gate ruin 20", facilityId: 11));
                 // "enter" steps (E97 / E121) need a fresh town entry: leave and come back
             }
