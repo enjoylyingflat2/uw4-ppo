@@ -223,7 +223,10 @@ public sealed class NavalBattleController
             && !(EarlyBattle && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && Power(mine) >= Power(enemies) * 2
                  && trueEnemyFlag != null && HullRatio(trueEnemyFlag) <= 0.75 && _bs.PlayerFleet.Fatigue < 40)
             // NAVAL_FIX station fight: the escorts soak the shells first, so the flagship's hull says nothing; keep going while we are fine
-            && !(_station != null && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && _bs.PlayerFleet.Fatigue < 40))
+            && !(_station != null && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && _bs.PlayerFleet.Fatigue < 40)
+            // P9S: the target is almost sunk (s123 P9: 500 -> 40 hull in 1,500 steps, then retreated after 13 days for nothing)
+            && !(SpeedrunFlags.P9sFix && trueEnemyFlag != null && HullRatio(trueEnemyFlag) <= 0.15 && HullRatio(me) >= 0.5
+                 && _battleSteps <= StalemateSteps + 1500))
         {
             if (!PureRapidKite && me.SailorCount >= enemyFlag0.SailorCount * 1.25 && me.SailorCount >= 80 && HullRatio(me) >= 0.5 && enemyFlag0.ShipTypeId is < 34 or > 37)
                 _boardFlag = true;
