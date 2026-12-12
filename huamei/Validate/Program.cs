@@ -23,6 +23,45 @@ SailingRules sail = bs.Queries.For(W).Sailing;
 var shipsR = bs.Queries.For(W).Ships;
 var planner = new Planner(SailTables.Load(data.DataDir), sail);
 
+if (mode == "req")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var rq = bs.Queries.For(W).Requests;
+    var sl = Uw4.Core.Persistence.WorldRequests.Slots(W);
+    Console.WriteLine($"hero level {rq.HeroLevel()}");
+    for (int i = 0; i < Uw4.Core.Persistence.WorldRequests.PoolCount; i++)
+    {
+        var r = sl[i];
+        if (r.IssuerTownId >= 97) continue;
+        Console.WriteLine($"REQ {i} kind {r.Kind} {Uw4.Core.Rules.GuildRequestRules.KindNames[r.Kind]} issuer T{r.IssuerTownId} target T{r.TargetTownId} cid {r.CommodityId} crates {r.Crates} item {r.ItemId} reward {rq.Reward(r)}");
+    }
+    return;
+}
+if (mode == "rew")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var q = bs.Queries.For(W); var rq = q.Requests;
+    int[] issuers = { 54, 59, 56, 47, 42, 0, 22, 34, 65 };
+    int[] cids = { 25, 24, 56, 87 };
+    foreach (int a in issuers)
+    {
+        var rows = new List<(long, string)>();
+        for (int t = 0; t < 97; t++)
+        {
+            if (t == a) continue;
+            int ra = Uw4.Core.Rules.TownQueries.RegionOf(W, a), rt = Uw4.Core.Rules.TownQueries.RegionOf(W, t);
+            long D = Uw4.Core.Rules.GuildRequestRules.RegionDistance[Math.Clamp(ra, 0, 6), Math.Clamp(rt, 0, 6)];
+            long d = rq.RouteSteps(a, t);
+            long k0 = D * d * 1000, k7 = D * d * 1200;
+            long k2 = cids.Max(c => D * ((long)q.Prices.GetSellPriceByArea(t, c, 4) * 3 * 5 / 2 + d * 1000));
+            rows.Add((k2, $"T{a}->T{t} r{ra}->r{rt} D{D} d{d} doc {k0:N0} item {k7:N0} goods(3crates,best) {k2:N0}"));
+        }
+        foreach (var r in rows.OrderByDescending(x => x.Item1).Take(3)) Console.WriteLine("REW " + r.Item2);
+    }
+    return;
+}
 if (mode == "house")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
