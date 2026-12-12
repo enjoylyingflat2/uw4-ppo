@@ -263,11 +263,16 @@ public sealed partial class HuameiRunner
             SlanderAct(force, here, mine, o);
         }, Ready: () => !Gone(force) && CanSlander(), Live: true);
 
+    private int _crewDay = -1;
+    /// <summary>House wars: fill every ship to its crew capacity (recruiting costs gold, not days).</summary>
     private bool CrewShort(int here, List<PortOrder> o)
     {
-        int f = FlagshipId();
-        if (f < 0 || W.Ships[f].SailorCount >= R.Ships.RequiredCrew(W.Ships[f]) || !FacilityOpenAt(here, FTavern)) return false;
-        o.Add(NewOrder(here, OrderKind.RecruitSailors, "crew the flagship (house war)", allowTreatAll: true));
+        int have = _bs.PlayerShips.Sum(x => (int)x.SailorCount), cap = _bs.PlayerShips.Sum(x => R.Ships.MaxCrewCapacity(x));
+        _ui.FullCrew = true; // keep every recruit (the alloc window otherwise trims to 1.15x required)
+        if (have * 100 >= cap * 95 || !FacilityOpenAt(here, FTavern) || _crewDay == (int)_bs.ElapsedDays) return false;
+        _crewDay = (int)_bs.ElapsedDays;
+        Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have}/{cap} power {_nav.War.MyPower():F0}");
+        o.Add(NewOrder(here, OrderKind.RecruitSailors, "fill crew (house war)", allowTreatAll: true, crewFactor: 50));
         return true;
     }
 
