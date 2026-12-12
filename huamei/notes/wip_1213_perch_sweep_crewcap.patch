@@ -1,0 +1,148 @@
+diff --git a/huamei/duet_src/duet/HuameiBot/Player/NavalBattleController.cs b/huamei/duet_src/duet/HuameiBot/Player/NavalBattleController.cs
+index 2aff874..45043e0 100644
+--- a/huamei/duet_src/duet/HuameiBot/Player/NavalBattleController.cs
++++ b/huamei/duet_src/duet/HuameiBot/Player/NavalBattleController.cs
+@@ -71,7 +71,7 @@ public sealed class NavalBattleController
+     public int Fled { get; private set; }
+ 
+     /// <summary>這一場的戰術（報表用）：迎戰／撤退。</summary>
+-    private bool _ghostFight;
++    private bool _ghostFight, _sweep;
+     public string? Stance => _fight == null ? null : _fight.Value ? "迎戰" : "撤退";
+ 
+     private bool _escortFight;
+@@ -103,6 +103,7 @@ public sealed class NavalBattleController
+     {
+         _escortFight = false;
+         _ghostFight = false;
++        _sweep = false;
+         _escortPath = null;
+         _escortPathStep = -999;
+         _fight = null;
+@@ -290,6 +291,16 @@ public sealed class NavalBattleController
+             if (_log.Count < 20000) _log.Add($"[海戰] 撤退 {_fleeSteps} 步仍甩不掉（距離 {retreatSep:F0}）→ 改迎戰");
+         }
+ 
++        // the enemy flagship is gone: the boundary retreat measures from it, so running away never ends the battle
++        // (q73: 60 days of retreat 4,300 px away, crew starved to 0). Sink the rest instead.
++        bool noEnemyFlag = !retreatThreats.Any(s => s.Side == 2 && s.MobileSlot % 5 == 0);
++        if (noEnemyFlag && _battleSteps > 200 && HullRatio(me) > 0.3 && Power(mine) >= Power(enemies) * 0.6)
++        {
++            if (!_sweep && _log.Count < 20000) _log.Add($"[海戰] 敵旗艦已不在、撤退脫離不了 → 改迎戰掃尾（我 {Power(mine):F0} vs 敵 {Power(enemies):F0}）");
++            _fight = true;
++            _sweep = true;
++        }
++
+         if (_battleSteps % 40 == 1 && _log.Count < 20000)
+         {
+             bool fighting = _fight == true;
+@@ -333,7 +344,7 @@ public sealed class NavalBattleController
+             bool escortFar = false;
+             // Phase 4.0 僚艦階段：敵方各艦隊旗艦都不在了（Core 的邊界脫離只看旗艦，這時只能把敵船打光才會結束）——
+             // 追最近的敵船，離它 > 60 像素就沿 A* 路徑接近（目標常貼著海岸，3.9 的 ±96° 選向會越漂越遠，v7 華梅種子 3 追了 4,000 步餓死）。
+-            if (!Phase40Flags.NoEscortFight && !enemyFlagAlive)
++            if (!Phase40Flags.NoEscortFight && (!enemyFlagAlive || _sweep))
+             {
+                 target = enemies.OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).First();
+                 double td = PassMap.PixelDistance(mx, my2, (int)target.FineX, (int)target.FineY);
+@@ -346,6 +357,8 @@ public sealed class NavalBattleController
+                 else toward = sail.DirectionTo(mx, my2, (int)target.FineX, (int)target.FineY);
+                 board = false;
+             }
++            if (_battleSteps % 200 == 1 && _log.Count < 20000)
++                _log.Add($"[海戰追擊] 步 {_battleSteps} flagAlive {enemyFlagAlive} far {escortFar} target ({(int)target.FineX},{(int)target.FineY}) slot {target.MobileSlot} path {_escortPath?.Count ?? -1} enemies [{string.Join(" ", enemies.Select(e => $"{e.MobileSlot}:{(int)e.FineX},{(int)e.FineY}"))}]");
+             if (escortFar)
+             {
+                 heading = toward;
+diff --git a/huamei/duet_src/duet/HuameiBot/Speedrun/HuameiRunner.RouteB.cs b/huamei/duet_src/duet/HuameiBot/Speedrun/HuameiRunner.RouteB.cs
+index fb88051..c0cf031 100644
+--- a/huamei/duet_src/duet/HuameiBot/Speedrun/HuameiRunner.RouteB.cs
++++ b/huamei/duet_src/duet/HuameiBot/Speedrun/HuameiRunner.RouteB.cs
+@@ -174,7 +174,14 @@ public sealed partial class HuameiRunner
+                 // only fully held ports left: slander them from the nearest tavern of the region
+                 var held = HouseTownsB(force).Where(t => !HousePortDone(force, t, capital)).ToArray();
+                 if (held.Length == 0 || !CanSlander()) return -1;
+-                return held.Contains(here) ? here : held.OrderBy(t => _planner.Days(here, t)).First();
++                // a 100% house port fires on us at war: bribe from the closest safe tavern, then sail over at once when it opens
++                int tgt = held.OrderBy(t => _planner.Days(here, t)).First();
++                int region = TownQueries.RegionOf(W, tgt);
++                var perch = Enumerable.Range(0, 97).Where(t => TownQueries.IsActive(W, t) && TownQueries.RegionOf(W, t) == region && FacilityOpenAt(t, FTavern)
++                    && !HostilePort(t))
++                    .OrderBy(t => _planner.Days(t, tgt)).ToArray();
++                if (perch.Length == 0) return held.Contains(here) ? here : tgt;
++                return perch.Contains(here) && _planner.Days(here, tgt) <= _planner.Days(perch[0], tgt) + 1 ? here : perch[0];
+             }
+             // biggest remaining work first (20 points a day in port), small leftovers in one sweep at the end
+             int Work(int t) => Math.Max(0, ShareOf(t, force) - SqueezeFloor(force, t)) + Unoccupied(t);
+@@ -197,7 +204,15 @@ public sealed partial class HuameiRunner
+             }
+             var heldElse = HouseTownsB(force).Where(t => t != here && FullyHeld(t) && ShareOf(t, force) > 0 && TownQueries.RegionOf(W, t) == TownQueries.RegionOf(W, here)).ToArray();
+             bool sideLetter = heldElse.Length > 0 && CanSlander() && R.Crew.FindFlagshipRolePerson(2) == (int)W.ProtagonistId && SlanderAct(force, here, heldElse, o, noWait: true);
+-            if (!HouseTownsB(force).Contains(here) || HousePortDone(force, here, capital)) return;
++            if (!HouseTownsB(force).Contains(here))
++            {
++                // a safe perch next to a 100% house port: bribe / slander it from here, invest when it opens
++                var heldHere = HouseTownsB(force).Where(t => FullyHeld(t) && !HousePortDone(force, t, capital) && TownQueries.RegionOf(W, t) == TownQueries.RegionOf(W, here)).ToArray();
++                if (!sideLetter && heldHere.Length > 0 && CanSlander() && !SlanderAct(force, here, heldHere, o))
++                    o.Add(NewOrder(here, OrderKind.RestAtInn, "perch: wait for the plan menu"));
++                return;
++            }
++            if (HousePortDone(force, here, capital)) return;
+             if (sideLetter && FullyHeld(here)) return;
+             Note($"[SQZB] d{_bs.ElapsedDays} {_bs.TownName(here)} | {SqueezeState(force)} free {Unoccupied(here)}");
+             if (FullyHeld(here))
+@@ -259,6 +274,8 @@ public sealed partial class HuameiRunner
+         yield return SlanderStep(force, region);
+     }
+     private readonly HashSet<int> _houseSqueezed = new();
++    /// <summary>A port held 100% by a force at war with us: its guns open fire when we come near.</summary>
++    private bool HostilePort(int t) { var o0 = W.Towns[t].ForceShares[0]; int of = o0.ForceId; return o0.SharePercent >= 100 && of != Uw4Constants.NO_FORCE && of != W.PlayerForceId && of < 24 && AtWar(of); }
+ 
+     /// <summary>Fleet speed is the flagship's: for long search legs lead with the best-sailed ship (the staff ship is slow).</summary>
+     private int SailSum(int sid) { var p = R.Ships.SailPower(W.Ships[sid]); return p.Front + p.Main + p.Mizzen + p.Lateen; }
+@@ -343,10 +360,21 @@ public sealed partial class HuameiRunner
+         int have = _bs.PlayerShips.Sum(x => (int)x.SailorCount), cap = _bs.PlayerShips.Sum(x => R.Ships.MaxCrewCapacity(x));
+         _ui.FullCrew = true; // keep every recruit (the alloc window otherwise trims to 1.15x required)
+         _houseWarSeen = true;
+-        if (have * 100 >= cap * 95 || !FacilityOpenAt(here, FTavern) || _crewDay == (int)_bs.ElapsedDays) return false;
++        // a full war crew must still sail 18 days on full supply rooms (q73: 973 sailors on 22 rooms = 6 days, starved in a battle)
++        int req = Math.Max(1, _bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x)));
++        int target = Math.Max(req * 115 / 100, Math.Min(cap * 95 / 100, R.Pier.SupplyCapacity() * 5 / 18));
++        if (_crewDay == (int)_bs.ElapsedDays) return false;
++        if (have > target * 115 / 100)
++        {
++            _crewDay = (int)_bs.ElapsedDays;
++            Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have} > supply target {target} → trim");
++            o.Add(NewOrder(here, OrderKind.CrewAlloc, "trim war crew to the supply range", crewFactor: Math.Max(1.13, (double)target / req)));
++            return false;
++        }
++        if (have * 100 >= target * 95 || !FacilityOpenAt(here, FTavern)) return false;
+         _crewDay = (int)_bs.ElapsedDays;
+-        Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have}/{cap} power {_nav.War.MyPower():F0}");
+-        o.Add(NewOrder(here, OrderKind.RecruitSailors, "fill crew (house war)", allowTreatAll: true, crewFactor: 50));
++        Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have}/{target} (cap {cap}) power {_nav.War.MyPower():F0}");
++        o.Add(NewOrder(here, OrderKind.RecruitSailors, "fill crew (house war)", allowTreatAll: true, crewFactor: Math.Max(1.13, (double)target / req)));
+         return true;
+     }
+ 
+diff --git a/huamei/duet_src/duet/HuameiBot/Speedrun/SpeedrunPortExecutor.cs b/huamei/duet_src/duet/HuameiBot/Speedrun/SpeedrunPortExecutor.cs
+index 71bc315..b998717 100644
+--- a/huamei/duet_src/duet/HuameiBot/Speedrun/SpeedrunPortExecutor.cs
++++ b/huamei/duet_src/duet/HuameiBot/Speedrun/SpeedrunPortExecutor.cs
+@@ -528,6 +528,8 @@ public sealed class SpeedrunPortExecutor
+                 _facilityDone = true;
+                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+             case ScreenId.PlanMenu when o.Kind == OrderKind.Slander:
++                if (!_slanderSent && _planMenuLogs++ < 40 && _log.Count < 20000)
++                    _log.Add($"[PLANMENU] d{_bs.ElapsedDays} want {(o.Why.StartsWith("bribe") ? "收買" : "壞話")} opts [{string.Join(",", p.MenuOptions?.Select(m => $"{m.Text}:{m.Enabled}") ?? Array.Empty<string>())}] why {o.Why}");
+                 if (!_slanderSent && _ui.ChooseByText(p, o.Why.StartsWith("bribe") ? "收買" : "壞話")) return true;
+                 return _ui.ChooseByText(p, "取消") || _ui.LeaveMenu(p);
+             case ScreenId.SelectTownView when o.Kind == OrderKind.Slander:
+@@ -1428,6 +1430,7 @@ public sealed class SpeedrunPortExecutor
+     private bool _sellingItem;
+     private bool _treatFarmAsk;
+     private bool _slanderPicked, _slanderSent;
++    private int _planMenuLogs;
+     private int _slanderForcePicks;
+     public int SlanderSent { get; set; }
+     public int SlanderNoMenu { get; set; }
