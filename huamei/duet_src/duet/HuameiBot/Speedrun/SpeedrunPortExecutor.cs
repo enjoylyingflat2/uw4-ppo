@@ -275,7 +275,7 @@ public sealed class SpeedrunPortExecutor
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
         OrderKind.RecruitSailors => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
-        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.SendGoodwill => 5,
+        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.SendGoodwill or OrderKind.AcceptRequest => 5,
         OrderKind.Drink => 4,
         OrderKind.RestAtInn => 8,
         OrderKind.EnterFacility => o.FacilityId,
@@ -326,6 +326,8 @@ public sealed class SpeedrunPortExecutor
                 return _facilityDone || _bs.PlayerFleet.Fatigue <= 15 || (SpeedrunFlags.SailFix && !FatigueNearLimitNextLeg());
             case OrderKind.EnterFacility:
                 return _entered || _facilityDone;
+            case OrderKind.AcceptRequest:
+                return _guildBought || R.Requests.HasActive;
             case OrderKind.GuildBuyItem:
                 return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Items.Length && (W.Items[o.TargetItemId].Flags & 4) != 0);
             case OrderKind.SendDeclareWar:
@@ -516,6 +518,23 @@ public sealed class SpeedrunPortExecutor
                 if (o.Kind is OrderKind.EnterFacility or OrderKind.Drink) _facilityDone = true;
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
+            case ScreenId.GuildMenu when o.Kind == OrderKind.AcceptRequest:
+                if (!_guildBought && _menuPicks == 0 && !R.Requests.HasActive) { _menuPicks++; return _ui.Do(UiDriver.MenuAction(p.Screen, 3), "公會：接受委託"); }
+                return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+            case ScreenId.GuildRequestMenu when o.Kind == OrderKind.AcceptRequest:
+            {
+                var rows = R.Requests.ListRows(Town);
+                var kinds = o.Why.StartsWith("req:") ? o.Why[4..].Split(' ')[0].Split(',').Select(int.Parse).ToHashSet() : new HashSet<int> { 0, 2, 7 };
+                if (_log.Count < 20000) _log.Add($"[REQ] d{_bs.ElapsedDays} {_bs.TownName(Town)} list: " + string.Join(" | ", rows.Select(r => { var sl = R.Requests.Slots[r.PoolIndex]; return $"k{r.Kind} T{sl.TargetTownId} c{sl.CommodityId}x{sl.Crates} item{sl.ItemId} {r.Reward:N0}"; })));
+                int best = -1;
+                for (int i = 0; i < rows.Count; i++)
+                    if (kinds.Contains(rows[i].Kind) && !_guildBought && (best < 0 || rows[i].Reward > rows[best].Reward)) best = i;
+                _guildBought = true;
+                if (best >= 0) { _reqAccepting = true; return _ui.Do(UiDriver.MenuAction(p.Screen, best), $"接委託 #{best} {rows[best].Label}"); }
+                return _ui.Do(UiDriver.MenuAction(p.Screen, rows.Count), "委託：都不要");
+            }
+            case ScreenId.RequestInfoView when o.Kind == OrderKind.AcceptRequest:
+                return _ui.Do(UiDriver.MenuAction(p.Screen, _reqAccepting ? 0 : 1), _reqAccepting ? "委託：決定" : "委託：取消");
             case ScreenId.GuildMenu:
                 if (o.Kind == OrderKind.GuildBuyItem && !_guildBought && _menuPicks == 0)
                 {
@@ -1247,8 +1266,16 @@ public sealed class SpeedrunPortExecutor
 
     // ───────────────────────── 是／否決策 ─────────────────────────
 
+    private bool _reqAccepting;
+
     public bool? DecideYesNo(YesNoAsk a)
     {
+        if (_current?.Kind == OrderKind.AcceptRequest && _reqAccepting)
+        {
+            _reqAccepting = false;
+            if (_log.Count < 20000) _log.Add($"[REQ] d{_bs.ElapsedDays} accept yes (msg {a.MsgId})");
+            return true;
+        }
         if (_treatingAll && _current?.Kind == OrderKind.RecruitSailors)
         {
             _treatingAll = false;

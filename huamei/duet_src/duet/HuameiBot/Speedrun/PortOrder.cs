@@ -28,6 +28,8 @@ public enum OrderKind
     SendGoodwill,
     /// <summary>duet: deck → person info roster → equip item TargetItemId on person FacilityId.</summary>
     EquipItem,
+    /// <summary>claude line: guild menu 3, accept the highest-reward request among kinds listed in Why ("req:0,2,7").</summary>
+    AcceptRequest,
 }
 
 public enum DeckTemplate

@@ -89,6 +89,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
             if (DateTime.UtcNow > deadline) { stop = "wall timeout"; break; }
             UpdateProofs();
             SqueezeMonthly();
+            ReqWatch();
             if (EndingReached()) { stop = $"ending on day {_bs.ElapsedDays}"; break; }
 
             PendingInput p = _bs.Pending;
