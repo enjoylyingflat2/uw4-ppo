@@ -62,6 +62,32 @@ if (mode == "rew")
     }
     return;
 }
+if (mode == "schem")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var ab = bs.Queries.For(W).Ability;
+    int staffRoom = Uw4.Core.Rules.CrewRules.RoleToRoomType(2);
+    var rows = new List<(int, string)>();
+    for (int i = 0; i < 235; i++)
+    {
+        var pp = W.Persons[i];
+        int sc = ab.GetPersonStat(i, 8, staffRoom, 0);
+        int aim = ab.GetPersonStat(i, 6, 1, 0);
+        int sw = ab.GetPersonStat(i, 5, 0, 0);
+        bool leader = Enumerable.Range(0, 24).Any(f => W.Forces[f].LeaderPersonId == i && W.Forces[f].CapitalTownId < 97);
+        rows.Add((sc, $"P{i} {pp.FirstName}{pp.LastName} force {pp.ForceId} state {pp.State} type {pp.PersonType} scheme {sc} aim {aim} sword {sw}{(leader ? " LEADER" : "")}"));
+    }
+    foreach (var r in rows.OrderByDescending(x => x.Item1).Take(40)) Console.WriteLine("SC " + r.Item2);
+    for (int it = 0; it < W.Items.Length; it++)
+    {
+        var item = W.Items[it];
+        if (item.EquipEffectType == 19 || item.EquipEffectType == 2 && false) Console.WriteLine($"SC item {it} effect {item.EquipEffectType} bonus {item.BonusValue} home T{item.HomeTownId} flags {item.Flags}");
+    }
+    foreach (int pid in new[] { 3, 13, 14, 15, 24 }) Console.WriteLine($"SC member P{pid} seaLv {Uw4.Core.Rules.AbilityRules.ExpLevel(W.Persons[pid].SeaExp)} tradeLv {Uw4.Core.Rules.AbilityRules.ExpLevel(W.Persons[pid].TradeExp)} scheme {ab.GetPersonStat(pid, 8, staffRoom, 0)} stats [{string.Join(",", W.Persons[pid].Stats)}] type {W.Persons[pid].PersonType}");
+    foreach (int f in new[] { 4, 12, 16, 17, 19 }) { int L = W.Forces[f].LeaderPersonId; Console.WriteLine($"SC leader F{f} P{L} {W.Persons[L].FirstName} scheme {ab.GetPersonStat(L, 8, 0, 0)}"); }
+    return;
+}
 if (mode == "hshare")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
