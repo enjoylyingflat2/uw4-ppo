@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../UW4_PPO_dottas/src/Uw4.Bot/Uw4.Bot.csproj" />
+    <Compile Include="../Planner/Planner.cs" />
   </ItemGroup>
 </Project>

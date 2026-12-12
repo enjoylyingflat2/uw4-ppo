@@ -23,6 +23,27 @@ SailingRules sail = bs.Queries.For(W).Sailing;
 var shipsR = bs.Queries.For(W).Ships;
 var planner = new Planner(SailTables.Load(data.DataDir), sail);
 
+if (mode == "yard")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var yard = bs.Queries.For(W).Shipyard;
+    using var tj = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(data.DataDir, "town_statics.json")));
+    var tn = tj.RootElement.EnumerateArray().ToDictionary(e => e.GetProperty("id").GetInt32(), e => e.GetProperty("name").GetString()!);
+    var lines = new List<string> { $"day {bs.ElapsedDays} gold {W.Forces[W.PlayerForceId].TreasuryGold}" };
+    for (int t = 0; t < W.Towns.Length && t < 100; t++)
+    {
+        if (!tn.ContainsKey(t)) continue;
+        IReadOnlyList<Uw4.Core.Text.ShipBuildSpec> specs;
+        try { specs = yard.BuildableSpecs(t, 4); } catch { continue; }
+        var ids = specs.Select(x => x.Id).ToHashSet();
+        string fast = string.Join(" ", new[] { 25, 7, 5, 14, 4, 1 }.Where(ids.Contains).Select(id => $"{id}:{yard.AdjustShipPriceByMarket(t, yard.ShipTypeBaseCost(id))}"));
+        if (fast.Length > 0) lines.Add($"T{t} {tn[t]} eco {W.Towns[t].EconomyDev} mil {W.Towns[t].MilitaryDev} market {W.Towns[t].MarketFlag} -> {fast}");
+    }
+    File.WriteAllLines("D:/UW4_PPO/huamei/notes/yards_day0.txt", lines);
+    Console.WriteLine($"wrote yards ({lines.Count - 1} towns)");
+    return;
+}
 // 1) let the trial policy play until we are at sea
 for (int g = 0; g < 20000 && s.Screen.TopScreen != ScreenId.OceanSceneView; g++)
 { var op = policy.Next(); var r = driver.Execute(op); policy.Observe(op, r.Ok, r.Reason); }
@@ -59,6 +80,8 @@ while (steps++ < 200000)
         bool yes = text.Contains("停靠") ? text.Contains(targetName) : UiDriver.DefaultYesNo(new YesNoAsk(p.MsgId, text, scr.BaseScreen));
         op = new TrialOp(TrialOpKind.YesNo, null, yes, GOAL, text, "test");
     }
+    else if (p?.Kind == PendingKind.EventDialog || p?.Kind == PendingKind.GameOver) op = new TrialOp(TrialOpKind.Submit, new AdvanceDialog(), false, GOAL, "event", "test");
+    else if (p?.Kind == PendingKind.Menu) op = new TrialOp(TrialOpKind.Submit, UiDriver.MenuAction(p.Screen, -1), false, GOAL, "menu default", "test");
     else if (scr.Dialogs.Count > 0) op = new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test");
     else if (scr.TopScreen == ScreenId.OceanSceneView && mode == "nav")
     {
@@ -74,7 +97,7 @@ while (steps++ < 200000)
         var fm = W.MobileShips[fleet.MobileShipIds[0]]; long fine = (long)fm.FinePosX * 100000 + fm.FinePosY;
         if (W.WorldTick != lastFineTick)
         {
-            if (fine == lastFine) { if (++stuck >= 2) { unstick = 4; stuck = 0; continue; } } else stuck = 0;
+            if (fine == lastFine) { if (++stuck >= 1) { unstick = 6; stuck = 0; continue; } } else stuck = 0;
             lastFine = fine; lastFineTick = W.WorldTick;
         }
         int fx = fleet.PosX, fy = fleet.PosY; int here = (fy / Planner.TP) * Planner.TW + fx / Planner.TP;
@@ -116,4 +139,6 @@ while (steps++ < 200000)
     var rr = driver.Execute(op);
     if (!rr.Ok && op.Action is TurnSail) sailPress = 99;
 }
+var ps = s.Pending; var sc2 = s.Screen;
+Console.WriteLine($"END state: top {sc2.TopScreen} base {sc2.BaseScreen} pending {ps?.Kind} {ps?.Screen} text {ps?.Text ?? data.Messages.Text(ps?.MsgId)} dialogs {sc2.Dialogs.Count} event {sc2.Event != null} atSea {bs.AtSea} pos ({fleet.PosX},{fleet.PosY}) tick {W.WorldTick}");
 Console.WriteLine($"{mode}: arrived={(!bs.AtSea && s.Screen.TownInfo?.TownId == target)} ACTUAL ticks {W.WorldTick - t0} ({(W.WorldTick - t0) / 48.0:F1} d) steps {steps} replans {replans} town {s.Screen.TownInfo?.TownId}");

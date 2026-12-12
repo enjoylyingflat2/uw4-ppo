@@ -68,7 +68,8 @@ public sealed class Planner
         return ((windOffset + ((w & 15) << 4)) & 255, gust + ((w >> 4) & 15) + 6, (cu & 15) << 4, (cu >> 4) & 15);
     }
 
-    // Coast tiles (class 1) have extra edge collision in Core; plan only through open sea, except near the endpoints.
+    // Coast tiles (class 1) have extra edge collision in Core: they stay passable (straits are coast), but cost
+    // CoastPenalty x unless near the endpoints, so routes keep off the shore where open sea exists.
     int _sx, _sy, _gx = -999, _gy = -999;
     public int CoastRadius = 1;
     bool Open(int tx, int ty)
@@ -77,15 +78,25 @@ public sealed class Planner
         int wx = ((tx % TW) + TW) % TW;
         byte c = _t.CellClass(wx, ty);
         if (c == 0) return true;
-        if (c == 2) return false;
-        return Near(wx, ty, _sx, _sy) || Near(wx, ty, _gx, _gy);
+        return c != 2;
+    }
+    // Core IsBlocked: a coast tile blocks only within 5 px of an edge whose orthogonal neighbour is land.
+    // So coast tiles with no land neighbour are as good as open sea; the others are kept for straits/ports.
+    public float CoastPenalty = 3f;
+    float TileMul(int tx, int ty)
+    {
+        int wx = ((tx % TW) + TW) % TW;
+        if (_t.CellClass(wx, ty) != 1 || Near(wx, ty, _sx, _sy) || Near(wx, ty, _gx, _gy)) return 1f;
+        bool landNb = !Pass(wx - 1, ty) || !Pass(wx + 1, ty) || !Pass(wx, ty - 1) || !Pass(wx, ty + 1);
+        return landNb ? CoastPenalty : 1f;
     }
     bool Near(int x, int y, int cx, int cy) { int dx = Math.Abs(x - cx); dx = Math.Min(dx, TW - dx); return dx <= CoastRadius && Math.Abs(y - cy) <= CoastRadius; }
     bool MoveOk(int tx, int ty, int d)
     {
         var (dx, dy) = Moves[d];
         if (!Open(tx + dx, ty + dy)) return false;
-        if (Math.Abs(dx) + Math.Abs(dy) < 3) return true;
+        if (Math.Abs(dx) + Math.Abs(dy) == 1) return true;
+        if (Math.Abs(dx) == 1 && Math.Abs(dy) == 1) return Open(tx + dx, ty) && Open(tx, ty + dy);   // no corner cutting
         return Open(tx + dx / (Math.Abs(dx) == 2 ? 2 : 1), ty + dy / (Math.Abs(dy) == 2 ? 2 : 1));
     }
 
@@ -115,6 +126,7 @@ public sealed class Planner
                 int sp = Math.Max(1, Speed(th, MoveHeading[d], cd, cs));
                 float w = (float)(MoveLen[d] * 128.0 / sp);
                 int vx = ((ux + Moves[d].dx) % TW + TW) % TW, vy = uy + Moves[d].dy;
+                w *= TileMul(vx, vy);
                 int v = vy * TW + vx; float nd = du + w;
                 if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pq.Enqueue(v, nd); }
             }
