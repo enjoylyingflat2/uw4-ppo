@@ -528,7 +528,7 @@ public sealed class SpeedrunPortExecutor
                 _facilityDone = true;
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
             case ScreenId.PlanMenu when o.Kind == OrderKind.Slander:
-                if (!_slanderSent && _ui.ChooseByText(p, "壞話")) return true;
+                if (!_slanderSent && _ui.ChooseByText(p, o.Why.StartsWith("bribe") ? "收買" : "壞話")) return true;
                 return _ui.ChooseByText(p, "取消") || _ui.LeaveMenu(p);
             case ScreenId.SelectTownView when o.Kind == OrderKind.Slander:
             {
@@ -1500,6 +1500,7 @@ public sealed class SpeedrunPortExecutor
     {
         if (Uw4.Bot.Player.PortManager.IncomingTrucePolicy(_bs, a, KeepWar) is bool truce) return truce;
         if (_current?.Kind == OrderKind.Slander) return true; // confirm the plan (and the low-odds warning)
+        if (a.MsgId == 402) return true; // a bribe settles: pay the broker
         if (_current?.Kind == OrderKind.SellShip) return true;
         if (_current?.Kind == OrderKind.TreatFarm)
         {

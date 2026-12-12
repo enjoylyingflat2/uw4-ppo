@@ -52,7 +52,9 @@ public sealed partial class HuameiRunner
     private RouteStep TreatFirstStep(string name, int region, int minAbs, int town, Func<bool>? skip = null)
     {
         int Target() => Math.Max(minAbs, BestRival(region, out _) + 60);
-        return new(name, () => (skip?.Invoke() ?? false) || Influence(region) >= Target() && IsFirst(region), _ => town,
+        bool reached = false;
+        return new(name, () => (skip?.Invoke() ?? false) || (reached |= Influence(region) >= Target() && IsFirst(region))
+                && (IsFirst(region) || _bs.CurrentTown == Uw4Constants.NO_TOWN || TownQueries.RegionOf(W, _bs.CurrentTown) != region), _ => town,
             (here, o) =>
             {
                 if (here != town) return;
@@ -65,7 +67,7 @@ public sealed partial class HuameiRunner
                     if (plaza) o.Add(NewOrder(here, OrderKind.PlazaBurn, "plaza: line up the treat roll"));
                     o.Add(NewOrder(here, OrderKind.TreatFarm, $"treat to {target}", maxGold: target, reserveGold: 20_000));
                 }
-            });
+            }, Live: true); // re-checked until its events are played: a rival can overtake us meanwhile
     }
 
     private bool FacilityOpenAt(int town, int f)
@@ -140,7 +142,7 @@ public sealed partial class HuameiRunner
                 o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the aide's cabin (letters)"));
             }
             o.Add(NewOrder(here, OrderKind.SendDeclareWar, $"declare war on #{force}", targetItemId: force));
-        }, Ready: () => !HouseTownsB(force).Any(FullyHeld) && (!_openNeeded.Contains(force) || HouseOpened(force)));
+        }, Ready: () => HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) && (HouseTownsB(force).Count(FullyHeld) <= 1 || !HouseTownsB(force).Any(FullyHeld)) && (!_openNeeded.Contains(force) || HouseOpened(force) || HouseTownsB(force).Count(FullyHeld) <= 1));
 
     private int Unoccupied(int t) => 100 - W.Towns[t].ForceShares.Where(x => x.ForceId != Uw4Constants.NO_FORCE).Sum(x => (int)x.SharePercent);
     private readonly Dictionary<int, int[]> _houseTowns = new();
@@ -175,12 +177,12 @@ public sealed partial class HuameiRunner
         (here, o) =>
         {
             _port.KeepWar ??= f => f is 4 or 12 or 16 or 19 && !Gone(f) && !_houseSqueezed.Contains(f);
+            if (CrewShort(here, o)) return; // recruiting passes days: do it while the war letter settles
             if (!AtWar(force))
             {
                 o.Add(NewOrder(here, OrderKind.RestAtInn, $"wait for the war on #{force}"));
                 return;
             }
-            if (CrewShort(here, o)) return;
             var heldElse = HouseTownsB(force).Where(t => t != here && FullyHeld(t) && ShareOf(t, force) > 0 && TownQueries.RegionOf(W, t) == TownQueries.RegionOf(W, here)).ToArray();
             bool sideLetter = heldElse.Length > 0 && CanSlander() && R.Crew.FindFlagshipRolePerson(2) == (int)W.ProtagonistId && SlanderAct(force, here, heldElse, o, noWait: true);
             if (!HouseTownsB(force).Contains(here) || HousePortDone(force, here, capital)) return;
@@ -278,11 +280,24 @@ public sealed partial class HuameiRunner
         }, Ready: () => !Gone(force) && CanSlander(), Live: true);
 
     private int _crewDay = -1;
+    private bool _houseWarSeen;
+    /// <summary>Out of the house wars: dismiss sailors beyond 1.15x required, or the supply range collapses.</summary>
+    private void TrimCrewB(int here, List<PortOrder> o)
+    {
+        bool war = new[] { 4, 12, 16, 19 }.Any(f => !Gone(f) && (AtWar(f) || WarPending(f)));
+        if (war || !_houseWarSeen) return; // only after a house war filled the ships
+        _ui.FullCrew = false;
+        int have = _bs.PlayerShips.Sum(x => (int)x.SailorCount), req = _bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x));
+        if (have * 100 <= req * 130) return;
+        Note($"[TRIM] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have} req {req} → trim");
+        o.Add(NewOrder(here, OrderKind.CrewAlloc, "trim crew (peace)"));
+    }
     /// <summary>House wars: fill every ship to its crew capacity (recruiting costs gold, not days).</summary>
     private bool CrewShort(int here, List<PortOrder> o)
     {
         int have = _bs.PlayerShips.Sum(x => (int)x.SailorCount), cap = _bs.PlayerShips.Sum(x => R.Ships.MaxCrewCapacity(x));
         _ui.FullCrew = true; // keep every recruit (the alloc window otherwise trims to 1.15x required)
+        _houseWarSeen = true;
         if (have * 100 >= cap * 95 || !FacilityOpenAt(here, FTavern) || _crewDay == (int)_bs.ElapsedDays) return false;
         _crewDay = (int)_bs.ElapsedDays;
         Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have}/{cap} power {_nav.War.MyPower():F0}");
@@ -291,7 +306,8 @@ public sealed partial class HuameiRunner
     }
 
     /// <summary>Before the war: slander every port the house holds 100% until there is a gap, then contract it (no war needed).</summary>
-    private RouteStep OpenStep(int force) => new($"壞話開缺口＋簽約 #{force}", () => Gone(force) || _houseSqueezed.Contains(force) || AtWar(force) || WarPending(force) || !_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0),
+    private RouteStep OpenStep(int force) => new($"壞話開缺口＋簽約 #{force}", () => Gone(force) || _houseSqueezed.Contains(force) || AtWar(force) || WarPending(force) ||
+        HouseTownsB(force).Count(FullyHeld) <= 1 && HouseTownsB(force).Where(t => !FullyHeld(t)).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0) && HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) || !_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0),
         here =>
         {
             int reg = TownQueries.RegionOf(W, W.Forces[force].CapitalTownId);
@@ -303,7 +319,6 @@ public sealed partial class HuameiRunner
         },
         (here, o) =>
         {
-            if (CrewShort(here, o)) return;
             if (ShareOf(here, force) > 0 && R.Town.GetPlayerShare(here) <= 0 && !FullyHeld(here))
             {
                 o.Add(NewOrder(here, OrderKind.ContractTown, $"contract the gap {_bs.TownName(here)}", maxBags: 100, reserveGold: 50_000));
@@ -343,7 +358,9 @@ public sealed partial class HuameiRunner
         }
         int pick = targets.OrderBy(t => _slanderTo.Count(x => x.Town == t && _bs.ElapsedDays - x.Day <= 13)).ThenBy(t => Array.IndexOf(targets, t)).First();
         _slanderTo.Add((_bs.ElapsedDays, pick));
-        o.Add(NewOrder(here, OrderKind.Slander, $"slander #{force} at T{pick}", targetItemId: force, destinationTownId: pick));
+        // scheme >= 200: a bribe moves 1..5 points straight to us (opens a fully held port, no contract needed)
+        bool bribe = HeroScheme() >= 200 && R.Town.GetPlayerShare(pick) <= 0;
+        o.Add(NewOrder(here, OrderKind.Slander, $"{(bribe ? "bribe" : "slander")} #{force} at T{pick}", targetItemId: force, destinationTownId: pick));
         return true;
     }
     private bool FullyHeld(int t) => R.Town.GetPlayerShare(t) <= 0 && (Unoccupied(t) <= 0 || !W.Towns[t].ForceShares.Any(x => x.ForceId == Uw4Constants.NO_FORCE));
@@ -395,6 +412,47 @@ public sealed partial class HuameiRunner
             if (FacilityOpenAt(here, FTavern)) o.Add(NewOrder(here, OrderKind.RecruitSailors, "crew the warships", allowTreatAll: true));
         }, Ready: () => !_warFleetGiveUp);
     private bool _warFleetGiveUp;
+    /// <summary>After a house war: sell the warships (their crew eats the supply range on long legs).</summary>
+    private RouteStep SellWarFleetStep(string name, int[] towns, Func<bool> ready, Func<bool> over) => new(name,
+        () => over() || !ShipIds().Any(i => W.Ships[i].ShipTypeId == WarType && i != FlagshipId()),
+        here => towns.Contains(here) && FacilityOpenAt(here, FYard) ? here : Nearest(here, towns.Where(t => FacilityOpenAt(t, FYard)).ToArray()),
+        (here, o) =>
+        {
+            if (!FacilityOpenAt(here, FYard)) return;
+            int sell = ShipIds().Where(i => W.Ships[i].ShipTypeId == WarType && i != FlagshipId()).DefaultIfEmpty(-1).First();
+            if (sell >= 0) o.Add(NewOrder(here, OrderKind.SellShip, $"sell warship #{sell}", targetShipId: sell));
+        }, Ready: ready);
+
+    private readonly Dictionary<string, long> _sinceDay = new();
+    /// <summary>The day a condition was first seen true (sticky).</summary>
+    private long Since(string key, bool cond)
+    {
+        if (_sinceDay.TryGetValue(key, out long d)) return d;
+        if (cond) _sinceDay[key] = _bs.ElapsedDays;
+        return cond ? _bs.ElapsedDays : long.MaxValue;
+    }
+    /// <summary>A supply-village hop on a long leg: done once docked there after the leg started (or the leg is over).</summary>
+    private RouteStep RelayStep(string name, int village, Func<bool> start, Func<bool> over) => new(name,
+        () => over() || _villageDocked.TryGetValue(village, out long d) && d >= Since(name, start()), _ => -1,
+        SeaPoint: () => VillagePoint(village), Village: village, Ready: () => start() && Since(name, true) >= 0);
+
+    /// <summary>Long peaceful leg: crew rooms (7) and cannon rooms (8) become supply rooms too (cannon rooms also need 20 sailors each).</summary>
+    private RouteStep LongLegRefitStep(string name, int[] towns, Func<bool> ready, Func<bool> over) => new(name,
+        () => over() || ShipIds().All(i => !W.Ships[i].RoomTypes.Any(r => r is 7 or 8)) || _longRefitTried >= 3,
+        here => towns.Contains(here) && FacilityOpenAt(here, FYard) ? here : Nearest(here, towns.Where(t => FacilityOpenAt(t, FYard)).ToArray()),
+        (here, o) =>
+        {
+            if (!FacilityOpenAt(here, FYard)) return;
+            _longRefitTried++;
+            foreach (int sid in ShipIds())
+            {
+                byte[] cur = W.Ships[sid].RoomTypes, want = (byte[])cur.Clone();
+                for (int k = 0; k < want.Length; k++) if (want[k] is 7 or 8) want[k] = 9;
+                if (!want.SequenceEqual(cur)) o.Add(NewOrder(here, OrderKind.RemodelShip, $"long-leg supply refit #{sid}", targetShipId: sid, desiredCabins: want));
+            }
+            Note($"[LONGREFIT] d{_bs.ElapsedDays} {_bs.TownName(here)} orders {o.Count}");
+        }, Ready: ready);
+    private int _longRefitTried;
 
     private bool Gone(int force) => W.Forces[force].CapitalTownId == Uw4Constants.NO_TOWN || W.Forces[force].OverlordForceId == PF;
 
@@ -507,7 +565,16 @@ public sealed partial class HuameiRunner
         list.AddRange(HouseBlock(19, Havana, 6));
         list.AddRange(new RouteStep[] {
             EvStep("E127 委拉克路斯總督府（#19 已除）", 127, Veracruz, FGov, () => Gone(19)),
+            SellWarFleetStep("新大陸賣戰艦（去喀勞前）", nw, () => Played(127), () => OwnsItem(187)),
+            LongLegRefitStep("新大陸改補給艙（繞合恩角）", nw, () => Played(127), () => OwnsItem(187)),
+            // Callao is on the Pacific coast: relay along the supply villages round Cape Horn and back
+            RelayStep("補給村接力：里約", 2, () => Played(127), () => OwnsItem(187)),
+            RelayStep("補給村接力：蒙特維多", 7, () => Played(127), () => OwnsItem(187)),
+            RelayStep("補給村接力：法耳巴拉索", 4, () => Played(127), () => OwnsItem(187)),
             new("喀勞 E301 #187", () => OwnsItem(187) || Played(301), _ => -1, SeaPoint: () => VillagePoint(17), Village: 17, Ready: () => Played(127)),
+            RelayStep("回程接力：法耳巴拉索", 4, () => OwnsItem(187), () => Played(128)),
+            RelayStep("回程接力：蒙特維多", 7, () => OwnsItem(187), () => Played(128)),
+            RelayStep("回程接力：里約", 2, () => OwnsItem(187), () => Played(128)),
             DockStep("E128 新大陸碼頭合成", 128, nw, () => OwnsItem(180) && OwnsItem(187)),
             SearchStep("海上探索新大陸霸者之證 #154", 154, () => Played(128)),
             // North Sea, second visit: E258 starts the 30-day clock, #4 removal fills it
