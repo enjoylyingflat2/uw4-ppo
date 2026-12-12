@@ -594,6 +594,8 @@ public sealed partial class WoodinSpeedrunRunner
         foreach (int f in weakOrder)
         {
             int totalSh = NorthSeaTowns.Sum(t => W.Towns[t].ForceShares.Where(s => s.ForceId == f).Sum(s => (int)s.SharePercent));
+            // A hostile Bruges can block the Channel even on a supply diversion to London.
+            if (P2MoneyLate && HoldsExclusive(3, f)) continue;
             weakTotalShare += totalSh;
             if (AtWar(f) || totalSh < 15) continue;
             tier2.Add(f);

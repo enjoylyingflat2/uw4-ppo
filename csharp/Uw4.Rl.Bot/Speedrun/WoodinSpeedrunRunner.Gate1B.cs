@@ -76,6 +76,8 @@ public sealed partial class WoodinSpeedrunRunner
 
     private bool IsHostileExclusiveTown(int town)
     {
+        // Match the navigator's emergency ports in the Mediterranean. A shared port can still supply us.
+        if (P2MoneyLate && _phase == 6) return _nav.IsHostileMonopoly(town);
         if (_planner.Share(town) > 0 || UnoccupiedShare(town) > 0) return false;
         return W.Towns[town].ForceShares.Any(s =>
             s.ForceId != Uw4Constants.NO_FORCE && s.ForceId != W.PlayerForceId && s.SharePercent > 0 && AtWar(s.ForceId));
@@ -336,7 +338,7 @@ public sealed partial class WoodinSpeedrunRunner
             {
                 2 => _activeHuntFleet == 4 ? OwnsItem(188) : (AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[5] >= 2000),
                 3 => AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[4] >= 2000,
-                5 => AtWar(targetForce) || W.Forces[W.PlayerForceId].SeaAreaInfluence[2] >= 2000,
+                5 => (P2MoneyLate ? _battle.Engaged > _huntStartEngaged : AtWar(targetForce)) || W.Forces[W.PlayerForceId].SeaAreaInfluence[2] >= 2000,
                 6 => OwnsItem(182) || (Played(31) && _activeHuntFleet < W.Fleets.Length && W.Fleets[_activeHuntFleet].CommanderPersonId != 44),
                 7 => _battle.Engaged > _huntStartEngaged || W.Forces[W.PlayerForceId].SeaAreaInfluence[0] >= 2000,
                 8 => _battle.Engaged > _huntStartEngaged || !ForceAlive(targetForce),
@@ -1092,7 +1094,7 @@ public sealed partial class WoodinSpeedrunRunner
         return res;
     }
 
-    private static byte[] BuildHybridWarshipCabins(byte[] cur, int targetGuns, int targetCargo, int minSupply = 3)
+    private byte[] BuildHybridWarshipCabins(byte[] cur, int targetGuns, int targetCargo, int minSupply = 3)
     {
         byte[] res = (byte[])cur.Clone();
         // 注意 Core 限制：船艙前段非貨艙可改格才允許裝砲台 (8)，尾端貨艙轉物資倉 (9) 則 100% 合法！
@@ -1100,6 +1102,8 @@ public sealed partial class WoodinSpeedrunRunner
         var cargoSlots = new List<int>();
         for (int i = 0; i < res.Length; i++)
         {
+            // Core's CycleRoom skips fixed room 11. On type 21 it occupies an otherwise legal gun slot (17).
+            if (P2MoneyLate && _phase >= 7 && res[i] == 11) continue;
             if (res[i] == 10) cargoSlots.Add(i);
             else if (res[i] is 7 or 8 or 9 or 11 or 21 or 22) nonCargo.Add(i);
         }
@@ -1187,6 +1191,7 @@ public sealed partial class WoodinSpeedrunRunner
         foreach (int t in candidates)
         {
             if (IsHostileExclusiveTown(t)) continue;
+            if (P2MoneyLate && _phase == 6 && !TownQueries.IsActive(W, t)) continue;
             if (ownedOnly && _planner.Share(t) <= 0 && _planner.FreeSharePoints(t) <= 0) continue;
             double d = PassMap.PixelDistance(fx, fy, W.TownStatics[t].MapX, W.TownStatics[t].MapY);
             if (_planner.Share(t) > 0) d *= 0.85;

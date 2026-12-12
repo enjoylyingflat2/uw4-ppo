@@ -139,6 +139,9 @@ public static class SpeedrunFlags
     /// <summary>UW4SR_P2M_FIX=1: use short, profitable routes and fund Hangzhou upgrades through share purchases in normal-money P2. Default off.</summary>
     public static readonly bool P2MoneyFix = Env("UW4SR_P2M_FIX") == "1";
 
+    /// <summary>UW4SR_P2M_LATE_FIX=1: normal-money recovery in Africa, the Mediterranean and North Sea yards. Default off.</summary>
+    public static readonly bool P2MoneyLateFix = Env("UW4SR_P2M_LATE_FIX") == "1";
+
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
 

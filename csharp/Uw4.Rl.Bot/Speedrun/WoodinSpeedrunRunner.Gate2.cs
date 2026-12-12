@@ -80,6 +80,7 @@ public sealed partial class WoodinSpeedrunRunner
         bool pashaCombat = _phase == 6 && Played(108) && !OwnsItem(182) && !OwnsItem(156) && !OwnsItem(193) && !IsForceWiped(9);
         // 僅在主動出港追擊巴夏 #44 時才降為 1 艘風箏壓制，平時回港一律重置為 3（杜絕非目標隨機遭遇戰硬拚回標題！）
         _battle.MinRapidKiteShips = 3;
+        if (P2MoneyLate) _battle.MaxKiteEnemyRatio = _phase == 4 ? 1 : double.MaxValue;
         // P4/P5 維持 1.02× 極簡水手保長續航；P6 戰巴夏用 1.18× 兼顧連射砲風箏戰力與地中海 24 天續航
         double wantCrewFactor = pashaCombat ? 1.18 : 1.02;
 
@@ -377,9 +378,10 @@ public sealed partial class WoodinSpeedrunRunner
             {
                 Fleet rf = W.Fleets[f11Fleet];
                 double distHere = PassMap.PixelDistance(W.TownStatics[town].MapX, W.TownStatics[town].MapY, rf.PosX, rf.PosY);
-                if (distHere <= (!normalHunt ? 900 : earlyHunt ? 3500 : 1800))
+                if (distHere <= (!normalHunt || (P2MoneyLate && AtWar(11)) ? 900 : earlyHunt ? 3500 : 1800))
                 {
                     _activeHuntFleet = f11Fleet;
+                    if (P2MoneyLate) _huntStartEngaged = _battle.Engaged;
                     _chaseStartDay = _bs.ElapsedDays;
                     _lastChaseUpdateStep = _bs.Steps;
                     _combat.BeginHunt(f11Fleet, declare: true, $"攔截西魯韋拉#11艦隊#{f11Fleet}開戰");
@@ -567,7 +569,8 @@ public sealed partial class WoodinSpeedrunRunner
         int afInf = W.Forces[W.PlayerForceId].SeaAreaInfluence[2];
         bool inWestAf = Array.IndexOf(AfricaWestTowns, curTown) >= 0;
         bool capeBlocked = CapeBlocked();
-        int[] pool = (inWestAf && capeBlocked) ? AfricaWestTowns : AfricaTowns;
+        // E191 requires Sao Jorge, then Seville. Stay west of the Cape while building influence for the mask.
+        int[] pool = inWestAf && (capeBlocked || (P2MoneyLate && !Played(191))) ? AfricaWestTowns : AfricaTowns;
         int totalAvail = TotalAvailableShare(pool);
         int maxAvail = pool.Where(t => !IsHostileExclusiveTown(t)).Select(AvailableShareRoom).DefaultIfEmpty(0).Max();
         int westAvail = AfricaWestTowns.Where(t => !IsHostileExclusiveTown(t)).Sum(AvailableShareRoom);

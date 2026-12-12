@@ -48,6 +48,8 @@ public sealed partial class WoodinSpeedrunRunner
         int iCur = Array.IndexOf(spine, town), iGoal = Array.IndexOf(spine, goal), iHop = Array.IndexOf(spine, hop);
         if (iCur < 0 || iGoal < 0) return hop;
         bool ahead = iHop >= 0 && Math.Abs(iHop - iGoal) < Math.Abs(iCur - iGoal);
+        // A friendly port beyond Sofala can be closer to the goal but unreachable from Luanda without a Cape stop.
+        if (P2MoneyLate && _phase == 5 && iCur > 5 && iHop < 5) ahead = false;
         if (ahead) return hop;
         int dir = iGoal > iCur ? 1 : -1;
         int best = -1;

@@ -5,6 +5,7 @@ namespace Uw4.Bot.Speedrun;
 public sealed partial class WoodinSpeedrunRunner
 {
     private bool P2MoneyOn => SpeedrunFlags.P2MoneyFix && !SpeedrunFlags.Rich && _phase == 2;
+    private bool P2MoneyLate => SpeedrunFlags.P2MoneyLateFix && !SpeedrunFlags.Rich;
 
     private bool HangzhouNeedsMilitary => W.Towns[54].MilitaryDev < 7000
         && (!P2MoneyOn || SpeedrunGuards.MilitaryDevNextMonth(W, 54) < 7000);
