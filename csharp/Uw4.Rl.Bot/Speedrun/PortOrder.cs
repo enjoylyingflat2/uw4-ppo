@@ -57,7 +57,8 @@ public sealed record PortOrder(
     int DestY = -1,
     double CrewFactor = 1.08,
     bool SellOnly = false,
-    int[]? LoopAhead = null); // trade loop: the next ports in visiting order (buy for the best of them, sell where none ahead pays more)
+    int[]? LoopAhead = null, // trade loop: the next ports in visiting order (buy for the best of them, sell where none ahead pays more)
+    bool LiquidateCargo = false);
 
 public sealed record OrderReceipt(
     int OrderId,

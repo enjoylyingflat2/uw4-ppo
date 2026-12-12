@@ -1001,7 +1001,7 @@ public sealed class SpeedrunPortExecutor
                     uint price = c.UnitPrice ?? 0;
                     int cost = c.CostPrice ?? 0;
                     // 賣出條件：SellOnly 模式無條件清倉（供改艙）；否則有利潤或到目的地即賣
-                    bool sell = o.SellOnly || (o.LoopAhead is { } ahead
+                    bool sell = o.SellOnly || o.LiquidateCargo || (o.LoopAhead is { } ahead
                         ? price >= ahead.Max(t => _planner.SellPrice(t, cid, c.Grade ?? 1)) // no port ahead in the loop pays more
                         : price > cost || _planner.ShouldSellHere(Town, cid, c.Grade ?? 1, cost, price, true, 1));
                     if (sell) return _ui.Do(new MoveCargoToSell(slot, c.CargoSlot), $"賣 {c.Name}");

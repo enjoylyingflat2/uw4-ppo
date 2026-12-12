@@ -161,6 +161,7 @@ public sealed partial class WoodinSpeedrunRunner
     {
         _nav.AvoidHostilePortZones = _phase >= 7;
         _nav.SuppressAvoid = false;
+        _nav.AvoidBoardingFleets = Norm4On && _phase == 7 && !_combat.Active && _nav.Destination?.TownId is >= 0 and <= 10;
         // LATE_FIX (P8): no supply-village detours (rich s31: an Azores detour that failed cost 11 days; the owner never stops).
         // Not in P9: Luanda -> Cape Town needs the Kalibib village (rich s31 turned back to Luanda 8 times without it).
         _nav.SuppressVillageDetour = SpeedrunFlags.LateFix && _phase == 8;

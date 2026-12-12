@@ -37,7 +37,16 @@ public sealed partial class WoodinSpeedrunRunner
         {
             if (town == PickNorthSeaShipyard() && Array.IndexOf(NorthSeaTowns, town) >= 0 && _planner.Share(town) > 0
                 && W.Towns[town].MilitaryDev < 7000 && !SpeedrunGuards.IsMilitaryInvestForbidden(town))
-                orders.Add(NewOrder(town, OrderKind.InvestMil, $"NORM yard to 7000 ({_bs.TownName(town)}, now {W.Towns[town].MilitaryDev})", maxBags: 100, reserveGold: 200_000));
+            {
+                int bags = 100;
+                if (Norm4On)
+                {
+                    int bagCost = R.Palace.MilitaryStep(town);
+                    bags = (int)Math.Min(bags, (Norm3RaiseCost(town) + bagCost - 1) / bagCost);
+                }
+                if (bags > 0)
+                    orders.Add(NewOrder(town, OrderKind.InvestMil, $"NORM yard to 7000 ({_bs.TownName(town)}, now {W.Towns[town].MilitaryDev})", maxBags: bags, reserveGold: 200_000));
+            }
             return false;
         }
         bool upgradable = _bs.PlayerShips.Any(s => !(s.CannonId >= 5 && s.RoomTypes.Count(r => r == 8) >= 3));

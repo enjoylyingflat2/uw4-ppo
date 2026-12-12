@@ -47,6 +47,16 @@ public sealed partial class WoodinSpeedrunRunner
             _log.Add($"[SAVE] d{_bs.ElapsedDays} end after {days} days: gold {_saveStartGold:N0} -> {_bs.Gold:N0} ({(_bs.Gold - _saveStartGold) / (double)Math.Max(1, days):F0}/day)");
             return false;
         }
+        if (Norm4On && Norm4TradePort(town) is int market && market >= 0)
+        {
+            if (_planner.Share(town) > 0)
+                orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"save trade -> {_bs.TownName(market)}",
+                    destinationTownId: market, reserveGold: 15000) with { LiquidateCargo = true });
+            orders.Add(NewOrder(town, OrderKind.Depart, $"save -> {_bs.TownName(market)}", destinationTownId: market, allowAutoSail: true));
+            _port.DestOnAutoSailFail = true;
+            LogPort(town, "SAVE", market, orders, $"day {days}");
+            return true;
+        }
         int i = Array.IndexOf(_saveLoop, town);
         int next = i >= 0 ? _saveLoop[(i + 1) % _saveLoop.Length] : _saveLoop.OrderBy(t => _planner.Days(town, t)).First();
         int[] ahead = Enumerable.Range(0, _saveLoop.Length - (i >= 0 ? 1 : 0)).Select(k => _saveLoop[(Array.IndexOf(_saveLoop, next) + k) % _saveLoop.Length]).ToArray();

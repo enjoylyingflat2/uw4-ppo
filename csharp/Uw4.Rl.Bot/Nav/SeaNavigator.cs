@@ -228,6 +228,7 @@ public sealed partial class SeaNavigator
     public bool AvoidHostilePortZones { get; set; }
     /// <summary>追艦時關閉海上避敵，避免 4 連射戰艦主動獵敵卻被避敵演算法轉向逃跑。</summary>
     public bool SuppressAvoid { get; set; }
+    public bool AvoidBoardingFleets { get; set; }
     /// <summary>高續航長段（如 P9 盧安達→開普敦已改裝補給艙）跳過無謂的補給村繞路。</summary>
     public bool SuppressVillageDetour { get; set; }
 
@@ -353,6 +354,10 @@ public sealed partial class SeaNavigator
             bool autoFat = !Uw4.Bot.Player.Phase43Flags.NoCommit43 && (fleet.Fatigue >= 72
                 || (fleet.Fatigue >= 55 && Destination?.TownId is int adt0 && fleet.Fatigue + EstimateDays(x, y, adt0) * 1.8 >= 95));
             if (SailableDays() <= 3 || MinHullRatio() < 0.3 || autoFat) return new StopAutoSail();
+            if (AvoidBoardingFleets && sail.IsAutoSailing && Destination?.TownId is int boardingDest
+                && SailableDays() > EstimateDays(x, y, boardingDest) + 4
+                && BoardingFleetOnCourse(x, y, FlagHeading()) != null)
+                return new StopAutoSail();
             // Phase 3.9：自動移動逆風走不動（蒂雅馬德拉→綠角走了 60 天斷糧；原本只在可航行 ≤ 3 天才取消，改手動已經來不及）——
             // 可航行天數只剩「到目的港估計＋3 天」以內就取消，交給手動導航（緊急改道、搶風、水糧求生線）。
             if (!Uw4.Bot.Player.Phase39Flags.NoAutoAbort && sail.IsAutoSailing && Destination?.TownId is int adt && SailableDays() <= Math.Min(12, EstimateDays(x, y, adt) + 3))
@@ -409,8 +414,9 @@ public sealed partial class SeaNavigator
         // Phase 3.7：戰力 ≥ 我方 1.5 倍的強敵預算放寬到 3 天（Phase 3.6 四位主角被 2～5 倍的艦隊追上擊沉）。
         bool canAvoid = !SuppressAvoid && W.WorldTick - _destSetTick < 40 * BotSession.TicksPerDay && _avoidTicks < BotSession.TicksPerDay * 3
             && (Destination?.TownId is not int dtn || SailableDays() > EstimateDays(x, y, dtn) + 4);
-        if (canAvoid && NearestThreat(x, y) is { } threat && threat.Ratio >= 1.2
-            && (_avoidTicks < BotSession.TicksPerDay * 3 / 2 || threat.Ratio >= 1.5))
+        var boardingFleet = canAvoid && AvoidBoardingFleets ? BoardingFleetOnCourse(x, y, desired) : null;
+        if (canAvoid && (boardingFleet ?? NearestThreat(x, y)) is { } threat
+            && (boardingFleet != null || threat.Ratio >= 1.2 && (_avoidTicks < BotSession.TicksPerDay * 3 / 2 || threat.Ratio >= 1.5)))
         {
             if (_lastAvoidTick != 0 && W.WorldTick > _lastAvoidTick) _avoidTicks += (int)Math.Min(16, W.WorldTick - _lastAvoidTick);
             _lastAvoidTick = W.WorldTick;
@@ -421,7 +427,9 @@ public sealed partial class SeaNavigator
                 if (_avoidLogDay != _bs.ElapsedDays && _log.Count < 20000)
                 {
                     _avoidLogDay = _bs.ElapsedDays;
-                    _log.Add($"[避敵] 第 {_bs.ElapsedDays} 天 ({x},{y}) 敵對艦隊在 {threat.Dist:F0} 像素外（戰力比 {threat.Ratio:F1}），航向 {desired}→{avoid}");
+                    _log.Add(boardingFleet != null
+                        ? $"[NORM4] d{_bs.ElapsedDays} boarding fleet ahead at {threat.Dist:F0}px (power ratio {threat.Ratio:F2}), heading {desired}->{avoid}"
+                        : $"[避敵] 第 {_bs.ElapsedDays} 天 ({x},{y}) 敵對艦隊在 {threat.Dist:F0} 像素外（戰力比 {threat.Ratio:F1}），航向 {desired}→{avoid}");
                 }
                 desired = avoid;
                 _avoiding = true;
@@ -1173,6 +1181,30 @@ public sealed partial class SeaNavigator
     }
 
     public int AvoidSteps { get; private set; }
+
+    private (int X, int Y, double Dist, double Ratio)? BoardingFleetOnCourse(int x, int y, int heading)
+    {
+        RuleBook rules = _q.For(W);
+        Fleet? nearest = null;
+        double distance = 240;
+        foreach (Fleet fleet in W.Fleets)
+        {
+            // Core can start a pirate encounter with a fleet still moored at a port.
+            if ((fleet.NavigationFlags & 5) != 0 || fleet.ShipInstanceIds[0] == Uw4Constants.NO_SHIP) continue;
+            double d = PassMap.PixelDistance(x, y, fleet.PosX, fleet.PosY);
+            if (d >= distance) continue;
+            double angle = SignedAngle(Sail.DirectionTo(x, y, fleet.PosX, fleet.PosY) - heading) * Math.PI / 128;
+            if (Math.Abs(angle) >= Math.PI / 2 || Math.Abs(d * Math.Sin(angle)) > 100) continue;
+            var kind = rules.NavalBattle.ClassifyEncounter(fleet);
+            if (kind == NavalBattleRules.EncounterKind.None) continue;
+            int flag = fleet.ShipInstanceIds[0];
+            if (kind != NavalBattleRules.EncounterKind.Pirate && (_bs.ShipCount >= 5 || flag < 100
+                || _bs.Data.Texts.Battle.NpcShips[flag - 100].CannonId != 0)) continue;
+            nearest = fleet;
+            distance = d;
+        }
+        return nearest is { } f ? (f.PosX, f.PosY, distance, FleetPower(f) / Math.Max(1, MyPower())) : null;
+    }
 
     /// <summary>
     /// Phase 3.7：(x,y) 半徑 radius 內有會攻擊我方的艦隊，且戰力 ≥ 我方 ratio 倍（看不到戰力時——港內電腦艦隊的 MobileShips 常沒值——

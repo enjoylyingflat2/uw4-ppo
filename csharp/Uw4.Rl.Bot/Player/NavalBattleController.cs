@@ -50,6 +50,9 @@ public sealed class NavalBattleController
     /// (prevents charging into a 5-ship enemy fleet just because an escort has 44 sailors).</summary>
     public bool PureRapidKite { get; set; }
 
+    public bool KeepBoardingDistance { get; set; }
+    private bool _boardingThreat;
+
     /// <summary>P8_ECON: no rapid-fire kite engagement when the enemy power exceeds ours by this factor (default: no cap).
     /// Seed 11 lost a ship at 1,824 vs 4,421 and spent ~700k and 250 days rebuilding.</summary>
     public double MaxKiteEnemyRatio { get; set; } = double.MaxValue;
@@ -100,6 +103,7 @@ public sealed class NavalBattleController
 
     public void OnBattleStart()
     {
+        _boardingThreat = false;
         _escortFight = false;
         _escortPath = null;
         _escortPathStep = -999;
@@ -152,6 +156,12 @@ public sealed class NavalBattleController
         // Core assigns sides 0 and 1 to one team and excludes neutral side 5.
         var retreatThreats = enemies.Where(s => s.Side != 5 && (s.Side is 0 or 1) != (mySide is 0 or 1)).ToList();
         if (retreatThreats.Count == 0) return new SailStep(1);
+        if (KeepBoardingDistance && _battleSteps == 1)
+        {
+            var naval = _bs.Queries.For(w).NavalBattle;
+            _boardingThreat = retreatThreats.Any(s => s.MobileSlot % 5 == 0
+                && naval.ClassifyEncounter(w.Fleets[s.FleetId]) == NavalBattleRules.EncounterKind.Pirate);
+        }
 
         // Phase 4.0：真正的敵旗艦＝參戰槽的第 0 艘（MobileSlot % 5 == 0）。接舷／砲擊目標仍沿用 3.9 的選法（ShipSlot 最小）——
         // v6 試過改成真旗艦，每一場海戰的接舷判斷都變了，拉斐爾 16 種子證 13→8，所以只用它判斷「敵旗艦都不在了」。
@@ -351,7 +361,8 @@ public sealed class NavalBattleController
                 if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh3) heading = unh3;
                 GunOrbitSteps++;
             }
-            else if (V2)
+            else if (V2 || _boardingThreat && retreatThreats.Any(e => mine.Any(s =>
+                PassMap.PixelDistance((int)s.FineX, (int)s.FineY, (int)e.FineX, (int)e.FineY) < 40)))
             {
                 heading = V2Heading(sail, w, me, mine, enemies, target);
                 if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh2) heading = unh2;

@@ -114,6 +114,8 @@ public sealed partial class WoodinSpeedrunRunner : IYesNoPolicy
         _battle.KiteThreatDist = pure ? 60 : 68;
         _battle.EarlyBattle = SpeedrunFlags.EarlyFix && !pure;
         _battle.StationFight = SpeedrunFlags.NavalFix && _phase == 2; // Saeki only: in P6/P7 it cost s11/s3 60-84 days
+        _battle.KeepBoardingDistance = Norm4On && _combat.HuntFleet < 0
+            && (_phase == 7 || _phase == 8 && !_saveDone && SpeedrunFlags.SaveGold > 0);
     }
     private bool _combatDeckApplied;
     private int _calicutRuinTries;

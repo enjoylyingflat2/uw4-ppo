@@ -736,6 +736,10 @@ public sealed partial class WoodinSpeedrunRunner
 
     private int PickNorthSeaTradePort(int curTown, int[]? poolOverride = null)
     {
+        if (Norm4On && _phase == 7 && poolOverride == null
+            && (_planner.Share(curTown) > 0 || W.Forces[W.PlayerForceId].SeaAreaInfluence[0] >= 1000)
+            && Norm4TradePort(curTown, includeIberia: true) is int trade && trade >= 0)
+            return trade;
         TownStatic cur = W.TownStatics[curTown];
         var held = _planner.HeldCargo();
         int free = Math.Max(0, _planner.CargoCapacity() - held.Count);
