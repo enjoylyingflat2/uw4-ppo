@@ -154,6 +154,8 @@ public static class SpeedrunFlags
     public static readonly bool P9Auto = Env("UW4SR_P9_AUTO") == "1";
     /// <summary>UW4SR_P9_AUTO2=1: the P9 ending leg back to Basra may use Core auto-move as well.</summary>
     public static readonly bool P9Auto2 = Env("UW4SR_P9_AUTO2") == "1";
+    /// <summary>UW4SR_P9_SEARCH78=1 (docs/claude_line/AS item 1): search #195 from Madras when Masulipatam has no auto-move route.</summary>
+    public static readonly bool P9Search78 = Env("UW4SR_P9_SEARCH78") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.

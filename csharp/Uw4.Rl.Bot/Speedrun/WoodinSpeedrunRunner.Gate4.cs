@@ -1328,7 +1328,15 @@ public sealed partial class WoodinSpeedrunRunner
                 LogPort(town, "P9", -1, orders, $"SEARCH#195 d={dHere:F0}");
                 return;
             }
-            int hop195 = P9AutoGoal(town, 79) ?? RouteIndiaStep(town, 79);
+            // P9_SEARCH78 (docs/claude_line/AS item 1): Madras (#78) is also within search range of #195; when Masulipatam has no
+            // auto-move route, go by auto-move to Madras instead of the Karachi -> Calicut -> Ceylon hops (24-56 days in 7 runs)
+            int? via78 = null;
+            if (SpeedrunFlags.P9Search78 && town != 78)
+            {
+                Item i195 = W.Items[195];
+                if (PassMap.PixelDistance(W.TownStatics[78].MapX, W.TownStatics[78].MapY, i195.PosX, i195.PosY) <= 700) via78 = P9AutoGoal(town, 78);
+            }
+            int hop195 = P9AutoGoal(town, 79) ?? via78 ?? RouteIndiaStep(town, 79);
             orders.Add(NewOrder(town, OrderKind.Depart, $"P9 -> {_bs.TownName(hop195)} (to #195)", destinationTownId: hop195, allowAutoSail: SpeedrunFlags.P9Auto));
             LogPort(town, "P9", hop195, orders, "to #195");
             return;
