@@ -190,6 +190,10 @@ public sealed partial class WoodinSpeedrunRunner
                     }
                 }
             }
+            else if (_phase >= 8 && SpeedrunFlags.P9sFix && _nav.Destination?.TownId == ambushedBy && !IsHostileExclusiveTown(ambushedBy))
+            {
+                if (_log.Count < 8000) _log.Add($"[避封鎖] d{_bs.ElapsedDays} {_bs.TownName(ambushedBy)} 已開城（我方 {_planner.Share(ambushedBy)}%）→ 照原目的地入港");
+            }
             else if (_phase >= 8 && (_nav.Destination?.TownId == ambushedBy || _bs.PlayerShips.Any(s => s.SailorCount < R.Ships.RequiredCrew(s) * 1.05)))
             {
                 (int fx0, int fy0) = _nav.FleetPos();
@@ -200,7 +204,7 @@ public sealed partial class WoodinSpeedrunRunner
                 if (safeNear >= 0)
                 {
                     _nav.SetDestination(SeaDestination.Town(W, safeNear, $"避開{_bs.TownName(ambushedBy)}砲台改靠{_bs.TownName(safeNear)}"));
-                    if (_log.Count < 8000) _log.Add($"[避封鎖] d{_bs.ElapsedDays} 遭{_bs.TownName(ambushedBy)}攔截 → 改靠 {_bs.TownName(safeNear)}");
+                    if (_log.Count < 8000) _log.Add($"[避封鎖] d{_bs.ElapsedDays} 遭{_bs.TownName(ambushedBy)}攔截 → 改靠 {_bs.TownName(safeNear)}（敵獨佔 {IsHostileExclusiveTown(ambushedBy)}、我方 {_planner.Share(ambushedBy)}%）");
                 }
             }
         }

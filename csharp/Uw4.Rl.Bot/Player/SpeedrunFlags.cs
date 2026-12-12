@@ -141,6 +141,9 @@ public static class SpeedrunFlags
     /// World with #18/#19 at peace, a beatable fleet of theirs within UW4SR_P8P_SIGHT px is hunted and war declared on contact;
     /// in port the declaring hunt looks across the New World; fatigue does not hold back P8 hunts. Default off.</summary>
     public static readonly bool P8sFix = Env("UW4SR_P8S_FIX") == "1";
+    /// <summary>UW4SR_P9S_FIX=1: P8+ homeward, a siege that opened the enemy port we were heading to docks there
+    /// instead of turning back to the nearest safe port (s11: Sofala opened, bot sailed 20 days back to Cape Town).</summary>
+    public static readonly bool P9sFix = Env("UW4SR_P9S_FIX") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.
