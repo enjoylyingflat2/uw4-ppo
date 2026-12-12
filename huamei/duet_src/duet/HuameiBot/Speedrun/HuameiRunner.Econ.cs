@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Uw4.Bot.Player;
+using Uw4.Core.Rules;
+using Uw4.Data;
+
+namespace Uw4.Bot.Speedrun;
+
+public sealed partial class HuameiRunner
+{
+    // East Asia ports (Hangzhou, Quanzhou, Macau, Osaka, Nagasaki, Naha, Yizhou, Hanseong, Tamsui).
+    private static readonly int[] EaTowns = { 54, 55, 56, 59, 58, 60, 85, 57, 89 };
+    private readonly List<string> _visits = new();
+    public IReadOnlyList<string> Visits => _visits;
+
+    private bool HasFacility(int town, int fac) => (W.Towns[town].FacilityBitmask & (1u << fac)) != 0;
+
+    private void PlanPort(int town, List<PortOrder> orders)
+    {
+        if (_cfg.Stage == "route") { PlanRoutePort(town, orders); return; }
+        if (_cfg.Stage == "hunt") { PlanHuntPort(town, orders); return; }
+        PlanEconPort(town, orders);
+    }
+
+    /// <summary>The econ stage's port plan: cargo junks, up to five ships, open East Asia markets, greedy trade leg.</summary>
+    private void PlanEconPort(int town, List<PortOrder> orders)
+    {
+        _visits.Add($"d{_bs.ElapsedDays} {_bs.TownName(town)} gold={_bs.Gold} cap={_planner.CargoCapacity()} eaInf={Influence(5)}");
+
+        if (_docks == 1) Probe();
+        if (_bs.PlayerFleet.Fatigue >= 35 && HasFacility(town, 8) && _bs.Gold >= 500)
+            orders.Add(NewOrder(town, OrderKind.RestAtInn, $"fatigue {_bs.PlayerFleet.Fatigue}"));
+        if (HasFacility(town, 2) && _bs.PlayerShips.Any(s => s.MaxDurability > 0 && s.Durability < s.MaxDurability * 0.88))
+            orders.Add(NewOrder(town, OrderKind.RepairAll, "repair"));
+
+        // Fleet: junks to max cargo, then copy the template until five ships.
+        bool yard = HasFacility(town, 2);
+        if (yard)
+        {
+            foreach (int sid in ShipIds())
+            {
+                var sh = W.Ships[sid];
+                byte[] want = CargoCabins(sh.RoomTypes);
+                if (Abacus && sid == ShipIds().FirstOrDefault(-1) && !want.Contains((byte)20))
+                {
+                    // 主計室 20 是唯一艙：只能從已有的唯一艙格（12..19）輪替過去。先犧牲單人房 12。
+                    int e = -1;
+                    foreach (byte u in new byte[] { 12, 16, 17, 19, 18, 13, 15, 14 })
+                        if ((e = Array.IndexOf(want, u)) >= 0) break;
+                    if (e >= 0) want[e] = 20;
+                }
+                if (!want.SequenceEqual(sh.RoomTypes) && _bs.Gold >= 20_000)
+                    orders.Add(NewOrder(town, OrderKind.RemodelShip, $"cargo refit #{sid}", targetShipId: sid, desiredCabins: want));
+            }
+            // Manual sailing uses the flagship's sails only: all-lateen [13,13,x] is about 1.7x the stock junk rig [3,1,0].
+            if (FastSails && ShipIds().FirstOrDefault(-1) is int flag && flag >= 0 && _bs.Gold >= 15_000)
+            {
+                var fs = W.Ships[flag];
+                byte[] wantSails = fs.SailConfig.Select((b, i) => i < 2 && b != 0 ? (byte)13 : b).ToArray();
+                if (!wantSails.SequenceEqual(fs.SailConfig))
+                    orders.Add(NewOrder(town, OrderKind.RemodelShip, $"fast sails #{flag}", targetShipId: flag, desiredSails: wantSails));
+            }
+            int tmpl = ShipIds().First();
+            if (_bs.ShipCount < (FastCap ? 4 : 5) && _bs.Gold >= BuyShipGold)
+                orders.Add(NewOrder(town, OrderKind.BuyCustomShip, $"copy junk #{tmpl}", targetShipId: tmpl, reserveGold: BuyShipReserve));
+        }
+
+        int sailors = _bs.PlayerShips.Sum(s => (int)s.SailorCount);
+        int req = _bs.PlayerShips.Sum(s => R.Ships.RequiredCrew(s));
+        if (_bs.PlayerShips.Any(s => s.SailorCount < R.Ships.RequiredCrew(s)) || yard)
+        {
+            if (sailors < req * 1.08 || yard && _bs.ShipCount < 5) orders.Add(NewOrder(town, OrderKind.RecruitSailors, "crew", allowTreatAll: true));
+            orders.Add(NewOrder(town, OrderKind.CrewAlloc, "crew alloc"));
+        }
+
+        // Open trade in every East Asia port once, so the market list (and buy quotas) grows.
+        bool contracting = false;
+        if (EaTowns.Contains(town) && _planner.Contractable(town) && _bs.Gold >= 10_000 && !HoldContract(town))
+        {
+            contracting = true;
+            orders.Add(NewOrder(town, OrderKind.ContractTown, $"open {_bs.TownName(town)}", maxBags: ContractBags, reserveGold: 8_000));
+        }
+
+        var markets = EaTowns.Where(t => TownQueries.IsActive(W, t) && (_planner.Share(t) > 0 || t == town && contracting)).ToList();
+        int? dest = null;
+        // While few markets are open, go open the nearest unopened active port (cheap detour, more quota).
+        if (markets.Count < OpenTarget)
+        {
+            int open = EaTowns.Where(t => t != town && TownQueries.IsActive(W, t) && _planner.Contractable(t) && !HoldContract(t))
+                .OrderBy(t => _planner.Days(town, t)).DefaultIfEmpty(-1).First();
+            if (open >= 0) dest = open;
+        }
+        dest ??= TradePort(town, markets);
+        int d = dest ?? (town == 54 ? 55 : 54);
+        orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"trade -> {_bs.TownName(d)}", destinationTownId: d, reserveGold: 8_000));
+        // Reinvest part of the surplus into loop ports: more eco means bigger restocks and more share means bigger quotas,
+        // and the points count toward the East Asia #1 anyway.
+        if (EconInvKeep > 0 && EaTowns.Contains(town) && _planner.Share(town) > 0 && _bs.Gold > EconInvKeep + 20_000)
+        {
+            var pl = InvestPlan(town, (long)((_bs.Gold - EconInvKeep) * EconInvFrac / 100));
+            if (pl.Eco > 0)
+            {
+                Note($"[EINV] d{_bs.ElapsedDays} {_bs.TownName(town)} eco {pl.Eco} share {_planner.Share(town)} gold {_bs.Gold:N0}");
+                orders.Add(NewOrder(town, OrderKind.InvestEco, "東亞勢力 eco (econ)", maxBags: pl.Eco, reserveGold: EconInvKeep));
+            }
+        }
+        orders.Add(NewOrder(town, OrderKind.Depart, $"to {_bs.TownName(d)}", destinationTownId: d, allowAutoSail: true));
+    }
+    private static readonly int EconInvKeep = EnvInt("HM_ECON_INV_KEEP", 0);
+    private static readonly int EconInvFrac = EnvInt("HM_ECON_INV_FRAC", 50);
+
+    private static int EnvInt(string k, int def) => int.TryParse(Environment.GetEnvironmentVariable(k), out int v) ? v : def;
+    private static readonly bool Abacus = EnvInt("HM_ABACUS", 0) == 1;
+    private static readonly bool FastSails = EnvInt("HM_FAST_SAILS", 1) == 1;
+    private static readonly int BuyShipGold = EnvInt("HM_BUY_GOLD", 60_000);
+    private static readonly int BuyShipReserve = EnvInt("HM_BUY_RESERVE", 25_000);
+    private static readonly int ContractBags = EnvInt("HM_CONTRACT_BAGS", 1);
+    private static readonly int OpenTarget = EnvInt("HM_OPEN_TARGET", 5);
+    private static readonly int KeepSupply = EnvInt("HM_KEEP_SUPPLY", 3);
+
+    private IEnumerable<int> ShipIds() => _bs.PlayerFleet.ShipInstanceIds.Select(i => (int)i).Where(i => i != Uw4Constants.NO_SHIP && i < W.Ships.Length);
+
+    /// <summary>Troop (7), gun (8) and spare (21, 22) rooms become cargo; supply rooms above KeepSupply too.</summary>
+    private static byte[] CargoCabins(byte[] cur)
+    {
+        byte[] res = (byte[])cur.Clone();
+        for (int i = 0; i < res.Length; i++) if (res[i] is 7 or 8 or 21 or 22) res[i] = 10;
+        int supply = res.Count(r => r == 9);
+        for (int i = res.Length - 1; i >= 0 && supply > KeepSupply; i--) if (res[i] == 9) { res[i] = 10; supply--; }
+        return res;
+    }
+
+    private void Probe()
+    {
+        foreach (int sid in _bs.PlayerFleet.ShipInstanceIds.Where(i => i != Uw4Constants.NO_SHIP))
+        {
+            var sh = W.Ships[sid];
+            Note($"[PROBE] ship #{sid} type={sh.ShipTypeId} rooms=[{string.Join(",", sh.RoomTypes)}] eq={sh.EquipmentFlags} sails=[{string.Join(",", sh.SailConfig)}] dur={sh.Durability}/{sh.MaxDurability} sail={sh.SailorCount} req={R.Ships.RequiredCrew(sh)}");
+        }
+        foreach (int t in EaTowns.Concat(new[] { 47, 49, 50, 81, 84 }))
+            Note($"[PROBE] town {t} {_bs.TownName(t)} share={_planner.Share(t)} contractable={_planner.Contractable(t)} fee={_planner.ContractFee(t)} shares=[{string.Join(",", W.Towns[t].ForceShares.Select(f => $"{f.ForceId}:{f.SharePercent}"))}] days={_planner.Days(54, t):F1}");
+    }
+
+    /// <summary>Norm4-style: best profit per day over the next leg or the next two legs, commit to the first.</summary>
+    private int? TradePort(int town, IReadOnlyList<int> markets)
+    {
+        var held = _planner.HeldCargo();
+        int capacity = _planner.CargoCapacity();
+        bool canSellHere = markets.Contains(town);
+        long budget = Math.Max(0, _bs.Gold - 15_000);
+        if (canSellHere) budget += held.Sum(h => (long)_planner.SellPrice(town, h.Cid, h.Grade));
+        double range = _planner.MaxTripDays();
+        int? best = null;
+        double bestRate = 0;
+        foreach (int dest in markets)
+        {
+            if (dest == town) continue;
+            double days = _planner.Days(town, dest);
+            if (days > range) continue;
+            double first = canSellHere
+                ? _planner.BuyValue(town, dest, capacity, budget).Profit
+                : held.Sum(h => (double)_planner.SellPrice(dest, h.Cid, h.Grade) - h.Cost);
+            double rate = first / days;
+            foreach (int onward in markets)
+            {
+                if (onward == dest) continue;
+                double more = _planner.Days(dest, onward);
+                if (more > range) continue;
+                rate = Math.Max(rate, (first + _planner.BuyValue(dest, onward, capacity, budget).Profit) / (days + more));
+            }
+            if (rate > bestRate) { bestRate = rate; best = dest; }
+        }
+        return best;
+    }
+}

@@ -23,6 +23,26 @@ SailingRules sail = bs.Queries.For(W).Sailing;
 var shipsR = bs.Queries.For(W).Ships;
 var planner = new Planner(SailTables.Load(data.DataDir), sail);
 
+if (mode == "house")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var q = bs.Queries.For(W);
+    foreach (int f in new[] { 4, 12, 16, 17, 19 })
+    {
+        var fo = W.Forces[f];
+        Console.WriteLine($"F{f} {fo.Name} treasury {fo.TreasuryGold} capital T{fo.CapitalTownId} leader P{fo.LeaderPersonId}");
+        for (int i = 0; i < W.Fleets.Length; i++)
+        {
+            var fl = W.Fleets[i];
+            if (i == W.PlayerFleetId || fl.ShipInstanceIds[0] == 208) continue;
+            if (fl.CommanderPersonId == 236 || W.Persons[fl.CommanderPersonId].ForceId != f) continue;
+            var ships = fl.ShipInstanceIds.Where(c => c != 208).Select(c => $"{c}");
+            Console.WriteLine($"   fleet {i} cmd P{fl.CommanderPersonId}{(fl.CommanderPersonId == fo.LeaderPersonId ? " LEADER" : "")} flags {fl.NavigationFlags} ships {string.Join(" ", ships)}");
+        }
+    }
+    return;
+}
 if (mode == "inf")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
@@ -349,5 +369,6 @@ if (args.Length > 4 && args[4] == "abacus" && s.Screen.TownInfo?.TownId == targe
     }
     Do(new DeckOp(DeckOpKind.Leave), "leave deck");
     Console.WriteLine($"FINAL purser P{rbq.Crew.FindFlagshipRolePerson(3)} acct {rbq.Ability.CalcAccountingCap(PURSER)} | " + Show());
+
     Console.WriteLine($"after buy: item112 flags {W.Items[112].Flags} home {W.Items[112].HomeTownId} | " + Show());
 }

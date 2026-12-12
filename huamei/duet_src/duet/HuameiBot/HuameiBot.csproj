@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- duet 的華梅路線 Bot：Claude 線（uw4-ppo）Bot 分支的拷貝＋華梅路線；錄帶用遊戲倉庫 e63c7e7 的 Video/ 原樣拷貝。
+       遊戲倉庫放在 uw4-algo 旁邊（../../../uw4-game），或用 -p:Uw4GameRoot=… 指定。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Uw4.Bot</RootNamespace>
+    <AssemblyName>HuameiBot</AssemblyName>
+    <Uw4GameRoot Condition="'$(Uw4GameRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../uw4-game'))</Uw4GameRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(Uw4GameRoot)/src/Uw4.Core/Uw4.Core.csproj" />
+    <ProjectReference Include="$(Uw4GameRoot)/generated/Uw4.Data/Uw4.Data.csproj" />
+  </ItemGroup>
+</Project>
