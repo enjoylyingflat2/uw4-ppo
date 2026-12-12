@@ -23,6 +23,24 @@ SailingRules sail = bs.Queries.For(W).Sailing;
 var shipsR = bs.Queries.For(W).Ships;
 var planner = new Planner(SailTables.Load(data.DataDir), sail);
 
+if (mode == "inf")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var L = new List<string> { $"day {bs.ElapsedDays} player force {W.PlayerForceId} gold {W.Forces[W.PlayerForceId].TreasuryGold}" };
+    for (int f = 0; f < W.Forces.Length && f < 24; f++)
+    {
+        var fo = W.Forces[f]; if (fo.CapitalTownId == 98) continue;
+        L.Add($"F{f} cap T{fo.CapitalTownId} gold {fo.TreasuryGold} inf [{string.Join(",", fo.SeaAreaInfluence.Take(7))}] sum {fo.SeaAreaInfluence.Take(7).Sum(x => x)}");
+    }
+    for (int t = 0; t < 97; t++)
+    {
+        var tw = W.Towns[t]; var sh = tw.ForceShares;
+        L.Add($"T{t} reg {Uw4.Core.Rules.TownQueries.RegionOf(W, t)} eco {tw.EconomyDev} mil {tw.MilitaryDev} shares {string.Join(" ", sh.Where(x => x.ForceId != 26 && x.ForceId != 255).Select(x => $"F{x.ForceId}:{x.SharePercent}"))}");
+    }
+    File.WriteAllLines("D:/UW4_PPO/huamei/notes/influence_day0.txt", L);
+    Console.WriteLine("wrote influence_day0.txt"); return;
+}
 if (mode == "yard")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)

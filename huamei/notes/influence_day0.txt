@@ -1,0 +1,118 @@
+day 0 player force 3 gold 40000
+F0 cap T11 gold 30000 inf [0,122,0,0,0,0,0] sum 122
+F1 cap T2 gold 35000 inf [225,0,0,0,0,0,0] sum 225
+F2 cap T7 gold 45000 inf [288,0,0,0,0,0,0] sum 288
+F3 cap T54 gold 40000 inf [0,0,0,0,0,175,0] sum 175
+F4 cap T0 gold 120000 inf [809,0,0,0,0,0,0] sum 809
+F5 cap T5 gold 30000 inf [730,0,0,0,0,0,0] sum 730
+F6 cap T11 gold 90000 inf [0,486,0,0,0,0,0] sum 486
+F7 cap T13 gold 150000 inf [0,1323,0,0,0,0,0] sum 1323
+F8 cap T15 gold 35000 inf [0,861,0,0,0,0,0] sum 861
+F9 cap T22 gold 140000 inf [0,1509,0,0,0,0,0] sum 1509
+F10 cap T25 gold 45000 inf [0,921,0,0,0,0,0] sum 921
+F11 cap T29 gold 35000 inf [0,0,461,0,0,0,0] sum 461
+F12 cap T34 gold 60000 inf [0,0,1027,0,0,0,0] sum 1027
+F13 cap T38 gold 70000 inf [0,0,0,1278,0,0,0] sum 1278
+F14 cap T42 gold 80000 inf [0,0,0,1079,0,0,0] sum 1079
+F15 cap T47 gold 50000 inf [0,0,0,0,566,0,0] sum 566
+F16 cap T50 gold 100000 inf [0,0,0,0,1090,0,0] sum 1090
+F17 cap T59 gold 30000 inf [0,0,0,0,0,428,0] sum 428
+F18 cap T61 gold 45000 inf [0,0,0,0,0,0,537] sum 537
+F19 cap T65 gold 100000 inf [0,0,0,0,0,0,866] sum 866
+T0 reg 0 eco 4600 mil 4400 shares F4:80
+T1 reg 0 eco 1500 mil 1800 shares F4:60
+T2 reg 0 eco 4200 mil 2800 shares F1:60
+T3 reg 0 eco 2300 mil 1900 shares F1:20
+T4 reg 0 eco 2200 mil 2000 shares 
+T5 reg 0 eco 3800 mil 3000 shares F5:70
+T6 reg 0 eco 3500 mil 2800 shares F5:30
+T7 reg 0 eco 2700 mil 2500 shares F2:70
+T8 reg 0 eco 2800 mil 2400 shares F5:20
+T9 reg 0 eco 3400 mil 2700 shares 
+T10 reg 0 eco 2600 mil 2200 shares F2:20
+T11 reg 1 eco 6000 mil 4200 shares F6:50 F0:20
+T12 reg 1 eco 700 mil 1400 shares F6:25 F0:20
+T13 reg 1 eco 5200 mil 5700 shares F7:80
+T14 reg 1 eco 2200 mil 2900 shares F7:50
+T15 reg 1 eco 4000 mil 3500 shares F8:70
+T16 reg 1 eco 2500 mil 2500 shares F8:10 F7:10
+T17 reg 1 eco 2800 mil 1950 shares F8:20 F7:20
+T18 reg 1 eco 4300 mil 3300 shares F8:30
+T19 reg 1 eco 2200 mil 2000 shares F9:20
+T20 reg 1 eco 1600 mil 1800 shares F8:10 F9:5
+T21 reg 1 eco 1200 mil 1500 shares F9:20
+T22 reg 1 eco 5000 mil 6000 shares F9:80
+T23 reg 1 eco 1500 mil 1000 shares F9:20 F8:20
+T24 reg 1 eco 1900 mil 2100 shares F9:30
+T25 reg 1 eco 4000 mil 3200 shares F9:10 F10:30
+T26 reg 1 eco 1700 mil 1800 shares F10:30
+T27 reg 1 eco 2500 mil 2800 shares F10:70
+T28 reg 1 eco 3000 mil 2700 shares F10:40 F7:10
+T29 reg 2 eco 1900 mil 1800 shares F11:60
+T30 reg 1 eco 700 mil 400 shares F6:10
+T31 reg 1 eco 500 mil 600 shares F7:5
+T32 reg 2 eco 250 mil 350 shares F11:10
+T33 reg 2 eco 300 mil 200 shares F11:20
+T34 reg 2 eco 2200 mil 2800 shares F12:70
+T35 reg 2 eco 250 mil 800 shares F12:50
+T36 reg 2 eco 1500 mil 2000 shares F12:40
+T37 reg 2 eco 1400 mil 1600 shares F12:20
+T38 reg 3 eco 3500 mil 3600 shares F13:70
+T39 reg 3 eco 2800 mil 2900 shares F13:35
+T40 reg 3 eco 2300 mil 2400 shares F13:40
+T41 reg 3 eco 2000 mil 2500 shares F13:45
+T42 reg 3 eco 4000 mil 2700 shares F14:70
+T43 reg 3 eco 3200 mil 2800 shares F14:30
+T44 reg 3 eco 2500 mil 2300 shares F14:30
+T45 reg 3 eco 1800 mil 1400 shares 
+T46 reg 3 eco 1200 mil 1100 shares 
+T47 reg 4 eco 3000 mil 2800 shares F15:70
+T48 reg 4 eco 500 mil 400 shares F15:10
+T49 reg 4 eco 200 mil 300 shares 
+T50 reg 4 eco 2900 mil 3500 shares F16:70
+T51 reg 4 eco 2500 mil 2600 shares F16:30
+T52 reg 4 eco 2600 mil 1800 shares F16:20
+T53 reg 4 eco 2400 mil 1500 shares F16:30
+T54 reg 5 eco 3600 mil 4000 shares F3:20
+T55 reg 5 eco 2800 mil 2500 shares F3:30
+T56 reg 5 eco 3200 mil 3000 shares 
+T57 reg 5 eco 2400 mil 2800 shares 
+T58 reg 5 eco 2700 mil 1800 shares F17:45
+T59 reg 5 eco 2600 mil 2200 shares F17:40
+T60 reg 5 eco 1250 mil 1500 shares 
+T61 reg 6 eco 1300 mil 1000 shares F18:60
+T62 reg 6 eco 1000 mil 700 shares F18:50
+T63 reg 6 eco 700 mil 800 shares F18:30
+T64 reg 6 eco 800 mil 500 shares F18:30 F19:20
+T65 reg 6 eco 2400 mil 2600 shares F19:70
+T66 reg 6 eco 1400 mil 900 shares F19:40
+T67 reg 6 eco 100 mil 200 shares F19:10
+T68 reg 6 eco 1000 mil 700 shares F19:10
+T69 reg 6 eco 700 mil 1100 shares 
+T70 reg 6 eco 400 mil 300 shares F19:30
+T71 reg 6 eco 300 mil 200 shares 
+T72 reg 2 eco 450 mil 300 shares F11:30
+T73 reg 2 eco 300 mil 100 shares F11:30
+T74 reg 2 eco 200 mil 100 shares 
+T75 reg 2 eco 700 mil 700 shares F12:20
+T76 reg 3 eco 500 mil 500 shares F13:10
+T77 reg 3 eco 1200 mil 1000 shares F14:10
+T78 reg 3 eco 1100 mil 800 shares F14:15
+T79 reg 3 eco 900 mil 700 shares F14:20
+T80 reg 4 eco 1000 mil 1000 shares F15:20
+T81 reg 4 eco 400 mil 300 shares F15:10
+T82 reg 4 eco 400 mil 200 shares 
+T83 reg 4 eco 300 mil 300 shares F16:10
+T84 reg 4 eco 500 mil 400 shares F16:30
+T85 reg 5 eco 1000 mil 1200 shares 
+T86 reg 6 eco 200 mil 200 shares 
+T87 reg 1 eco 200 mil 200 shares 
+T88 reg 0 eco 200 mil 200 shares F1:10
+T89 reg 5 eco 200 mil 200 shares F3:10
+T90 reg 0 eco 800 mil 600 shares 
+T91 reg 1 eco 2200 mil 2400 shares F8:5 F7:15
+T92 reg 1 eco 400 mil 500 shares 
+T93 reg 4 eco 200 mil 200 shares F16:5
+T94 reg 5 eco 1000 mil 400 shares 
+T95 reg 5 eco 800 mil 800 shares 
+T96 reg 6 eco 200 mil 200 shares 
