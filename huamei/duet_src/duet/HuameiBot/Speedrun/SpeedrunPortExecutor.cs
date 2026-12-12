@@ -156,6 +156,8 @@ public sealed class SpeedrunPortExecutor
         _facilityDone = false;
         _guildBought = false;
         _plazaOwnedAtStart = null;
+        _goodsBought = 0;
+        _goodsDumped = 0;
         _deckTarget.Clear();
         _deckTried.Clear();
         _deckOps = 0;
@@ -261,6 +263,7 @@ public sealed class SpeedrunPortExecutor
         }
 
         int fac = FacilityFor(o);
+        if (o.Kind == OrderKind.ContractTown && _log.Count < 20000) _log.Add($"[CONTRACT] d{_bs.ElapsedDays} town {Town} fac {fac} open {FacilityOpen(Town, fac)} share {_planner.Share(Town)} room {AvailableShareRoom(Town)}");
         if (fac < 0 || !FacilityOpen(Town, fac))
         {
             CompleteCurrent(false, $"設施 {fac} 未開");
@@ -277,8 +280,8 @@ public sealed class SpeedrunPortExecutor
         OrderKind.RecruitSailors => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
         OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.SendGoodwill or OrderKind.AcceptRequest or OrderKind.GuildSellItem => 5,
-        OrderKind.PlazaFarm => 0,
-        OrderKind.Drink => 4,
+        OrderKind.PlazaFarm or OrderKind.PlazaBurn => 0,
+        OrderKind.Drink or OrderKind.TreatFarm => 4,
         OrderKind.RestAtInn => 8,
         OrderKind.EnterFacility => o.FacilityId,
         OrderKind.Depart => 3,
@@ -318,6 +321,8 @@ public sealed class SpeedrunPortExecutor
                 return _investDone || _planner.Share(Town) <= 0 || (AvailableShareRoom(Town) <= 0 && (!o.Why.Contains("衝發展") || W.Towns[Town].EconomyDev >= 9900));
             case OrderKind.InvestMil:
                 return _investDone || SpeedrunGuards.IsMilitaryInvestForbidden(Town) || W.Towns[Town].MilitaryDev >= 9900;
+            case OrderKind.TradeSingleVisit when o.Why.StartsWith("goods:"):
+                return _tradeDone || CratesOf(o.TargetItemId) >= o.MaxBags;
             case OrderKind.TradeSingleVisit:
                 return _tradeDone || (_planner.Share(Town) <= 0 && !o.Why.StartsWith("spice"));
             case OrderKind.RecruitSailors:
@@ -330,6 +335,10 @@ public sealed class SpeedrunPortExecutor
                 return _entered || _facilityDone;
             case OrderKind.AcceptRequest:
                 return _guildBought || R.Requests.HasActive;
+            case OrderKind.TreatFarm:
+                return _facilityDone || RegionInf(Town) >= o.MaxGold;
+            case OrderKind.PlazaBurn:
+                return _facilityDone;
             case OrderKind.PlazaFarm:
                 return _facilityDone || PlazaGiftOwned();
             case OrderKind.GuildSellItem:
@@ -413,6 +422,7 @@ public sealed class SpeedrunPortExecutor
                 return _ui.ChooseByText(p, "取消", "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.TradeMenu:
+                if (o.Why.StartsWith("goods:") && _log.Count < 20000) _log.Add($"[GOODS-MENU] d{_bs.ElapsedDays} picks {_menuPicks} confirm {_tradeConfirmSent} done {_tradeDone}");
                 if (o.Kind == OrderKind.TradeSingleVisit && !_tradeConfirmSent && !_tradeDone && _menuPicks == 0)
                 {
                     _menuPicks++;
@@ -440,6 +450,7 @@ public sealed class SpeedrunPortExecutor
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
             case ScreenId.PalaceMenu:
+                if (o.Kind == OrderKind.ContractTown && _log.Count < 20000) _log.Add($"[CONTRACT-MENU] d{_bs.ElapsedDays} picks {_menuPicks} done {_investDone} fee {_planner.ContractFee(Town)} room {AvailableShareRoom(Town)} gold {_bs.Gold}");
                 if (o.Kind == OrderKind.ContractTown && _planner.Share(Town) <= 0 && !_investDone && _menuPicks == 0)
                 {
                     int step = _planner.ContractFee(Town);
@@ -496,6 +507,39 @@ public sealed class SpeedrunPortExecutor
                 }
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
+            case ScreenId.TavernMenu when o.Kind == OrderKind.TreatFarm:
+            {
+                int cost = W.Towns[Town].EconomyDev / 25 + 100;
+                if (RegionInf(Town) >= o.MaxGold || _bs.Gold < cost + o.ReserveGold || TreatCount >= TreatCap)
+                {
+                    _facilityDone = true;
+                    return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+                }
+                if (_menuPicks == 0)
+                {
+                    _menuPicks++;
+                    _treatFarmAsk = true;
+                    TreatCount++;
+                    return _ui.ChooseByText(p, "請喝酒");
+                }
+                _facilityDone = true;
+                return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
+            }
+            case ScreenId.PlazaMenu when o.Kind == OrderKind.PlazaBurn:
+            {
+                if (PeekAt(TreatOffset, 30) == 0 || _burnTalks >= 2000)
+                {
+                    _burnTalks = 0;
+                    _facilityDone = true;
+                    _burnLeaveState = W.RngState;
+                    return _ui.Do(new ChooseMenuItem(PlazaView.LeaveIndex), "離開廣場（骰子對準）");
+                }
+                int shop = PlazaShopPick(p);
+                if (shop < 0) { _facilityDone = true; return _ui.Do(new ChooseMenuItem(PlazaView.LeaveIndex), "廣場沒有店"); }
+                _burnTalks++;
+                DrinkCount++;
+                return _ui.Do(new ChooseMenuItem(shop), "廣場推骰");
+            }
             case ScreenId.TavernMenu:
                 if (o.Kind == OrderKind.RecruitSailors && !_recruitPlanned)
                 {
@@ -1058,6 +1102,39 @@ public sealed class SpeedrunPortExecutor
         PortOrder o = _current;
         var ships = tv.Ships.Where(s => s.HasShip).Select(s => s.ShipSlot).ToList();
 
+        // claude line: buy N crates of one commodity (story deliveries), sell nothing
+        if (o.Why.StartsWith("goods:"))
+        {
+            int cid = o.TargetItemId;
+            if (_log.Count < 20000) _log.Add($"[GOODS] d{_bs.ElapsedDays} town {Town} want {cid}x{o.MaxBags} have {CratesOf(cid)}+{_goodsBought} offers [{string.Join(",", tv.Offers.Select(of => $"{of.CommodityId}:{of.Price}x{of.Remaining}"))}] empty {tv.CargoSlots.Count(c => c.IsRoom && c.CommodityId == null)} sel {tv.SelectedShipSlot}");
+            int newCrates = tv.CargoSlots.Count(c => c.IsRoom && c.IsNewPurchase && c.CommodityId == cid);
+            long left = (long)_bs.Gold - o.ReserveGold - tv.TotalExpense;
+            OfferView? gOffer = tv.Offers.FirstOrDefault(of => of.CommodityId == cid && of.Remaining > 0 && of.Price <= left);
+            if (gOffer != null && CratesOf(cid) + _goodsBought < o.MaxBags)
+            {
+                if (tv.CargoSlots.Any(c => c.IsRoom && c.CommodityId == null))
+                {
+                    _goodsBought++;
+                    return _ui.Do(new BuySpecialty(gOffer.OfferRow), $"買 {gOffer.Name}（劇情）");
+                }
+                while (_tradeShipIdx < ships.Count)
+                {
+                    int slot = ships[_tradeShipIdx++];
+                    if (tv.SelectedShipSlot != slot) return _ui.Do(new SelectShip(slot));
+                }
+                // every hold is full: sell one room of other cargo on the selected ship, then buy into it
+                CargoView? dump = tv.CargoSlots.FirstOrDefault(c => c.IsRoom && c.CommodityId is int k && k != cid && !c.IsNewPurchase);
+                if (dump != null && _goodsDumped < 40)
+                {
+                    _goodsDumped++;
+                    return _ui.Do(new MoveCargoToSell(tv.SelectedShipSlot, dump.CargoSlot), $"騰艙賣 {dump.Name}");
+                }
+            }
+            _tradeDone = true;
+            if (tv.TotalExpense == 0) return _ui.Do(new CancelTrade(), $"買不到 {cid}");
+            _tradeConfirmSent = true;
+            return _ui.Do(new ConfirmTrade(), $"劇情買貨 -{tv.TotalExpense}");
+        }
         // Phase 1：先標記所有有利或需出清的貨到賣出籃
         if (!_tradeSellDone)
         {
@@ -1298,6 +1375,41 @@ public sealed class SpeedrunPortExecutor
 
     private bool _reqAccepting;
     private bool _sellingItem;
+    private bool _treatFarmAsk;
+    private int _goodsBought, _goodsDumped;
+    /// <summary>Cargo rooms holding commodity cid across the player fleet.</summary>
+    public int CratesOf(int cid)
+    {
+        int n = 0;
+        foreach (byte sid in _bs.PlayerFleet.ShipInstanceIds)
+            if (sid != Uw4Constants.NO_SHIP && sid < W.Ships.Length)
+                n += W.Ships[sid].CargoSlots.Count(c => c.CommodityId == cid);
+        return n;
+    }
+    private bool _treatNextIsTreat = true;
+    private bool _drinkBurn;
+    public long DrinkCount { get; set; }
+    public long TreatHits { get; set; }
+    /// <summary>The next rand(n) the game will roll (GameRng: MSVC LCG, 15-bit output mod n). Reading only.</summary>
+    private int _burnTalks;
+    private uint _burnLeaveState;
+    /// <summary>Dice rolled between leaving the plaza and the treat's rand(30) (town walk, tavern entry, menu). Measured.</summary>
+    public int TreatOffset { get; set; } = 0;
+    /// <summary>The (j+1)-th next rand(n), reading the state only.</summary>
+    private int PeekAt(int j, int n)
+    {
+        uint st = W.RngState;
+        for (int k = 0; k <= j; k++) st = unchecked(st * 214013u + 2531011u);
+        return (int)((st >> 16) & 32767u) % n;
+    }
+    private int PeekRand(int n)
+    {
+        uint st = unchecked(W.RngState * 214013u + 2531011u);
+        return (int)((st >> 16) & 32767u) % n;
+    }
+    public long TreatCount { get; set; }
+    public long TreatCap { get; set; } = 10_000_000;
+    private int RegionInf(int town) => W.Forces[W.PlayerForceId].SeaAreaInfluence[TownQueries.RegionOf(W, town)];
 
     /// <summary>B money engine: items whose gift ends a plaza farm (set by the runner), talks so far, and a safety cap.</summary>
     public HashSet<int> PlazaGiftItems { get; } = new();
@@ -1330,6 +1442,24 @@ public sealed class SpeedrunPortExecutor
 
     public bool? DecideYesNo(YesNoAsk a)
     {
+        if (_current?.Kind == OrderKind.TreatFarm)
+        {
+            if (_treatFarmAsk)
+            {
+                _treatFarmAsk = false;
+                bool hit = PeekRand(30) == 0; // TreatAll rolls rand(30) right after this answer
+                if (TreatCount <= 12 && _log.Count < 20000)
+                {
+                    uint st = _burnLeaveState; int dist = -1;
+                    for (int k = 0; k < 5000; k++) { if (st == W.RngState) { dist = k; break; } st = unchecked(st * 214013u + 2531011u); }
+                    _log.Add($"[TREATDBG] rolls since plaza exit {dist}");
+                }
+                if (TreatCount <= 12 && _log.Count < 20000) _log.Add($"[TREATDBG] state {W.RngState} peek30 {PeekRand(30)} next {string.Join(",", Enumerable.Range(0, 6).Select(j => PeekAt(j, 30)))} msg {a.MsgId}");
+                if (hit) TreatHits++;
+                return hit;
+            }
+            return false; // barmaid "another drink?" and anything else: no
+        }
         if (_current?.Kind == OrderKind.GuildSellItem && _sellingItem)
         {
             _sellingItem = false;

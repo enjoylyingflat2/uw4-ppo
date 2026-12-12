@@ -35,6 +35,8 @@ public sealed partial class HuameiRunner
     private List<RouteStep> _route = new();
     private int _stepIdx = -1;
     private int _replans;
+    private RouteStep? _replanStep;
+    private static readonly int MaxReplans = EnvInt("HM_MAX_REPLANS", 4);
     private int _replanSerial = -1;
     private int _searchTries;
     private readonly Dictionary<string, long> _stepStart = new();
@@ -96,6 +98,7 @@ public sealed partial class HuameiRunner
     /// <summary>Long legs go port to port: the farthest-forward town within one supply budget.</summary>
     private int Hop(int from, int dest)
     {
+        if (Cur?.Name.StartsWith("休達往返") == true) return dest; // the 30-day clock runs: no supply stops
         double direct = _planner.Days(from, dest);
         if (direct <= HopDays) return dest;
         int best = dest;
@@ -223,6 +226,7 @@ public sealed partial class HuameiRunner
         _replans++;
         AdvanceRoute();
         RouteStep? s = Cur;
+        if (!ReferenceEquals(s, _replanStep)) { _replanStep = s; if (_replans > 1) _replans = 2; } // a new step gets its own few re-plans
         if (_replans == 1)
         {
             Note($"[PORT] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} sail={_nav.SailableDays()} fat={_bs.PlayerFleet.Fatigue} step={s?.Name} eaInf={Influence(5)} war17={AtWar(17)} ships={_bs.ShipCount} dip={R.Crew.FindFlagshipRolePerson(1)}");
@@ -238,7 +242,7 @@ public sealed partial class HuameiRunner
         if (s == null) { orders.Add(NewOrder(town, OrderKind.Depart, "route finished", destinationTownId: town == 54 ? 55 : 54)); return; }
 
         long need = s.NeedGold?.Invoke() ?? 0;
-        if (s.AtPort != null && (_replans <= 4 || _replans <= 40 && waited) && _bs.Gold >= need)
+        if (s.AtPort != null && (_replans <= MaxReplans || _replans <= 40 && waited) && _bs.Gold >= need)
         {
             int before = orders.Count;
             s.AtPort(town, orders);

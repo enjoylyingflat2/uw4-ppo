@@ -212,7 +212,17 @@ public sealed partial class HuameiRunner
             int eq = r.FindIndex(x => x.Name.StartsWith("#13 裝上算盤"));
             r.InsertRange(eq + 1, SpiceSteps());
         }
+        if (TreatEa > 0)
+        {
+            int inv = r.FindIndex(x => x.Name.StartsWith("跑商、投資到東亞第一"));
+            r[inv] = TreatStep($"請全場到東亞 {TreatEa}", 5, TreatEa, Hangzhou);
+        }
         if (FarmGold > 0) r.Insert(0, FarmStep());
+        if (FastShip == 2)
+        {
+            int f0 = r.FindIndex(x => x.Name.StartsWith("廣場刷錢"));
+            r.Insert(f0 + 1, FastShipStep());
+        }
         if (FastShip == 1)
         {
             int e141 = r.FindIndex(x => x.Name.StartsWith("E141"));

@@ -104,7 +104,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
                     if (_cfg.Stage == "quest") { stop = RunQuest(deadline); break; }
                     if (_cfg.Stage == "route")
                     {
-                        _route = BuildRoute();
+                        _route = RouteB ? BuildRouteB() : BuildRoute();
                         _nav.WantVillageDock = WantVillage;
                         Note($"[ROUTE] start {_bs.TownName(_bs.CurrentTown)} gold {_bs.Gold:N0}; {_route.Count} steps");
                     }

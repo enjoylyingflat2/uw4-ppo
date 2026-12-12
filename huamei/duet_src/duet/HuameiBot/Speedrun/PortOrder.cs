@@ -34,6 +34,11 @@ public enum OrderKind
     PlazaFarm,
     /// <summary>claude line: guild menu 1, sell the item TargetItemId (guild price base/10*8; item returns to this town's shelf).</summary>
     GuildSellItem,
+    /// <summary>claude line (B influence engine): tavern "treat all" again and again (no day passes; rand(30)==0 gives +1 region
+    /// influence) until this region's influence reaches MaxGold (used as the target), keeping ReserveGold.</summary>
+    TreatFarm,
+    /// <summary>claude line: plaza shop talks (free, no time) until the treat roll lines up (see TreatOffset), then leave.</summary>
+    PlazaBurn,
 }
 
 public enum DeckTemplate

@@ -35,6 +35,23 @@ public sealed partial class HuameiRunner
             }
         });
 
+    private static readonly int TreatEa = EnvInt("HM_TREAT_EA", 0);
+    private static readonly int TreatOffsetEnv = EnvInt("HM_TREAT_C", 1);
+
+    /// <summary>B influence engine: treat-all at a tavern until region influence reaches target (no game time).</summary>
+    private RouteStep TreatStep(string name, int region, int target, int town) => new(name, () => Influence(region) >= target, _ => town,
+        (here, o) =>
+        {
+            if (here != town) return;
+            Note($"[TREAT] d{_bs.ElapsedDays} {_bs.TownName(here)} region {region} inf {Influence(region)} -> {target} gold {_bs.Gold:N0} treats {_port.TreatCount} hits {_port.TreatHits} drinks {_port.DrinkCount}");
+            _port.TreatOffset = TreatOffsetEnv;
+            for (int k = 0; k < Math.Max(1, target - Influence(region) + 2); k++)
+            {
+                o.Add(NewOrder(here, OrderKind.PlazaBurn, "plaza: line up the treat roll"));
+                o.Add(NewOrder(here, OrderKind.TreatFarm, $"treat to {target}", maxGold: target, reserveGold: 20_000));
+            }
+        });
+
     private void FarmCountSale()
     {
         if (FarmGold > 0 && !OwnsItem(FarmItem) && _farmLastOwned) _farmSold++;
