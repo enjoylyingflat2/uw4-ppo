@@ -71,6 +71,7 @@ public sealed class NavalBattleController
     public int Fled { get; private set; }
 
     /// <summary>這一場的戰術（報表用）：迎戰／撤退。</summary>
+    private bool _ghostFight;
     public string? Stance => _fight == null ? null : _fight.Value ? "迎戰" : "撤退";
 
     private bool _escortFight;
@@ -101,6 +102,7 @@ public sealed class NavalBattleController
     public void OnBattleStart()
     {
         _escortFight = false;
+        _ghostFight = false;
         _escortPath = null;
         _escortPathStep = -999;
         _fight = null;
@@ -204,6 +206,8 @@ public sealed class NavalBattleController
                 _fight = !preserveStores && (kiteDominant || (my >= en * Engage && HullRatio(me) > 0.6))
                          && (trueEnemyFlag == null || MyRange(w) >= GunRange(w, trueEnemyFlag) + 2);
             }
+            // The ghost ship (type 38): contact does no harm and it cannot be boarded; E29 (-> E299/E296/E102 #180) needs a win or it fleeing.
+            if (enemyFlag0.ShipTypeId == 38 && HullRatio(me) > 0.3) { _fight = true; _boardFlag = false; _ghostFight = true; }
             if (kiteDominant) _bs.P41.Add("battle.kitedom");
             if (!_fight.Value && en >= my * 1.5) LastDangerDay = _bs.ElapsedDays;
             if (_fight.Value) Engaged++; else Fled++;
@@ -217,7 +221,7 @@ public sealed class NavalBattleController
         bool soloOutnumbered = !Phase42Flags.NoEscape42 && _battleSteps > 600 && mine.Count == 1 && enemies.Count >= 2 && HullRatio(me) < 0.8;
         // Phase 4.2d：迎戰僵持破局——打了 1,200 步敵旗艦耐久仍在 50% 以上（華梅種子 1 打 2,200 步把疲勞燒到 100 斷糧），
         // 水手占優就改接舷快結，否則撤退保糧。
-        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && _battleSteps > StalemateSteps
+        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && !_ghostFight && _battleSteps > StalemateSteps
             && (V2 ? trueEnemyFlag == null || HullRatio(trueEnemyFlag) > 0.5 || _battleSteps > StalemateSteps + 900
                    : HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300))
             && !(EarlyBattle && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && Power(mine) >= Power(enemies) * 2
@@ -263,7 +267,7 @@ public sealed class NavalBattleController
         BattleShipView enemyFlag = enemyFlag0;
         double engageSep = PassMap.PixelDistance(mx, my2, (int)enemyFlag.FineX, (int)enemyFlag.FineY);
         // Phase 4.3（常駐安全）：迎戰時被海岸或船群夾住原地不動超過 36 步且敵艦已逼近接舷距離 → 立即轉撤退，避免全滅（華梅 S2 麻六甲海峽 120 步不動陣亡）。
-        if (_fight == true && !_escortFight && _engageStill >= 36 && engageSep < 55)
+        if (_fight == true && !_escortFight && !_ghostFight && _engageStill >= 36 && engageSep < 55)
         {
             _fight = false;
             if (_log.Count < 20000) _log.Add($"[海戰] 迎戰原地卡住 {_engageStill} 步且敵逼近（距離 {engageSep:F0}）→ 主動撤退保艦");
@@ -354,9 +358,9 @@ public sealed class NavalBattleController
                 if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh3) heading = unh3;
                 GunOrbitSteps++;
             }
-            else if (V2)
+            else if (V2 || _ghostFight)
             {
-                heading = V2Heading(sail, w, me, mine, enemies, target);
+                heading = V2Heading(sail, w, me, mine, enemies, target); // ghost: orbit 40..range, never touch (a touch teleports it and can end the fight)
                 if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh2) heading = unh2;
                 GunOrbitSteps++;
             }

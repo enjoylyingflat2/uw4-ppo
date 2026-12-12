@@ -157,7 +157,7 @@ public sealed class SpeedrunPortExecutor
         _guildBought = false;
         _plazaOwnedAtStart = null;
         _slanderPicked = false;
-        _slanderSent = false;
+        _slanderSent = false; _slanderForcePicks = 0;
         _goodsBought = 0;
         _goodsDumped = 0;
         _deckTarget.Clear();
@@ -661,7 +661,8 @@ public sealed class SpeedrunPortExecutor
                 if (!_slanderSent && p.Panel is SelectListPanel fl)
                 {
                     int fi = fl.Ids.ToList().IndexOf(o.TargetItemId);
-                    if (fi >= 0) return _ui.Do(new ChooseMenuItem(fi), $"壞話勢力 #{o.TargetItemId}");
+                    // a disabled entry leaves the list open: give up after a few picks instead of looping forever
+                    if (fi >= 0 && ++_slanderForcePicks <= 3) return _ui.Do(new ChooseMenuItem(fi), $"壞話勢力 #{o.TargetItemId}");
                 }
                 _slanderSent = true;
                 return _ui.LeaveMenu(p);
@@ -1427,6 +1428,7 @@ public sealed class SpeedrunPortExecutor
     private bool _sellingItem;
     private bool _treatFarmAsk;
     private bool _slanderPicked, _slanderSent;
+    private int _slanderForcePicks;
     public int SlanderSent { get; set; }
     public int SlanderNoMenu { get; set; }
     private int _goodsBought, _goodsDumped;

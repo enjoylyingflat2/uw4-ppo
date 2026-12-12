@@ -27,7 +27,7 @@ public sealed partial class HuameiRunner
     private static readonly int CeutaWait = EnvInt("HM_CEUTA_WAIT", 0);
     private int PlayCount(int ev) => _bs.Session.PlayedEvents.Count(e => e == ev);
     private static readonly bool NoGate = EnvInt("HM_NO_GATE", 0) == 1;
-    private bool WestDone() => NoGate || new[] { 148, 149, 154 }.All(OwnsItem);
+    private bool WestDone() => NoGate || new[] { 148, 149 }.All(OwnsItem); // #154 (ghost ship chain) may come later
     private bool AfricaIndiaDone() => NoGate || new[] { 150, 151 }.All(OwnsItem);
     private bool SeaDone() => NoGate || OwnsItem(152);
     private bool Mine(int pid) => W.GetPerson(pid).ForceId == PF;
@@ -142,7 +142,7 @@ public sealed partial class HuameiRunner
                 o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the aide's cabin (letters)"));
             }
             o.Add(NewOrder(here, OrderKind.SendDeclareWar, $"declare war on #{force}", targetItemId: force));
-        }, Ready: () => HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) && (HouseTownsB(force).Count(FullyHeld) <= 1 || !HouseTownsB(force).Any(FullyHeld)) && (!_openNeeded.Contains(force) || HouseOpened(force) || HouseTownsB(force).Count(FullyHeld) <= 1));
+        }, Ready: () => !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)));
 
     private int Unoccupied(int t) => 100 - W.Towns[t].ForceShares.Where(x => x.ForceId != Uw4Constants.NO_FORCE).Sum(x => (int)x.SharePercent);
     private readonly Dictionary<int, int[]> _houseTowns = new();
@@ -268,17 +268,31 @@ public sealed partial class HuameiRunner
     private RouteStep SlanderStep(int force, int region) => new($"壞話清除 #{force}", () => Gone(force),
         here =>
         {
+            // sit at the house's biggest port: what a slander frees there is bought by us at once, or the house buys it back
+            int top = SlanderTop(force);
+            if (top >= 0) return top;
             if (TownQueries.RegionOf(W, here) == region && FacilityOpenAt(here, FTavern)) return here;
             int cap = W.Forces[force].CapitalTownId;
             return cap < 97 && FacilityOpenAt(cap, FTavern) ? cap : Nearest(here, RegionTownsB(region).Where(t => FacilityOpenAt(t, FTavern)).ToArray());
         },
         (here, o) =>
         {
+            int top = SlanderTop(force);
+            if (top >= 0 && top != here && ShareOf(here, force) == 0) return; // sail there first
+            if (ShareOf(here, force) > 0 && (AtWar(force) || Unoccupied(here) > 0))
+            {
+                bool have = R.Town.GetPlayerShare(here) > 0; // at war an investment takes share from the house itself
+                Note($"[FILL] d{_bs.ElapsedDays} {_bs.TownName(here)} #{force} {ShareOf(here, force)} free {Unoccupied(here)} me {R.Town.GetPlayerShare(here)}");
+                o.Add(NewOrder(here, have ? OrderKind.InvestEco : OrderKind.ContractTown, $"fill freed share {_bs.TownName(here)}", maxBags: 100, reserveGold: 50_000));
+            }
             if (TownQueries.RegionOf(W, here) != region || !FacilityOpenAt(here, FTavern)) return;
             var mine = ForceTowns(force).Where(t => TownQueries.RegionOf(W, t) == region).OrderByDescending(t => ShareOf(t, force)).ToArray();
             SlanderAct(force, here, mine, o);
         }, Ready: () => !Gone(force) && CanSlander(), Live: true);
 
+    /// <summary>The house port to sit at while clearing it: at war its biggest share (investing takes from the house), at peace its biggest share + free room.</summary>
+    private int SlanderTop(int force) => ForceTowns(force).Where(t => ShareOf(t, force) > 0 && (AtWar(force) || Unoccupied(t) > 0 || FacilityOpenAt(t, FTavern)))
+        .OrderByDescending(t => ShareOf(t, force) + (AtWar(force) ? 0 : Unoccupied(t))).DefaultIfEmpty(-1).First();
     private int _crewDay = -1;
     private bool _houseWarSeen;
     /// <summary>Out of the house wars: dismiss sailors beyond 1.15x required, or the supply range collapses.</summary>
@@ -307,7 +321,7 @@ public sealed partial class HuameiRunner
 
     /// <summary>Before the war: slander every port the house holds 100% until there is a gap, then contract it (no war needed).</summary>
     private RouteStep OpenStep(int force) => new($"壞話開缺口＋簽約 #{force}", () => Gone(force) || _houseSqueezed.Contains(force) || AtWar(force) || WarPending(force) ||
-        HouseTownsB(force).Count(FullyHeld) <= 1 && HouseTownsB(force).Where(t => !FullyHeld(t)).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0) && HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) || !_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0),
+        !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)) && HouseTownsB(force).Where(t => !FullyHeld(t)).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0) && HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) || !_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0),
         here =>
         {
             int reg = TownQueries.RegionOf(W, W.Forces[force].CapitalTownId);
@@ -333,6 +347,7 @@ public sealed partial class HuameiRunner
     private readonly List<(long Day, int Town)> _slanderTo = new();
     private bool HouseOpened(int force) => HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0);
     private bool HasHannibal() => OwnsItem(111) || W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111);
+    private string DebugB() => $"staff {FlagHasStaffRoom()} hann {HasHannibal()} flag {FlagshipId()} t{(FlagshipId() >= 0 ? W.Ships[FlagshipId()].ShipTypeId : -1)} rooms {(FlagshipId() >= 0 ? string.Join(",", W.Ships[FlagshipId()].RoomTypes) : "")} cs {CanSlander()} rdy {_route.Where(r => r.Name.Contains("開缺口＋簽約 #12")).Select(r => $"{r.Ready?.Invoke()}/{r.Done()}").FirstOrDefault()} cap12 {CapitalOf(12)} gone12 {Gone(12)} open {_openNeeded.Contains(12)} fh {string.Join(",", HouseTownsB(12).Select(t => $"{t}:{FullyHeld(t)}"))} todo {string.Join(" | ", _route.Select((r, i) => (r, i)).Where(x => !_sticky.Contains(x.i) && !x.r.Done()).Take(6).Select(x => $"{x.r.Name}:{x.r.Ready?.Invoke()}"))}";
     private bool CanSlander() => FlagHasStaffRoom() && HasHannibal();
     /// <summary>One slander from this tavern at targets[0] (or wait a day when the plan menu is closed / enough letters are pending).</summary>
     private bool SlanderAct(int force, int here, int[] targets, List<PortOrder> o, bool noWait = false)
@@ -397,7 +412,7 @@ public sealed partial class HuameiRunner
             int f = FlagshipId();
             if (_bs.ShipCount >= 5 && ShipIds().Count(i => W.Ships[i].ShipTypeId == WarType) < WarShips)
             {
-                int sell = ShipIds().Where(i => i != f && W.Ships[i].ShipTypeId != WarType && CratesOn(i) == 0)
+                int sell = ShipIds().Where(i => i != f && W.Ships[i].ShipTypeId != WarType && CratesOn(i) == 0 && !W.Ships[i].RoomTypes.Contains((byte)19))
                     .OrderBy(i => R.Ships.MaxDurability(W.Ships[i])).DefaultIfEmpty(-1).First();
                 Note($"[WARFLEET] d{_bs.ElapsedDays} ships [{string.Join(",", ShipIds().Select(i => $"{i}:t{W.Ships[i].ShipTypeId}/c{CratesOn(i)}"))}] sell #{sell} power {_nav.War.MyPower():F0}");
                 if (sell < 0) { _warFleetGiveUp = true; return; }
@@ -452,7 +467,9 @@ public sealed partial class HuameiRunner
             }
             Note($"[LONGREFIT] d{_bs.ElapsedDays} {_bs.TownName(here)} orders {o.Count}");
         }, Ready: ready);
-    private int _longRefitTried;
+    private int _longRefitTried, _ghostTries;
+
+    private int CapitalOf(int force) => (int)W.Forces[force].CapitalTownId;
 
     private bool Gone(int force) => W.Forces[force].CapitalTownId == Uw4Constants.NO_TOWN || W.Forces[force].OverlordForceId == PF;
 
@@ -565,6 +582,13 @@ public sealed partial class HuameiRunner
         list.AddRange(HouseBlock(19, Havana, 6));
         list.AddRange(new RouteStep[] {
             EvStep("E127 委拉克路斯總督府（#19 已除）", 127, Veracruz, FGov, () => Gone(19)),
+            // E34 stays open until E29: every dock in sea area 19 may replay it (ghost ship fight). Retry with the war fleet before selling it.
+            new("幽靈船再戰（海域 19 入港→E34→E29）", () => Played(29) || _ghostTries >= 30,
+                // a dock outside area 19 clears E34's edge mark; the next area-19 dock can replay it
+                // a failed roll (10% per area-19 dock) leaves no edge mark: just bounce between the closest pair
+                here => here == 62 ? 63 : 62,
+                (here, o) => { if (new[] { 61, 62, 63, 64 }.Contains(here)) { _ghostTries++; Note($"[GHOST] d{_bs.ElapsedDays} try {_ghostTries} at {_bs.TownName(here)} played34 {Played(34)}"); } },
+                Ready: () => Played(34) && Played(127)),
             SellWarFleetStep("新大陸賣戰艦（去喀勞前）", nw, () => Played(127), () => OwnsItem(187)),
             LongLegRefitStep("新大陸改補給艙（繞合恩角）", nw, () => Played(127), () => OwnsItem(187)),
             // Callao is on the Pacific coast: relay along the supply villages round Cape Horn and back

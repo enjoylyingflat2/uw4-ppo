@@ -80,6 +80,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
         _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);
 
+        _beatM = -1;
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromMinutes(_cfg.Minutes);
         string stop = "";
         while (true)
@@ -94,6 +95,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
             if (EndingReached()) { stop = $"ending on day {_bs.ElapsedDays}"; break; }
 
             PendingInput p = _bs.Pending;
+            if (_bs.Steps / 1_000_000 != _beatM) { _beatM = _bs.Steps / 1_000_000; Note($"[BEAT] {_bs.Steps} d{_bs.ElapsedDays} screen {p.Screen} kind {p.Kind} step {(_route != null ? Cur?.Name : "")} town {_bs.CurrentTown} pos {W.Fleets[W.PlayerFleetId].PosX},{W.Fleets[W.PlayerFleetId].PosY} status {W.PlayerFleetStatus}"); }
             if (p.Kind == PendingKind.GameOver) { stop = $"GameOver day {_bs.ElapsedDays}"; break; }
             if (_inTitle)
             {
@@ -119,6 +121,8 @@ public sealed partial class HuameiRunner : IYesNoPolicy
         return new HuameiResult(_cfg.Seed, _bs.ElapsedDays, _bs.Steps, _bs.Gold, _bs.ShipCount, _planner.CargoCapacity(), stop,
             Math.Round(sw.Elapsed.TotalSeconds, 1), _proofDays.Count(d => d >= 0), (long[])_proofDays.Clone());
     }
+
+    private long _beatM;
 
     // ───────────────────────── proofs and ending ─────────────────────────
 

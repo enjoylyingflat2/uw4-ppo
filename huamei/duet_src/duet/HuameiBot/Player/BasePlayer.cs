@@ -359,6 +359,7 @@ public sealed class BasePlayer : IYesNoPolicy
         _inBattle = false;
         bool won = _lastBattlePhase is BattleAudioPhase.VictoryFanfare or BattleAudioPhase.VictoryLoot or BattleAudioPhase.VictorySilent or BattleAudioPhase.AnnihilationCheer or BattleAudioPhase.FlagshipDamaged;
         Combat.OnBattleEnd(won, _lastBattlePhase.ToString());
+        if (Log.Count < 20000) Log.Add($"[海戰結束] 第 {_bs.ElapsedDays} 天 phase {_lastBattlePhase} won {won}");
         switch (_lastBattlePhase)
         {
             case BattleAudioPhase.VictoryFanfare or BattleAudioPhase.VictoryLoot or BattleAudioPhase.VictorySilent or BattleAudioPhase.AnnihilationCheer or BattleAudioPhase.FlagshipDamaged:
