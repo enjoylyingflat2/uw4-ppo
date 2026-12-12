@@ -1,0 +1,599 @@
+0	phase	P0 gold=170000
+0	port	巴斯拉(#38) gold=170000
+0	event	E150
+25	event	E147
+27	event	E149
+27	event	E232
+27	event	E143
+30	event	E38
+30	port	荷姆玆(#41) gold=80200
+30	item	#189
+32	port	馬斯喀特(#40) gold=116258
+40	port	巴斯拉(#38) gold=113130
+45	port	荷姆玆(#41) gold=93154
+48	port	馬斯喀特(#40) gold=96531
+56	port	巴斯拉(#38) gold=108827
+61	port	荷姆玆(#41) gold=102610
+64	port	馬斯喀特(#40) gold=109398
+72	port	巴斯拉(#38) gold=122618
+76	port	荷姆玆(#41) gold=123005
+80	port	馬斯喀特(#40) gold=143217
+87	port	巴斯拉(#38) gold=135909
+91	port	荷姆玆(#41) gold=158420
+101	port	馬斯喀特(#40) gold=149545
+110	port	巴斯拉(#38) gold=205903
+114	port	荷姆玆(#41) gold=207573
+117	port	馬斯喀特(#40) gold=235363
+123	port	巴斯拉(#38) gold=293165
+130	port	馬斯喀特(#40) gold=311729
+136	port	哥亞(#43) gold=359263
+136	event	E243
+139	event	E100
+139	port	卡利亥特(#42) gold=357498
+146	port	錫蘭(#44) gold=355733
+154	event	E101
+154	port	馬德拉斯(#78) gold=378241
+158	event	E102
+158	port	馬斯利巴丹(#79) gold=377483
+162	port	加爾各答(#45) gold=377355
+162	event	E197
+166	event	E103
+166	port	馬德拉斯(#78) gold=376387
+166	event	E198
+166	item	#167
+171	port	阿鎮(#80) gold=376253
+174	port	麻六甲(#47) gold=375577
+174	phase	P1 gold=375577
+186	port	吉阿丁(#81) gold=341226
+187	event	E239
+198	port	麻六甲(#47) gold=333919
+198	phase	P2 gold=333919
+217	event	E93
+217	port	澳門(#56) gold=355984
+217	item	#170
+230	port	京城(#57) gold=217350
+231	event	E246
+231	event	E162
+231	item	#186
+231	event	E213
+231	event	E119
+231	item	#169
+241	port	杭州(#54) gold=185608
+242	event	E212
+256	port	大阪(#59) gold=44592
+267	port	京城(#57) gold=11933
+271	port	杭州(#54) gold=11933
+280	port	泉州(#55) gold=20898
+287	port	京城(#57) gold=20524
+293	port	杭州(#54) gold=49614
+302	port	泉州(#55) gold=75021
+312	port	京城(#57) gold=103263
+317	port	長崎(#58) gold=139999
+326	port	大阪(#59) gold=59230
+331	port	長崎(#58) gold=107187
+336	port	杭州(#54) gold=112613
+344	port	泉州(#55) gold=54018
+350	port	京城(#57) gold=127073
+356	port	杭州(#54) gold=114318
+360	port	泉州(#55) gold=114318
+369	port	那霸(#60) gold=125289
+381	port	大阪(#59) gold=53894
+393	port	那霸(#60) gold=104748
+401	port	大阪(#59) gold=127510
+401	item	#112
+424	port	沂州(#85) gold=58316
+432	port	那霸(#60) gold=36527
+437	port	杭州(#54) gold=38348
+446	port	澳門(#56) gold=89464
+452	port	泉州(#55) gold=167950
+458	port	杭州(#54) gold=212896
+467	port	沂州(#85) gold=93963
+482	port	那霸(#60) gold=164042
+487	port	杭州(#54) gold=198655
+495	port	澳門(#56) gold=67165
+501	port	泉州(#55) gold=164389
+505	port	杭州(#54) gold=164389
+513	port	澳門(#56) gold=62522
+518	port	泉州(#55) gold=134864
+523	port	杭州(#54) gold=134864
+528	port	澳門(#56) gold=138345
+534	port	泉州(#55) gold=248962
+538	port	杭州(#54) gold=248962
+543	event	E249
+555	port	泉州(#55) gold=107831
+561	port	杭州(#54) gold=202186
+573	port	泉州(#55) gold=90209
+577	port	澳門(#56) gold=89749
+583	port	泉州(#55) gold=155371
+587	port	杭州(#54) gold=155371
+593	port	泉州(#55) gold=182879
+597	port	澳門(#56) gold=182879
+603	port	泉州(#55) gold=276777
+607	port	杭州(#54) gold=281761
+619	port	泉州(#55) gold=155875
+623	port	澳門(#56) gold=155875
+638	port	馬尼拉(#49) gold=245657
+638	event	E154
+638	event	E27
+653	event	E7
+661	port	澳門(#56) gold=244321
+669	event	E28
+675	event	E6
+675	item	#188
+684	event	E125
+690	port	泉州(#55) gold=234057
+690	event	E126
+695	port	杭州(#54) gold=282337
+695	event	E127
+695	item	#94
+695	event	E222
+695	item	#179
+695	event	E261
+695	item	#160
+699	port	京城(#57) gold=233847
+705	proof	#197
+718	port	杭州(#54) gold=308403
+723	port	泉州(#55) gold=328109
+727	port	澳門(#56) gold=328109
+727	phase	P3 gold=328109
+732	port	馬尼拉(#49) gold=438544
+744	port	馬納多(#93) gold=427748
+750	port	德爾納特(#52) gold=402720
+751	event	E264
+762	port	安勃那(#53) gold=345190
+772	port	馬加撒(#83) gold=284323
+776	port	漢傑魯馬辰(#82) gold=267776
+781	event	E163
+797	port	汶萊(#48) gold=259396
+808	port	麻六甲(#47) gold=225836
+808	event	E94
+808	event	E164
+808	item	#168
+808	event	E169
+808	item	#185
+808	event	E217
+808	event	E95
+816	war	#15
+836	port	雅加達(#50) gold=264667
+846	port	巴鄰旁(#51) gold=255809
+854	port	麻六甲(#47) gold=261697
+865	port	阿鎮(#80) gold=61418
+872	port	麻六甲(#47) gold=74311
+885	event	E136
+885	port	吉阿丁(#81) gold=83291
+908	port	麻六甲(#47) gold=13808
+957	port	汶萊(#48) gold=39089
+973	port	麻六甲(#47) gold=106306
+1005	port	阿鎮(#80) gold=129534
+1013	port	麻六甲(#47) gold=136717
+1027	port	汶萊(#48) gold=136717
+1038	port	麻六甲(#47) gold=141290
+1038	event	E229
+1049	port	汶萊(#48) gold=172026
+1054	port	吉阿丁(#81) gold=247548
+1054	event	E230
+1054	item	#178
+1054	event	E259
+1054	item	#159
+1055	event	E134
+1067	port	汶萊(#48) gold=253565
+1078	port	馬納多(#93) gold=319257
+1085	proof	#196
+1085	phase	P4 gold=336095
+1094	port	馬加撒(#83) gold=336095
+1098	port	漢傑魯馬辰(#82) gold=374839
+1104	port	麻六甲(#47) gold=374839
+1108	port	阿鎮(#80) gold=392876
+1117	port	錫蘭(#44) gold=431051
+1120	port	卡利亥特(#42) gold=449567
+1120	event	E211
+1120	event	E224
+1120	event	E118
+1120	item	#184
+1121	event	E106
+1136	item	#117
+1137	port	索哥德拉(#76) gold=504563
+1137	phase	P5 gold=504563
+1144	port	摩加迪休(#37) gold=501921
+1145	event	E156
+1147	port	蒙巴薩(#75) gold=481591
+1154	port	馬達加斯加(#74) gold=508662
+1163	event	E76
+1163	port	索法拉(#34) gold=498274
+1163	item	#166
+1177	port	開普敦(#35) gold=495629
+1190	war	#12
+1190	port	盧安達(#33) gold=485579
+1204	port	聖多美(#73) gold=472721
+1215	port	聖喬治(#29) gold=466435
+1241	port	希拉雷奧湟(#72) gold=463285
+1253	port	綠角(#32) gold=438005
+1262	port	希拉雷奧湟(#72) gold=403654
+1270	port	聖多美(#73) gold=403042
+1272	war	#11
+1289	peace	#15
+1291	port	盧安達(#33) gold=408967
+1303	port	聖多美(#73) gold=414110
+1311	port	聖喬治(#29) gold=409402
+1329	port	希拉雷奧湟(#72) gold=323470
+1332	event	E189
+1371	port	聖喬治(#29) gold=128825
+1371	event	E190
+1371	event	E191
+1404	peace	#12
+1430	event	E242
+1439	port	希拉雷奧湟(#72) gold=54962
+1454	port	綠角(#32) gold=56524
+1463	force	#11
+1463	peace	#11
+1498	port	拉斯帕馬斯(#31) gold=79415
+1504	port	塞爾維亞(#13) gold=77999
+1504	event	E192
+1504	event	E193
+1504	event	E195
+1516	port	拉斯帕馬斯(#31) gold=71545
+1521	port	綠角(#32) gold=75104
+1526	port	希拉雷奧湟(#72) gold=27548
+1536	port	聖喬治(#29) gold=54034
+1537	event	E196
+1537	item	#165
+1537	event	E99
+1537	item	#202
+1537	event	E209
+1537	event	E107
+1537	event	E117
+1537	item	#176
+1541	port	聖多美(#73) gold=81673
+1554	port	盧安達(#33) gold=82374
+1564	port	聖多美(#73) gold=69320
+1569	port	聖喬治(#29) gold=141294
+1576	port	聖多美(#73) gold=87296
+1580	event	E124
+1587	port	盧安達(#33) gold=70905
+1617	port	開普敦(#35) gold=102848
+1627	port	索法拉(#34) gold=134960
+1627	event	E221
+1627	item	#183
+1634	event	E257
+1634	item	#157
+1648	port	開普敦(#35) gold=137452
+1656	port	盧安達(#33) gold=131041
+1661	port	聖多美(#73) gold=119775
+1664	port	聖喬治(#29) gold=169356
+1673	port	希拉雷奧湟(#72) gold=220023
+1676	proof	#194
+1676	phase	P6 gold=239096
+1681	port	綠角(#32) gold=239096
+1701	port	拉斯帕馬斯(#31) gold=277562
+1714	port	休達(#12) gold=276899
+1719	port	阿爾及爾(#27) gold=275909
+1724	port	的黎波里(#26) gold=275147
+1737	event	E35
+1737	event	E133
+1737	port	亞力山卓(#25) gold=275783
+1737	event	E253
+1737	event	E254
+1737	item	#175
+1737	event	E108
+1737	event	E203
+1737	event	E31
+1737	war	#9
+1745	event	E12
+1745	item	#182
+1751	event	E256
+1751	item	#156
+1760	port	的黎波里(#26) gold=270304
+1762	proof	#193
+1762	phase	P7 gold=269030
+1773	port	休達(#12) gold=269788
+1777	port	里斯本(#11) gold=268836
+1777	event	E204
+1777	event	E145
+1777	event	E146
+1790	event	E132
+1790	port	南特(#4) gold=268538
+1804	port	布魯日(#3) gold=148559
+1823	port	哥本哈根(#9) gold=146344
+1827	port	斯德哥爾摩(#7) gold=146569
+1831	port	盧比克(#6) gold=146273
+1837	port	哥本哈根(#9) gold=55915
+1851	port	阿姆斯特丹(#2) gold=50888
+1859	port	倫敦(#0) gold=50698
+1862	war	#5
+1876	port	南特(#4) gold=47582
+1885	port	布魯日(#3) gold=28252
+1895	port	盧比克(#6) gold=74167
+1908	port	布魯日(#3) gold=27310
+1918	port	南特(#4) gold=70188
+1929	port	布魯日(#3) gold=60863
+1945	port	盧比克(#6) gold=83444
+1967	port	倫敦(#0) gold=79717
+1967	event	E236
+1978	port	布魯日(#3) gold=85417
+1999	port	南特(#4) gold=112693
+2011	port	布魯日(#3) gold=142336
+2038	port	哥本哈根(#9) gold=131509
+2038	event	E170
+2043	port	漢堡(#5) gold=129783
+2043	event	E171
+2047	event	E237
+2051	port	阿姆斯特丹(#2) gold=127101
+2051	event	E173
+2060	port	漢堡(#5) gold=46427
+2068	port	哥本哈根(#9) gold=50693
+2075	event	E32
+2078	port	斯德哥爾摩(#7) gold=50091
+2078	event	E175
+2080	port	哥本哈根(#9) gold=49337
+2085	port	阿姆斯特丹(#2) gold=49191
+2089	port	倫敦(#0) gold=48817
+2089	event	E177
+2099	event	E96
+2099	port	漢堡(#5) gold=58975
+2099	event	E179
+2099	item	#162
+2107	port	布魯日(#3) gold=58253
+2111	port	倫敦(#0) gold=52992
+2111	event	E205
+2111	event	E115
+2111	item	#174
+2112	port	布魯日(#3) gold=52914
+2121	port	漢堡(#5) gold=41354
+2134	port	哥本哈根(#9) gold=79856
+2146	port	阿姆斯特丹(#2) gold=76878
+2152	port	布魯日(#3) gold=28271
+2160	port	南特(#4) gold=125179
+2180	port	阿姆斯特丹(#2) gold=169251
+2187	port	漢堡(#5) gold=60064
+2197	port	哥本哈根(#9) gold=106214
+2205	port	漢堡(#5) gold=105602
+2207	event	E123
+2210	port	阿姆斯特丹(#2) gold=45030
+2219	port	哥本哈根(#9) gold=71274
+2221	peace	#5
+2222	port	斯德哥爾摩(#7) gold=87762
+2226	event	E218
+2230	port	哥本哈根(#9) gold=82047
+2239	port	漢堡(#5) gold=80051
+2239	event	E219
+2239	item	#181
+2239	event	E255
+2239	item	#155
+2251	port	布利斯特(#1) gold=80953
+2255	proof	#192
+2255	phase	P8 gold=79857
+2267	port	布魯日(#3) gold=79057
+2273	port	漢堡(#5) gold=68617
+2276	port	阿姆斯特丹(#2) gold=96488
+2280	port	布魯日(#3) gold=127408
+2286	port	漢堡(#5) gold=227290
+2319	port	阿姆斯特丹(#2) gold=237713
+2324	port	布魯日(#3) gold=269319
+2330	port	漢堡(#5) gold=310309
+2333	port	阿姆斯特丹(#2) gold=321545
+2341	port	布魯日(#3) gold=198526
+2347	port	漢堡(#5) gold=209966
+2350	port	阿姆斯特丹(#2) gold=277231
+2354	port	布魯日(#3) gold=286784
+2360	port	漢堡(#5) gold=324593
+2363	port	阿姆斯特丹(#2) gold=348909
+2371	port	布魯日(#3) gold=231805
+2377	port	漢堡(#5) gold=275286
+2380	port	阿姆斯特丹(#2) gold=276071
+2385	port	布魯日(#3) gold=281222
+2391	port	漢堡(#5) gold=315723
+2394	port	阿姆斯特丹(#2) gold=342599
+2401	port	布魯日(#3) gold=214461
+2408	port	漢堡(#5) gold=250346
+2410	port	阿姆斯特丹(#2) gold=274542
+2415	port	布魯日(#3) gold=282224
+2421	port	漢堡(#5) gold=311471
+2423	port	阿姆斯特丹(#2) gold=311093
+2432	port	布魯日(#3) gold=216182
+2438	port	漢堡(#5) gold=249469
+2440	port	阿姆斯特丹(#2) gold=262501
+2443	port	布魯日(#3) gold=247381
+2449	port	漢堡(#5) gold=321189
+2451	port	阿姆斯特丹(#2) gold=321762
+2453	port	布魯日(#3) gold=321674
+2459	port	漢堡(#5) gold=367155
+2461	port	阿姆斯特丹(#2) gold=388497
+2465	port	布魯日(#3) gold=411558
+2470	port	漢堡(#5) gold=411306
+2472	port	阿姆斯特丹(#2) gold=415542
+2475	port	布魯日(#3) gold=454752
+2481	port	漢堡(#5) gold=481628
+2483	port	阿姆斯特丹(#2) gold=518334
+2486	port	布魯日(#3) gold=535781
+2491	port	漢堡(#5) gold=535605
+2493	port	阿姆斯特丹(#2) gold=564757
+2495	port	布魯日(#3) gold=566028
+2501	port	漢堡(#5) gold=581063
+2503	port	阿姆斯特丹(#2) gold=610171
+2506	port	布魯日(#3) gold=630764
+2511	port	漢堡(#5) gold=630600
+2513	port	阿姆斯特丹(#2) gold=637316
+2515	port	布魯日(#3) gold=637226
+2521	port	漢堡(#5) gold=682389
+2524	port	阿姆斯特丹(#2) gold=710445
+2527	port	布魯日(#3) gold=727175
+2532	port	漢堡(#5) gold=754851
+2534	port	阿姆斯特丹(#2) gold=754511
+2537	port	布魯日(#3) gold=789157
+2542	port	漢堡(#5) gold=788981
+2544	port	阿姆斯特丹(#2) gold=795516
+2546	port	布魯日(#3) gold=795430
+2552	port	漢堡(#5) gold=838019
+2554	port	阿姆斯特丹(#2) gold=875934
+2556	port	布魯日(#3) gold=847177
+2561	port	漢堡(#5) gold=848358
+2563	port	阿姆斯特丹(#2) gold=903115
+2565	port	布魯日(#3) gold=903031
+2570	port	漢堡(#5) gold=952526
+2572	port	阿姆斯特丹(#2) gold=975062
+2575	port	布魯日(#3) gold=988124
+2579	port	漢堡(#5) gold=1008521
+2582	port	阿姆斯特丹(#2) gold=1034332
+2585	port	布魯日(#3) gold=1057896
+2588	port	漢堡(#5) gold=1059445
+2591	port	阿姆斯特丹(#2) gold=1062020
+2592	port	布魯日(#3) gold=1061844
+2597	port	漢堡(#5) gold=1111597
+2599	port	阿姆斯特丹(#2) gold=1144760
+2602	port	布魯日(#3) gold=1158738
+2607	port	漢堡(#5) gold=1193304
+2609	port	阿姆斯特丹(#2) gold=1205200
+2612	port	布魯日(#3) gold=1214152
+2616	port	漢堡(#5) gold=1236359
+2619	port	阿姆斯特丹(#2) gold=1242001
+2622	port	布魯日(#3) gold=1274811
+2626	port	漢堡(#5) gold=1281606
+2628	port	阿姆斯特丹(#2) gold=1292080
+2630	port	布魯日(#3) gold=1291990
+2635	port	漢堡(#5) gold=1338996
+2637	port	阿姆斯特丹(#2) gold=1377436
+2640	port	布魯日(#3) gold=1342363
+2645	port	漢堡(#5) gold=1422846
+2647	port	阿姆斯特丹(#2) gold=1429692
+2650	port	布魯日(#3) gold=1448846
+2655	port	漢堡(#5) gold=1481150
+2657	port	阿姆斯特丹(#2) gold=1492579
+2660	port	布魯日(#3) gold=1535704
+2663	port	漢堡(#5) gold=1535524
+2666	port	阿姆斯特丹(#2) gold=1562787
+2669	port	布魯日(#3) gold=1584560
+2672	port	漢堡(#5) gold=1584396
+2675	port	阿姆斯特丹(#2) gold=1610161
+2677	port	布魯日(#3) gold=1629529
+2681	port	漢堡(#5) gold=1629451
+2683	port	阿姆斯特丹(#2) gold=1653674
+2686	port	布魯日(#3) gold=1672642
+2690	port	漢堡(#5) gold=1694030
+2693	port	阿姆斯特丹(#2) gold=1733039
+2696	port	布魯日(#3) gold=1735864
+2699	port	漢堡(#5) gold=1735696
+2699	event	E142
+2703	port	阿姆斯特丹(#2) gold=1760488
+2704	port	布魯日(#3) gold=1760316
+2709	port	漢堡(#5) gold=1812162
+2711	port	阿姆斯特丹(#2) gold=1839243
+2714	port	布魯日(#3) gold=1848285
+2719	port	漢堡(#5) gold=1863362
+2721	port	阿姆斯特丹(#2) gold=1873776
+2723	port	布魯日(#3) gold=1873690
+2728	port	漢堡(#5) gold=1915999
+2730	port	阿姆斯特丹(#2) gold=1930206
+2733	port	布魯日(#3) gold=1945319
+2737	port	漢堡(#5) gold=1997137
+2738	port	阿姆斯特丹(#2) gold=1996883
+2741	port	布魯日(#3) gold=2032054
+2752	port	里斯本(#11) gold=2061774
+2759	port	拉斯帕馬斯(#31) gold=2060620
+2765	port	綠角(#32) gold=2060198
+2800	event	E78
+2800	port	卡恩內(#71) gold=2076229
+2837	port	聖約翰(#63) gold=2076187
+2841	port	聖多明尼加(#62) gold=2072949
+2851	port	牙買加(#64) gold=2071305
+2859	port	哈瓦那(#61) gold=2072224
+2869	war	#18
+2878	port	卡恩內(#71) gold=2070456
+2932	port	馬拉開波(#68) gold=2069177
+2957	port	聖約翰(#63) gold=2066391
+3009	port	馬拉開波(#68) gold=1980026
+3019	port	聖多明尼加(#62) gold=1991730
+3050	port	牙買加(#64) gold=1844824
+3057	war	#19
+3070	event	E180
+3077	port	波多韋羅(#67) gold=1753721
+3097	port	特盧希優(#70) gold=1669427
+3116	port	美利達(#66) gold=1562765
+3123	event	E29
+3130	event	E8
+3134	port	哈瓦那(#61) gold=1464551
+3161	port	牙買加(#64) gold=1372438
+3166	port	聖多明尼加(#62) gold=1363272
+3171	port	馬拉開波(#68) gold=1371648
+3190	port	牙買加(#64) gold=1274170
+3210	port	哈瓦那(#61) gold=1313016
+3221	force	#18
+3221	peace	#18
+3223	port	美利達(#66) gold=1333015
+3236	event	E97
+3236	port	委拉克路斯(#65) gold=1388494
+3251	port	美利達(#66) gold=1387364
+3265	port	委拉克路斯(#65) gold=1379406
+3278	force	#19
+3278	peace	#19
+3285	port	美利達(#66) gold=1199703
+3288	port	委拉克路斯(#65) gold=1150763
+3289	event	E181
+3292	port	美利達(#66) gold=1259448
+3295	port	特盧希優(#70) gold=1266335
+3299	port	波多韋羅(#67) gold=1293115
+3299	event	E34
+3299	event	E88
+3299	event	E159
+3299	event	E89
+3299	event	E161
+3299	item	#180
+3299	event	E90
+3299	event	E183
+3303	port	馬拉開波(#68) gold=1335609
+3308	port	聖多明尼加(#62) gold=1316248
+3310	port	聖約翰(#63) gold=1470355
+3310	event	E185
+3313	port	聖多明尼加(#62) gold=1504518
+3316	port	牙買加(#64) gold=1587008
+3323	port	哈瓦那(#61) gold=1598287
+3327	port	美利達(#66) gold=1634907
+3330	port	委拉克路斯(#65) gold=1615991
+3330	event	E187
+3330	item	#173
+3330	event	E216
+3330	event	E121
+3330	item	#187
+3331	event	E263
+3331	item	#161
+3333	port	美利達(#66) gold=1697675
+3344	proof	#198
+3344	phase	P9 gold=1736510
+3346	port	委拉克路斯(#65) gold=1736510
+3383	port	聖多明尼加(#62) gold=1743076
+3389	port	卡恩內(#71) gold=1740564
+3397	port	伯南布哥(#69) gold=1740014
+3421	port	綠角(#32) gold=1743343
+3423	port	希拉雷奧湟(#72) gold=1739209
+3429	port	聖喬治(#29) gold=1738913
+3429	event	E142
+3431	port	聖多美(#73) gold=1738123
+3438	port	盧安達(#33) gold=1740648
+3457	port	開普敦(#35) gold=1739434
+3466	port	索法拉(#34) gold=1742969
+3469	port	莫三比克(#36) gold=1741873
+3475	port	摩加迪休(#37) gold=1741367
+3480	port	索哥德拉(#76) gold=1740329
+3491	port	巴斯拉(#38) gold=1739489
+3491	event	E210
+3491	event	E225
+3491	event	E109
+3503	port	馬斯喀特(#40) gold=1779462
+3522	port	喀拉蚩(#77) gold=1777376
+3537	port	卡利亥特(#42) gold=1816201
+3537	event	E226
+3553	port	巴斯拉(#38) gold=1814889
+3553	event	E228
+3553	item	#177
+3553	event	E258
+3553	item	#158
+3565	port	馬斯喀特(#40) gold=1848830
+3583	port	喀拉蚩(#77) gold=1846778
+3599	port	卡利亥特(#42) gold=1848329
+3608	port	錫蘭(#44) gold=1846967
+3612	port	馬斯利巴丹(#79) gold=1846195
+3612	proof	#195
+3613	event	E113
+3617	port	馬德拉斯(#78) gold=1845773
+3629	port	馬斯喀特(#40) gold=1847494
+3634	event	E114
+3634	port	巴斯拉(#38) gold=1845400
