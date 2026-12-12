@@ -1,0 +1,119 @@
+// Validate the planner in the real Core: title -> Li Huamei opening (TrialPolicy) -> at sea after leaving Hangzhou,
+// then sail to a target port either with our planner (optimal manual heading + legal best sail angle) or with the
+// existing bot SeaNavigator. Compare actual ticks with the planner's prediction.
+using Huamei;
+using Uw4.Bot.Harness;
+using Uw4.Bot.Nav;
+using Uw4.Bot.Video;
+using Uw4.Core.Flow;
+using Uw4.Core.Sailing;
+using Uw4.Core.Time;
+using Uw4.Data;
+
+string root = args[0]; int target = int.Parse(args[1]); string mode = args[2];   // mode: plan | nav
+uint seed = args.Length > 3 ? uint.Parse(args[3]) : 20261124;
+var data = BotSession.GameData.Load(root);
+var s = HeadlessVideo.StartAtTitle(data, seed);
+var bs = BotSession.Attach(s, data, "validate");
+var log = new List<string>();
+var policy = new TrialPolicy(bs, 3, log);
+var driver = new TrialDriver(s, new SessionExecutor(s), signEveryStep: false);
+var W = s.World;
+SailingRules sail = bs.Queries.For(W).Sailing;
+var shipsR = bs.Queries.For(W).Ships;
+var planner = new Planner(SailTables.Load(data.DataDir), sail);
+
+// 1) let the trial policy play until we are at sea
+for (int g = 0; g < 20000 && s.Screen.TopScreen != ScreenId.OceanSceneView; g++)
+{ var op = policy.Next(); var r = driver.Execute(op); policy.Observe(op, r.Ok, r.Reason); }
+var fleet = W.Fleets[W.PlayerFleetId];
+Console.WriteLine($"at sea: tick {W.WorldTick} day {bs.ElapsedDays} pos ({fleet.PosX},{fleet.PosY})");
+using var tdoc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(data.DataDir, "town_statics.json")));
+var tel = tdoc.RootElement.EnumerateArray().First(e => e.GetProperty("id").GetInt32() == target);
+string targetName = tel.GetProperty("name").GetString()!;
+int teX = tel.GetProperty("sea_entry_x").GetInt32(), teY = tel.GetProperty("sea_entry_y").GetInt32();
+
+Ship flag = W.Ships[fleet.ShipInstanceIds[0]];
+var fleetShips = fleet.ShipInstanceIds.Where(id => id != 208).Select(id => W.Ships[id]).ToList();
+planner.SetShip(shipsR.SailPower(flag), shipsR.RequiredCrew(flag), flag.SailorCount, fleetShips.Any(x => x.SpecialFlags == 0), fleetShips.Any(x => x.SpecialFlags == 7));
+int layer = Calendar.At(W.WorldTick).MonthIndex <= 5 ? 0 : 1;
+int goal = planner.Snap(teX, teY);
+int start = planner.Snap(fleet.PosX, fleet.PosY);
+var (dist0, _) = planner.Run(layer, start, W.WindAngleOffset, W.WindGustFlag, goal);
+Console.WriteLine($"ship type {flag.ShipTypeId} rig {string.Join(",", flag.SailConfig)} power F{planner.P.Front} M{planner.P.Main} Mz{planner.P.Mizzen} L{planner.P.Lateen} crew {flag.SailorCount}/{shipsR.RequiredCrew(flag)} maxTurn {sail.MaxTurn()} wind off {W.WindAngleOffset} gust {W.WindGustFlag}");
+Console.WriteLine($"PREDICTED ticks to {targetName}: {dist0[goal]:F0}");
+
+var nav = new SeaNavigator(bs, bs.Queries, log);
+if (mode == "nav") nav.SetDestination(SeaDestination.Town(W, target, "validate"));
+uint t0 = W.WorldTick; int steps = 0, replans = 0, sailPress = 0;
+List<int>? path = null; int lastPlanTick = -1; long lastFine = -1; uint lastFineTick = 0; int stuck = 0, unstick = 0;
+const string GOAL = "驗證航線";
+while (steps++ < 200000)
+{
+    var scr = s.Screen; var p = s.Pending;
+    if (!bs.AtSea && scr.TownInfo?.TownId == target) break;
+    TrialOp op;
+    if (p?.Kind == PendingKind.YesNo)
+    {
+        string text = p.Text ?? data.Messages.Text(p.MsgId) ?? scr.YesNo?.Text ?? "";
+        bool yes = text.Contains("停靠") ? text.Contains(targetName) : UiDriver.DefaultYesNo(new YesNoAsk(p.MsgId, text, scr.BaseScreen));
+        op = new TrialOp(TrialOpKind.YesNo, null, yes, GOAL, text, "test");
+    }
+    else if (scr.Dialogs.Count > 0) op = new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test");
+    else if (scr.TopScreen == ScreenId.OceanSceneView && mode == "nav")
+    {
+        var a = nav.NextAction();
+        op = new TrialOp(a is SailStep ? TrialOpKind.SeaStep : TrialOpKind.Submit, a, false, GOAL, "nav", "test", Sea: a is SailStep);
+    }
+    else if (scr.TopScreen == ScreenId.OceanSceneView && sail.IsHalfSail)
+        op = new TrialOp(TrialOpKind.Submit, new ToggleHalfSail(false), false, GOAL, "full sail", "test");
+    else if (scr.TopScreen == ScreenId.OceanSceneView && unstick > 0)
+    { unstick--; op = new TrialOp(TrialOpKind.SeaStep, new SailStep(1), false, GOAL, "unstick", "test", Sea: true); if (unstick == 0) path = null; }
+    else if (scr.TopScreen == ScreenId.OceanSceneView)
+    {
+        var fm = W.MobileShips[fleet.MobileShipIds[0]]; long fine = (long)fm.FinePosX * 100000 + fm.FinePosY;
+        if (W.WorldTick != lastFineTick)
+        {
+            if (fine == lastFine) { if (++stuck >= 2) { unstick = 4; stuck = 0; continue; } } else stuck = 0;
+            lastFine = fine; lastFineTick = W.WorldTick;
+        }
+        int fx = fleet.PosX, fy = fleet.PosY; int here = (fy / Planner.TP) * Planner.TW + fx / Planner.TP;
+        int idx = path?.IndexOf(here) ?? -1;
+        if (path == null || (idx < 0 && path.Select(t => Math.Abs(t % Planner.TW - fx / Planner.TP) + Math.Abs(t / Planner.TW - fy / Planner.TP)).Min() > 3) || (int)W.WorldTick - lastPlanTick > 48)
+        {
+            int lay = Calendar.At(W.WorldTick).MonthIndex <= 5 ? 0 : 1;
+            var (_, prev) = planner.Run(lay, planner.Snap(fx, fy), W.WindAngleOffset, W.WindGustFlag, goal);
+            path = new List<int>(); for (int v = goal; v >= 0; v = prev[v]) path.Add(v); path.Reverse();
+            replans++; lastPlanTick = (int)W.WorldTick; idx = 0;
+        }
+        if (idx < 0)
+        {   // nearest path node
+            int bi = 0, bd = int.MaxValue;
+            for (int k = 0; k < path.Count; k++) { int d = Math.Abs(path[k] % Planner.TW - fx / Planner.TP) + Math.Abs(path[k] / Planner.TW - fy / Planner.TP); if (d < bd) { bd = d; bi = k; } }
+            idx = bi;
+        }
+        int wp = path[Math.Min(idx + 2, path.Count - 1)];
+        int heading = sail.DirectionTo(fx, fy, (wp % Planner.TW) * Planner.TP + 8, (wp / Planner.TW) * Planner.TP + 8);
+        // sail angle: best legal for the CURRENT heading
+        var sea = sail.ConditionsAt(fx, fy);
+        int cur = sail.FlagshipHeading;
+        var (bsa, _) = planner.BestSail(cur, sea.WindAngle, sea.WindSpeed);
+        int curSa = (sbyte)W.PlayerFleetSailAngle, want = (sbyte)(byte)bsa;
+        if (Math.Abs(want - curSa) >= 4 && sailPress < 40)
+        {
+            op = new TrialOp(TrialOpKind.Submit, new TurnSail(want > curSa ? 4 : -4), false, GOAL, "sail", "test");
+            sailPress++;
+        }
+        else { op = new TrialOp(TrialOpKind.SeaStep, new SailStep(1, heading), false, GOAL, "sail", "test", Sea: true); sailPress = 0; }
+    }
+    else
+    {   // town / other screens on the way: let the trial policy handle (e.g. supply prompts) - log it
+        Console.WriteLine($"unexpected screen {scr.TopScreen} pending {p?.Kind} at tick {W.WorldTick}");
+        break;
+    }
+    if (steps % 200 == 0 || (W.WorldTick - t0) % 24 == 0 && op.Kind == TrialOpKind.SeaStep && steps < 3000)
+        Console.WriteLine($"  t{W.WorldTick - t0} pos ({fleet.PosX},{fleet.PosY}) head {sail.FlagshipHeading} sa {(sbyte)W.PlayerFleetSailAngle} speed {sail.LastSpeed} top {s.Screen.TopScreen} op {op.Kind} {op.Action} pend {p?.Kind}");
+    var rr = driver.Execute(op);
+    if (!rr.Ok && op.Action is TurnSail) sailPress = 99;
+}
+Console.WriteLine($"{mode}: arrived={(!bs.AtSea && s.Screen.TownInfo?.TownId == target)} ACTUAL ticks {W.WorldTick - t0} ({(W.WorldTick - t0) / 48.0:F1} d) steps {steps} replans {replans} town {s.Screen.TownInfo?.TownId}");
