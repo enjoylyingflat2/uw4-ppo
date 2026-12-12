@@ -41,6 +41,44 @@ if (mode == "inf")
     File.WriteAllLines("D:/UW4_PPO/huamei/notes/influence_day0.txt", L);
     Console.WriteLine("wrote influence_day0.txt"); return;
 }
+if (mode == "trade")
+{
+    for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
+    { var op0 = policy.Next(); var r0 = driver.Execute(op0); policy.Observe(op0, r0.Ok, r0.Reason); }
+    var rbk = bs.Queries.For(W);
+    var L = new List<string> { "town\tslot\tcid\tname\tgrade\tbuy\tstock\tsupply\tbestSellTown\tbestSell\tratio\tsellTowns>2x" };
+    using var cj = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(data.DataDir, "commodities.json")));
+    var cname = new Dictionary<int, string>();
+    foreach (var e in (cj.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array ? cj.RootElement : cj.RootElement.EnumerateObject().First().Value).EnumerateArray())
+        cname[e.GetProperty("id").GetInt32()] = e.GetProperty("name").GetString()!;
+    for (int t = 0; t < 97; t++)
+        for (int sl = 0; sl < 5; sl++)
+        {
+            int cid = rbk.Specialty.GetSpecialtyCommodity(t, sl, true);
+            int gr = rbk.Specialty.GetSpecialtyGrade(t, sl);
+            if (cid == 106 || cid < 0 || gr >= 5) continue;
+            uint buy = rbk.Prices.GetBuyPrice(t, cid, gr);
+            int bestT = -1; uint best = 0; int n2 = 0;
+            for (int u = 0; u < 97; u++)
+            {
+                if (u == t) continue;
+                uint sp = rbk.Prices.GetSellPrice(u, cid, gr);
+                if (sp > best) { best = sp; bestT = u; }
+                if (sp > 2 * buy) n2++;
+            }
+            var ts = W.Towns[t].SpecialtySlots[sl];
+            int supply = W.TownStatics[t].SpecialtySlots[sl].BaseSupply * (W.Towns[t].EconomyDev / 50 + 100) / 100;
+            L.Add($"{t}\t{sl}\t{cid}\t{cname.GetValueOrDefault(cid, "?")}\t{gr}\t{buy}\t{ts.Stock}\t{supply}\t{bestT}\t{best}\t{(double)best / Math.Max(1, buy):F2}\t{n2}");
+        }
+    File.WriteAllLines("D:/UW4_PPO/huamei/notes/trade_day0.tsv", L);
+    var S = new List<string>();
+    foreach (var (cid, gr) in new[] { (60, 4), (61, 4), (0, 0) }.Take(0)) { }
+    var items = L.Skip(1).Select(l => l.Split('\t')).Select(a => (cid: int.Parse(a[2]), gr: int.Parse(a[4]), name: a[3])).Distinct().ToList();
+    S.Add("cid\tgrade\tname\t" + string.Join("\t", Enumerable.Range(0, 97).Select(u => $"T{u}")));
+    foreach (var it in items) S.Add($"{it.cid}\t{it.gr}\t{it.name}\t" + string.Join("\t", Enumerable.Range(0, 97).Select(u => rbk.Prices.GetSellPrice(u, it.cid, it.gr))));
+    File.WriteAllLines("D:/UW4_PPO/huamei/notes/trade_sell_day0.tsv", S);
+    Console.WriteLine($"wrote trade_day0.tsv {L.Count - 1} rows"); return;
+}
 if (mode == "yard")
 {
     for (int g = 0; g < 20000 && !(s.Screen.TopScreen == ScreenId.TownSceneView && s.Screen.Dialogs.Count == 0 && s.Screen.Event == null && (s.Screen.TownInfo?.TownId ?? -1) >= 0); g++)
