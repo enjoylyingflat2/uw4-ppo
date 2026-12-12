@@ -158,6 +158,7 @@ public sealed class NavalBattleController
         bool enemyFlagAlive = enemies.Any(e => e.MobileSlot % 5 == 0);
         BattleShipView enemyFlag0 = enemies.OrderBy(e => e.ShipSlot).First();
         BattleShipView? trueEnemyFlag = enemies.FirstOrDefault(e => e.MobileSlot % 5 == 0);
+        bool loneSaeki = SaekiFight && enemies.Count == 1 && trueEnemyFlag?.FleetId == 4;
         // Phase 4.1b/e 連射砲 #5 放風箏壓制：旗艦裝 #5 連射砲（射程 98、威力 5）且 ≥ 3 砲台、全隊 ≥ 3 艘 #5、敵無具威脅長程重砲（威力 ≥ 4）、我旗艦耐久 ≥ 60% →
         // 繞 84 像素專打敵旗艦，敵短砲（射程 70）打不到、雜魚 #1 曲射砲（威力 2）打不穿裝甲，3～4 發轟沉敵旗艦直接勝利（Core c523916）。
         bool kiteDominant = !Phase41Flags.NoRapidKite && !Phase40Flags.NoKite && HullRatio(me) >= 0.6
@@ -344,6 +345,7 @@ public sealed class NavalBattleController
                 heading = toward;
             }
             else if (StationFight && !PureRapidKite && kiteSnipe && wipeEscort == null && !captureCharge
+                     && !(loneSaeki && HullRatio(target) < 0.25)
                      && StationHeading(sail, w, me, mine, trueEnemyFlag!, enemies, out PlayerAction? anchorAct) is int sth)
             {
                 if (anchorAct != null) return anchorAct;
@@ -370,12 +372,13 @@ public sealed class NavalBattleController
                 BattleShipView? threat = null;
                 if (!Phase40Flags.NoKite && CannonRange(me.ShipSlot) >= 98 && (kiteSnipe || CannonRange(target.ShipSlot) < 90))
                 {
-                    orbit = kiteSnipe
+                    orbit = loneSaeki && kiteSnipe ? (HullRatio(target) < 0.25 ? 62 : GunRange(w, target) + 6) : kiteSnipe
                         ? (PureRapidKite && enemies.Count == 1 && HullRatio(target) < 0.25 ? Math.Min(KiteOrbitDist, 62) : KiteOrbitDist)
                         : 80;
                     _bs.P40.Add("kite.steps");
                     if (kiteSnipe)
-                        threat = enemies.Where(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY) < KiteThreatDist)
+                        threat = enemies.Where(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY) <
+                                (loneSaeki && HullRatio(target) < 0.25 ? 50 : KiteThreatDist))
                             .OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).FirstOrDefault();
                 }
                 heading = threat != null
@@ -449,6 +452,8 @@ public sealed class NavalBattleController
 
     /// <summary>NAVAL_FIX (set by the runner for P2, Saeki): shoot a still heavy-gun stack from anchor (StationHeading).</summary>
     public bool StationFight { get; set; }
+
+    public bool SaekiFight { get; set; }
 
     private double Engage => PureRapidKite ? SpeedrunFlags.P8Engage : 1.8;
 
