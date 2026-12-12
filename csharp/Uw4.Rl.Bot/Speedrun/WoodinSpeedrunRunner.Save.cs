@@ -39,23 +39,93 @@ public sealed partial class WoodinSpeedrunRunner
             _saveStartGold = _bs.Gold;
             _saveLoop = BestSaveLoop(out double rate);
             _log.Add($"[SAVE] d{_bs.ElapsedDays} start gold={_bs.Gold:N0} target={SpeedrunFlags.SaveGold:N0} loop={string.Join("->", _saveLoop.Select(_bs.TownName))} est={rate:F0}/day");
+            if (_saveLoop.Length >= 2)
+                _log.Add($"[SAVE] fleet ships={_bs.ShipCount} cargo={_planner.CargoCapacity()} est+2={SaveLoopRate(_saveLoop, _planner.CargoCapacity() + 2):F0} est+5={SaveLoopRate(_saveLoop, _planner.CargoCapacity() + 5):F0} est+10={SaveLoopRate(_saveLoop, _planner.CargoCapacity() + 10):F0} est@25={SaveLoopRate(_saveLoop, 25):F0}/day rooms: {string.Join(" ", _bs.PlayerShips.Select(s => $"t{s.ShipTypeId}[{string.Join(",", s.RoomTypes)}]"))}");
         }
         long days = _bs.ElapsedDays - _saveStartDay;
-        if (_bs.Gold >= SpeedrunFlags.SaveGold || days >= SpeedrunFlags.SaveMaxDays || _saveLoop.Length < 2)
+        int i = Array.IndexOf(_saveLoop, town);
+        int next = _saveLoop.Length == 0 ? -1 : i >= 0 ? _saveLoop[(i + 1) % _saveLoop.Length] : _saveLoop.OrderBy(t => _planner.Days(town, t)).First();
+        bool yardHere = (W.Towns[town].FacilityBitmask & (1u << 2)) != 0 && !IsHostileExclusiveTown(town);
+        if ((_bs.Gold >= SpeedrunFlags.SaveGold || days >= SpeedrunFlags.SaveMaxDays || _saveLoop.Length < 2)
+            && !(_saveCargoOrig.Count > 0 && !yardHere && next >= 0 && days < SpeedrunFlags.SaveMaxDays + 60)) // trade on to a yard to restore
         {
             _saveDone = true;
             _log.Add($"[SAVE] d{_bs.ElapsedDays} end after {days} days: gold {_saveStartGold:N0} -> {_bs.Gold:N0} ({(_bs.Gold - _saveStartGold) / (double)Math.Max(1, days):F0}/day)");
-            return false;
+            if (_saveCargoOrig.Count == 0 || !yardHere || next < 0) return false;
+            if (_planner.Share(town) > 0 && _planner.HeldCargo().Count > 0)
+                orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, "save cargo: sell before restore", destinationTownId: next, reserveGold: 15000, sellOnly: true));
+            RestoreSaveCargo(town, orders);
+            orders.Add(NewOrder(town, OrderKind.Depart, $"save restored -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: true));
+            LogPort(town, "SAVE", next, orders, "cargo rooms restored");
+            return true;
         }
-        int i = Array.IndexOf(_saveLoop, town);
-        int next = i >= 0 ? _saveLoop[(i + 1) % _saveLoop.Length] : _saveLoop.OrderBy(t => _planner.Days(town, t)).First();
         int[] ahead = Enumerable.Range(0, _saveLoop.Length - (i >= 0 ? 1 : 0)).Select(k => _saveLoop[(Array.IndexOf(_saveLoop, next) + k) % _saveLoop.Length]).ToArray();
+        PlanSaveCargo(town, orders);
         if (_planner.Share(town) > 0)
             orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"save trade -> {_bs.TownName(next)}", destinationTownId: next, reserveGold: 15000) with { LoopAhead = ahead });
         orders.Add(NewOrder(town, OrderKind.Depart, $"save -> {_bs.TownName(next)}", destinationTownId: next, allowAutoSail: true));
         _port.DestOnAutoSailFail = true;
         LogPort(town, "SAVE", next, orders, $"day {days}");
         return true;
+    }
+
+    private int _saveCargoVisits;
+    private readonly Dictionary<int, byte[]> _saveCargoOrig = new(); // ship id -> layout before the first save cargo refit
+
+    /// <summary>After the saving: rooms the save cargo refit turned into cargo go back to what they were (supply, extra), so P8
+    /// keeps its range (level 1 without this: saving -48 days median, P8 after the saving +49). Rooms changed since (a rapid
+    /// refit) are left as they are.</summary>
+    private void RestoreSaveCargo(int town, List<PortOrder> orders)
+    {
+        foreach (var (sid, orig) in _saveCargoOrig)
+        {
+            if (sid >= W.Ships.Length || !_bs.PlayerFleet.ShipInstanceIds.Contains((byte)sid)) continue;
+            byte[] cabins = (byte[])W.Ships[sid].RoomTypes.Clone();
+            int changed = 0;
+            for (int k = 0; k < cabins.Length && k < orig.Length; k++)
+                if (cabins[k] == Uw4Constants.CARGO_ROOM_TYPE && orig[k] != Uw4Constants.CARGO_ROOM_TYPE) { cabins[k] = orig[k]; changed++; }
+            if (changed > 0)
+                orders.Add(NewOrder(town, OrderKind.RemodelShip, $"save cargo restore -{changed} #{sid}", targetShipId: sid, desiredCabins: cabins,
+                    desiredSails: null, desiredCannonId: null, maxDays: 12));
+        }
+        _saveCargoOrig.Clear();
+    }
+
+    /// <summary>UW4SR_SAVE_CARGO: the saving loop is cargo-bound (fleets enter it with 9-22 of 25 rooms; the loop model gives
+    /// +10-80%/day for +5 rooms), so at a yard: buy a type-7 North Sea carrack (21k, 4 cargo) when under 5 ships (level 2), and
+    /// turn extra rooms (21/22) and supply rooms above 2 per ship into cargo up to 5 per ship (the North Sea legs are 2-6 days;
+    /// the Atlantic supply refit turns cargo back into supply before the crossing). Gun and crew rooms are left alone.
+    /// At most 3 yard visits.</summary>
+    private void PlanSaveCargo(int town, List<PortOrder> orders)
+    {
+        if (SpeedrunFlags.SaveCargo == 0 || _saveCargoVisits >= 3 || (W.Towns[town].FacilityBitmask & (1u << 2)) == 0 || IsHostileExclusiveTown(town)) return;
+        bool queued = false;
+        if ((SpeedrunFlags.SaveCargo & 2) != 0 && _bs.ShipCount < 5 && _bs.Gold >= 120_000 && W.Towns[town].MilitaryDev >= 600)
+        {
+            orders.Add(NewOrder(town, OrderKind.BuyNewShip, "save cargo ship (type=7)", targetShipId: 7, reserveGold: 60_000));
+            orders.Add(NewOrder(town, OrderKind.RecruitSailors, "save cargo ship crew", allowTreatAll: true, crewFactor: 1.10));
+            orders.Add(NewOrder(town, OrderKind.CrewAlloc, "save cargo ship crew alloc", crewFactor: 1.10));
+            queued = true;
+        }
+        foreach (byte sid in _bs.PlayerFleet.ShipInstanceIds)
+        {
+            if (sid == Uw4Constants.NO_SHIP || sid >= W.Ships.Length) continue;
+            if ((SpeedrunFlags.SaveCargo & 1) == 0) break;
+            byte[] cabins = (byte[])W.Ships[sid].RoomTypes.Clone();
+            int cargo = cabins.Count(r => r == Uw4Constants.CARGO_ROOM_TYPE), supply = cabins.Count(r => r == 9), changed = 0;
+            for (int i = 0; i < cabins.Length && cargo < 5; i++)
+                if (cabins[i] is 21 or 22) { cabins[i] = Uw4Constants.CARGO_ROOM_TYPE; cargo++; changed++; }
+            for (int i = cabins.Length - 1; i >= 0 && cargo < 5 && supply > 2; i--)
+                if (cabins[i] == 9) { cabins[i] = Uw4Constants.CARGO_ROOM_TYPE; cargo++; supply--; changed++; }
+            if (changed == 0) continue;
+            if ((SpeedrunFlags.SaveCargo & 4) != 0) _saveCargoOrig.TryAdd(sid, (byte[])W.Ships[sid].RoomTypes.Clone());
+            orders.Add(NewOrder(town, OrderKind.RemodelShip, $"save cargo +{changed} #{sid}", targetShipId: sid, desiredCabins: cabins,
+                desiredSails: null, desiredCannonId: null, maxDays: 12));
+            queued = true;
+        }
+        if (!queued) return;
+        _saveCargoVisits++;
+        _log.Add($"[SAVE] d{_bs.ElapsedDays} cargo refit at {_bs.TownName(town)}: ships={_bs.ShipCount} cargo={_planner.CargoCapacity()} gold={_bs.Gold:N0}");
     }
 
     /// <summary>Best loop of up to 8 North Sea ports we hold shares in, by <see cref="SaveLoopRate"/>: every 2- and 3-port loop,
@@ -116,7 +186,7 @@ public sealed partial class WoodinSpeedrunRunner
     /// 54-57,621-642: monthly, odd/even months, quarter end); every settlement pushes the category index by clamp(value /
     /// category average, 1, 13) (SettlementRules.cs:181-212, MarketImpactRules.cs:23-61) and month start drifts it back by
     /// (|d|+9)/10 (TownEconomyRules.cs:474-491). Prices are Core's current ones scaled by the simulated index.</summary>
-    private double SaveLoopRate(int[] loop)
+    private double SaveLoopRate(int[] loop, int cap = -1)
     {
         int n = loop.Length;
         var idx = loop.ToDictionary(t => t, t => W.Towns[t].CategoryPriceIndex.Select(v => (double)v).ToArray());
@@ -146,7 +216,7 @@ public sealed partial class WoodinSpeedrunRunner
                 sold[Cat(c.Cid)] = sold.GetValueOrDefault(Cat(c.Cid)) + p;
             }
             cargo.RemoveAll(c => c.Dest == a);
-            int room = _planner.CargoCapacity() - cargo.Count;
+            int room = (cap >= 0 ? cap : _planner.CargoCapacity()) - cargo.Count;
             var offers = Enumerable.Range(0, 5)
                 .Select(s => (Slot: s, Grade: R.Specialty.GetSpecialtyGrade(a, s), Cid: R.Specialty.GetSpecialtyCommodity(a, s, true)))
                 .Where(o => o.Grade < Uw4Constants.NO_SLOT && o.Cid != Uw4Constants.NO_COMMODITY)

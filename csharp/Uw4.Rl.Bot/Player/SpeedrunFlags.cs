@@ -74,6 +74,11 @@ public static class SpeedrunFlags
 
     public static readonly int SaveMaxDays = int.TryParse(Env("UW4SR_SAVE_MAXDAYS"), out int sd) ? sd : 900;
 
+    /// <summary>UW4SR_SAVE_CARGO (cloud-exp, bits, default 0): saving visits at a yard fill every ship to 5 cargo rooms from extra
+    /// (21/22) and supply rooms above 2 (1); buy a North Sea carrack (type 7, 4 cargo + 1 extra) when under 5 ships (2); after
+    /// the saving, turn those rooms back (4).</summary>
+    public static readonly int SaveCargo = int.TryParse(Env("UW4SR_SAVE_CARGO"), out int sc) ? sc : 0;
+
     /// <summary>UW4SR_NAV_FIX=1, every phase: when a fleet marker sits on the destination port, clicking it on the route map
     /// opens the overlap menu instead of the town panel, so Core refuses the auto-sail confirm. The fix picks the town from
     /// that menu and confirms; if that still fails it points the navigator at the order's port before going manual.
