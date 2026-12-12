@@ -48,10 +48,15 @@ public sealed partial class HuameiRunner
     private long _sqzLastMonth = -1;
     private void SqueezeMonthly()
     {
-        if (SqueezeForce < 0 || _inTitle) return;
+        if (_inTitle) return;
         long m = _bs.ElapsedDays / 30;
         if (m == _sqzLastMonth) return;
         _sqzLastMonth = m;
+        {
+            var hp = W.Persons[(int)W.ProtagonistId];
+            Note($"[LV-M] d{_bs.ElapsedDays} hero sea {AbilityRules.ExpLevel(hp.SeaExp)} trade {AbilityRules.ExpLevel(hp.TradeExp)} scheme {R.Ability.GetPersonStat((int)W.ProtagonistId, 8, 19, 0)} #13 scheme {R.Ability.GetPersonStat(13, 8, 19, 0)} gold {_bs.Gold:N0}");
+        }
+        if (SqueezeForce < 0) return;
         Note($"[SQZ-M] d{_bs.ElapsedDays} {SqueezeState(SqueezeForce)} | me gold {_bs.Gold:N0} eaInf {Influence(5)}");
     }
 }

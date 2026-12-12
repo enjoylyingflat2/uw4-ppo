@@ -30,6 +30,10 @@ public enum OrderKind
     EquipItem,
     /// <summary>claude line: guild menu 3, accept the highest-reward request among kinds listed in Why ("req:0,2,7").</summary>
     AcceptRequest,
+    /// <summary>claude line (B money engine): talk to a plaza shop until the 1/10000 "stored item" gift fires (PlazaRules.ShopTalk; no day passes).</summary>
+    PlazaFarm,
+    /// <summary>claude line: guild menu 1, sell the item TargetItemId (guild price base/10*8; item returns to this town's shelf).</summary>
+    GuildSellItem,
 }
 
 public enum DeckTemplate

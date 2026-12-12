@@ -155,6 +155,7 @@ public sealed class SpeedrunPortExecutor
         _investDone = false;
         _facilityDone = false;
         _guildBought = false;
+        _plazaOwnedAtStart = null;
         _deckTarget.Clear();
         _deckTried.Clear();
         _deckOps = 0;
@@ -275,7 +276,8 @@ public sealed class SpeedrunPortExecutor
         OrderKind.TradeSingleVisit or OrderKind.InvestEco => 1,
         OrderKind.RecruitSailors => 4,
         OrderKind.ContractTown or OrderKind.InvestMil => FacilityOpen(Town, 6) ? 6 : 7,
-        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.SendGoodwill or OrderKind.AcceptRequest => 5,
+        OrderKind.GuildBuyItem or OrderKind.SendDeclareWar or OrderKind.SendTruce or OrderKind.SendGoodwill or OrderKind.AcceptRequest or OrderKind.GuildSellItem => 5,
+        OrderKind.PlazaFarm => 0,
         OrderKind.Drink => 4,
         OrderKind.RestAtInn => 8,
         OrderKind.EnterFacility => o.FacilityId,
@@ -328,6 +330,10 @@ public sealed class SpeedrunPortExecutor
                 return _entered || _facilityDone;
             case OrderKind.AcceptRequest:
                 return _guildBought || R.Requests.HasActive;
+            case OrderKind.PlazaFarm:
+                return _facilityDone || PlazaGiftOwned();
+            case OrderKind.GuildSellItem:
+                return _guildBought || o.TargetItemId < 0 || o.TargetItemId >= W.Items.Length || (W.Items[o.TargetItemId].Flags & 4) == 0;
             case OrderKind.GuildBuyItem:
                 return _guildBought || (o.TargetItemId >= 0 && o.TargetItemId < W.Items.Length && (W.Items[o.TargetItemId].Flags & 4) != 0);
             case OrderKind.SendDeclareWar:
@@ -518,6 +524,21 @@ public sealed class SpeedrunPortExecutor
                 if (o.Kind is OrderKind.EnterFacility or OrderKind.Drink) _facilityDone = true;
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
 
+            case ScreenId.PlazaMenu when o.Kind == OrderKind.PlazaFarm:
+            {
+                if (PlazaGiftOwned() || PlazaTalks >= PlazaTalkCap)
+                {
+                    _facilityDone = true;
+                    return _ui.Do(new ChooseMenuItem(PlazaView.LeaveIndex), "離開廣場");
+                }
+                int shop = PlazaShopPick(p);
+                if (shop < 0) { _facilityDone = true; return _ui.Do(new ChooseMenuItem(PlazaView.LeaveIndex), "廣場沒有店"); }
+                PlazaTalks++;
+                return _ui.Do(new ChooseMenuItem(shop), "廣場店主");
+            }
+            case ScreenId.GuildMenu when o.Kind == OrderKind.GuildSellItem:
+                if (!_guildBought && _menuPicks == 0 && (W.Items[o.TargetItemId].Flags & 4) != 0) { _menuPicks++; return _ui.Do(UiDriver.MenuAction(p.Screen, 1), "公會：賣出寶物"); }
+                return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
             case ScreenId.GuildMenu when o.Kind == OrderKind.AcceptRequest:
                 if (!_guildBought && _menuPicks == 0 && !R.Requests.HasActive) { _menuPicks++; return _ui.Do(UiDriver.MenuAction(p.Screen, 3), "公會：接受委託"); }
                 return _ui.ChooseByText(p, "離開") || _ui.LeaveMenu(p);
@@ -833,6 +854,15 @@ public sealed class SpeedrunPortExecutor
             case PendingKind.Item when p.Screen == ScreenId.ItemInfoView:
                 return _ui.Do(o.Kind == OrderKind.GuildBuyItem && p.InfoItemId == o.TargetItemId ? new ConfirmItemInfo() : new CancelItemSelect(), "確認買寶物");
 
+            case PendingKind.Item when o.Kind == OrderKind.GuildSellItem:
+                if (!_guildBought && p.ItemIds?.Contains(o.TargetItemId) == true)
+                {
+                    _guildBought = true;
+                    _sellingItem = true;
+                    return _ui.Do(new SelectItemSlot(o.TargetItemId), $"公會賣 #{o.TargetItemId}");
+                }
+                _guildBought = true;
+                return _ui.Do(new CancelItemSelect(), "賣完，取消選物");
             case PendingKind.Item:
                 if (o.Kind == OrderKind.GuildBuyItem && !_guildBought && p.ItemIds?.Contains(o.TargetItemId) == true)
                 {
@@ -1267,9 +1297,44 @@ public sealed class SpeedrunPortExecutor
     // ───────────────────────── 是／否決策 ─────────────────────────
 
     private bool _reqAccepting;
+    private bool _sellingItem;
+
+    /// <summary>B money engine: items whose gift ends a plaza farm (set by the runner), talks so far, and a safety cap.</summary>
+    public HashSet<int> PlazaGiftItems { get; } = new();
+    public long PlazaTalks { get; set; }
+    public long PlazaTalkCap { get; set; } = 5_000_000;
+    public int PlazaShopIndex { get; set; } = -1;
+    private HashSet<int>? _plazaOwnedAtStart;
+    /// <summary>A gift arrived since this farm order started (an item of the set became owned).</summary>
+    private bool PlazaGiftOwned()
+    {
+        var owned = PlazaGiftItems.Where(i => i >= 0 && i < W.Items.Length && (W.Items[i].Flags & 4) != 0).ToHashSet();
+        _plazaOwnedAtStart ??= owned;
+        return owned.Except(_plazaOwnedAtStart).Any();
+    }
+
+    /// <summary>Shop whose goods share no category with the town's trend slots: then ShopTalk always rolls the rand(10000) gift.</summary>
+    private int PlazaShopPick(PendingInput p)
+    {
+        if (PlazaShopIndex >= 0) return PlazaShopIndex;
+        var t = W.Towns[Town];
+        var trendCats = t.TrendSlots.Where(x => x.CommodityId != Uw4Constants.NO_COMMODITY && x.CommodityId < W.Commodities.Length)
+            .Select(x => (int)W.Commodities[x.CommodityId].CategoryId).ToHashSet();
+        foreach (var sh in new PlazaRules(R).Shops(Town))
+        {
+            bool match = sh.CommodityId != Uw4Constants.NO_COMMODITY && sh.CommodityId < W.Commodities.Length && trendCats.Contains(W.Commodities[sh.CommodityId].CategoryId);
+            if (!match) { PlazaShopIndex = sh.Index; return sh.Index; }
+        }
+        return -1;
+    }
 
     public bool? DecideYesNo(YesNoAsk a)
     {
+        if (_current?.Kind == OrderKind.GuildSellItem && _sellingItem)
+        {
+            _sellingItem = false;
+            return true;
+        }
         if (_current?.Kind == OrderKind.AcceptRequest && _reqAccepting)
         {
             _reqAccepting = false;

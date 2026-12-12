@@ -90,6 +90,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
             UpdateProofs();
             SqueezeMonthly();
             ReqWatch();
+            FarmCountSale();
             if (EndingReached()) { stop = $"ending on day {_bs.ElapsedDays}"; break; }
 
             PendingInput p = _bs.Pending;

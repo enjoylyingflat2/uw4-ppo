@@ -212,6 +212,7 @@ public sealed partial class HuameiRunner
             int eq = r.FindIndex(x => x.Name.StartsWith("#13 裝上算盤"));
             r.InsertRange(eq + 1, SpiceSteps());
         }
+        if (FarmGold > 0) r.Insert(0, FarmStep());
         if (FastShip == 1)
         {
             int e141 = r.FindIndex(x => x.Name.StartsWith("E141"));
