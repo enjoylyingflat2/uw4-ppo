@@ -143,6 +143,8 @@ Console.WriteLine($"ship type {flag.ShipTypeId} rig {string.Join(",", flag.SailC
 Console.WriteLine($"PREDICTED ticks to {targetName}: {dist0[goal]:F0}");
 
 var nav = new SeaNavigator(bs, bs.Queries, log);
+var battle = new Uw4.Bot.Player.NavalBattleController(bs, nav, log, new Uw4.Bot.Player.CombatIntent());
+int battles = 0;
 if (mode == "nav") nav.SetDestination(SeaDestination.Town(W, target, "validate"));
 uint t0 = W.WorldTick; int steps = 0, replans = 0, sailPress = 0;
 List<int>? path = null; int lastPlanTick = -1; long lastFine = -1; uint lastFineTick = 0; int stuck = 0, unstick = 0;
@@ -161,6 +163,13 @@ while (steps++ < 200000)
     else if (p?.Kind == PendingKind.EventDialog || p?.Kind == PendingKind.GameOver) op = new TrialOp(TrialOpKind.Submit, new AdvanceDialog(), false, GOAL, "event", "test");
     else if (p?.Kind == PendingKind.Menu) op = new TrialOp(TrialOpKind.Submit, UiDriver.MenuAction(p.Screen, -1), false, GOAL, "menu default", "test");
     else if (scr.Dialogs.Count > 0) op = new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test");
+    else if (scr.TopScreen == ScreenId.NavalBattleView || scr.NavalBattle != null && p?.Screen == ScreenId.NavalBattleView)
+    {
+        if (battles == 0 || steps % 500 == 0) Console.WriteLine($"  battle at tick {W.WorldTick}");
+        battles++;
+        var a = battle.NextAction(scr.NavalBattle);
+        op = new TrialOp(TrialOpKind.Submit, a, false, GOAL, "battle", "test");
+    }
     else if (scr.TopScreen == ScreenId.OceanSceneView && mode == "nav")
     {
         var a = nav.NextAction();
@@ -219,4 +228,126 @@ while (steps++ < 200000)
 }
 var ps = s.Pending; var sc2 = s.Screen;
 Console.WriteLine($"END state: top {sc2.TopScreen} base {sc2.BaseScreen} pending {ps?.Kind} {ps?.Screen} text {ps?.Text ?? data.Messages.Text(ps?.MsgId)} dialogs {sc2.Dialogs.Count} event {sc2.Event != null} atSea {bs.AtSea} pos ({fleet.PosX},{fleet.PosY}) tick {W.WorldTick}");
+Console.WriteLine($"battle steps {battles}");
 Console.WriteLine($"{mode}: arrived={(!bs.AtSea && s.Screen.TownInfo?.TownId == target)} ACTUAL ticks {W.WorldTick - t0} ({(W.WorldTick - t0) / 48.0:F1} d) steps {steps} replans {replans} town {s.Screen.TownInfo?.TownId}");
+
+// ---- step 2 (optional): town ops after arrival, e.g. "abacus" = buy #112 at the guild, seat P13 as purser ----
+if (args.Length > 4 && args[4] == "abacus" && s.Screen.TownInfo?.TownId == target)
+{
+    string Show() { var p2 = s.Pending; var sc = s.Screen; return $"top {sc.TopScreen} pend {p2?.Kind}/{p2?.Screen} panel {p2?.Panel?.GetType().Name} text {(p2?.Text ?? "").Replace("\n", " ")} dialogs {sc.Dialogs.Count} gold {W.Forces[W.PlayerForceId].TreasuryGold}"; }
+    bool Do(PlayerAction a, string why)
+    {
+        var r = driver.Execute(new TrialOp(TrialOpKind.Submit, a, false, GOAL, why, "test"));
+        Console.WriteLine($"  > {a} ({why}) ok={r.Ok} {r.Reason} | {Show()}");
+        return r.Ok;
+    }
+    void Flush()
+    {
+        for (int k = 0; k < 50; k++)
+        {
+            var p3 = s.Pending;
+            if (p3?.Kind == PendingKind.EventDialog) { Do(new AdvanceDialog(), "event"); continue; }
+            if (s.Screen.Dialogs.Count > 0) { driver.Execute(new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test")); continue; }
+            break;
+        }
+    }
+    Flush(); Console.WriteLine("in town: " + Show());
+    Do(new EnterFacility(5), "guild"); Flush();
+    Do(new SelectGuildMenu(0), "buy item"); Flush();
+    Console.WriteLine("item window: " + Show());
+    Console.WriteLine("  list: " + System.Text.Json.JsonSerializer.Serialize(s.Screen.ItemSelect, new System.Text.Json.JsonSerializerOptions { IncludeFields = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+    var slotsR = Uw4.Core.Persistence.WorldRequests.Slots(W);
+    for (int i = 0; i < Uw4.Core.Persistence.WorldRequests.PoolCount; i++) if (slotsR[i].IssuerTownId == 59 || slotsR[i].ItemId == 112) Console.WriteLine($"  request {i}: issuer {slotsR[i].IssuerTownId} kind {slotsR[i].Kind} item {slotsR[i].ItemId} target {slotsR[i].TargetTownId}");
+    Console.WriteLine("  items home 59: " + string.Join(",", Enumerable.Range(0, W.Items.Length).Where(i => W.Items[i].HomeTownId == 59).Select(i => $"{i}(f{W.Items[i].Flags})")));
+    Do(new SelectItemSlot(112), "abacus"); Flush();
+    Do(new ConfirmItemInfo(), "buy"); 
+    for (int k = 0; k < 10; k++)
+    {
+        var p4 = s.Pending;
+        if (p4?.Kind == PendingKind.YesNo) { driver.Execute(new TrialOp(TrialOpKind.YesNo, null, true, GOAL, "yes", "test")); Console.WriteLine("  yes | " + Show()); continue; }
+        if (s.Screen.Dialogs.Count > 0) { driver.Execute(new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test")); continue; }
+        break;
+    }
+    Do(new CancelItemSelect(), "close shelf"); Flush();
+    Do(new SelectGuildMenu(3), "accept request"); Flush();
+    Console.WriteLine("  request menu: " + Show());
+    Do(UiDriver.MenuAction(ScreenId.GuildRequestMenu, 0), "pick row 0"); Flush();
+    Do(UiDriver.MenuAction(ScreenId.RequestInfoView, 0), "decide");
+    for (int k = 0; k < 10; k++)
+    {
+        var p5 = s.Pending;
+        if (p5?.Kind == PendingKind.YesNo) { driver.Execute(new TrialOp(TrialOpKind.YesNo, null, true, GOAL, "yes", "test")); Console.WriteLine("  yes | " + Show()); continue; }
+        if (s.Screen.Dialogs.Count > 0) { driver.Execute(new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test")); continue; }
+        break;
+    }
+    Do(new SelectGuildMenu(5), "leave guild"); Flush();
+    const int PURSER = 13, ABACUS = 112;
+    var rbq = bs.Queries.For(W);
+    Do(new OpenDeck(), "deck");
+    // seat P13 in the purser cabin (room type 3), taking him from the unassigned list if needed
+    for (int k = 0; k < 20; k++)
+    {
+        var pp = s.Pending;
+        if (s.Screen.Dialogs.Count > 0) { driver.Execute(new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test")); continue; }
+        if (pp?.Panel is DeckPanel deck)
+        {
+            if (!deck.Personnel) { Do(new DeckOp(DeckOpKind.ToggleMode), "personnel mode"); continue; }
+            if (rbq.Crew.FindFlagshipRolePerson(3) == PURSER) break;
+            var purserCab = deck.Slots.First(x => x.RoomType == 3);
+            if (deck.HeldPersonId == PURSER)
+            {
+                Do(new DeckOp(DeckOpKind.Slot, purserCab.Slot), "place in purser cabin");
+                if (s.Screen.Dialogs.Count > 0) { File.WriteAllText("D:/UW4_PPO/huamei/notes/_dlg.txt", System.Text.Json.JsonSerializer.Serialize(s.Screen.Dialogs, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })); break; }
+                continue;
+            }
+            if (deck.HeldPersonId != 236) { Do(new DeckOp(DeckOpKind.Leave), "drop other"); continue; }
+            var me13 = deck.Slots.FirstOrDefault(x => x.PersonId == PURSER);
+            if (me13 != null) Do(new DeckOp(DeckOpKind.Slot, me13.Slot), "pick P13");
+            else Do(new DeckOp(DeckOpKind.Unassigned), "open unassigned");
+            continue;
+        }
+        Console.WriteLine($"  seat panel {pp?.Panel?.GetType().Name}: " + Show());
+        if (pp?.Panel != null) { Do(new PanelOp(PanelOpKind.Pick, PURSER), "pick P13 from list"); continue; }
+        break;
+    }
+    Console.WriteLine($"purser now P{rbq.Crew.FindFlagshipRolePerson(3)} | " + Show());
+    // equip #112 on P13 (deck info mode -> person -> equip slot -> pick -> close -> yes)
+    int stage = 0;
+    for (int k = 0; k < 40; k++)
+    {
+        var pp = s.Pending;
+        if (pp?.Kind == PendingKind.YesNo) { driver.Execute(new TrialOp(TrialOpKind.YesNo, null, true, GOAL, "yes equip", "test")); Console.WriteLine("  yes | " + Show()); continue; }
+        if (s.Screen.Dialogs.Count > 0) { driver.Execute(new TrialOp(TrialOpKind.Dismiss, null, false, GOAL, "dismiss", "test")); continue; }
+        switch (pp?.Panel)
+        {
+            case DeckPanel deck:
+                if (stage >= 3) { k = 99; break; }
+                if (deck.HeldPersonId != 236) { Do(new DeckOp(DeckOpKind.Leave), "drop held"); break; }
+                if (deck.Personnel) { Do(new DeckOp(DeckOpKind.ToggleMode), "info mode"); break; }
+                var sv = deck.Slots.FirstOrDefault(x => x.PersonId == PURSER);
+                if (sv == null)
+                {
+                    Console.WriteLine("  P13 not on flagship deck; slots: " + string.Join(" ", deck.Slots.Select(x => $"[{x.Slot}:r{x.RoomType}:P{x.PersonId}]")));
+                    Console.WriteLine($"  escortCaptain13 {bs.Queries.For(W).Deck.IsEscortCaptain(13)} fleet ships: " + string.Join(" ", W.Fleets[W.PlayerFleetId].ShipInstanceIds.Where(i => i != 208).Select(i => $"ship{i}")));
+                    k = 99; break;
+                }
+                Do(new DeckOp(DeckOpKind.Slot, sv.Slot), "P13 info"); stage = 1; break;
+            case PersonStatusPanel st:
+                if (stage >= 2) { Do(new PanelOp(PanelOpKind.Close), "close status"); stage = 3; break; }
+                var per = W.GetPerson(PURSER);
+                int es = Enumerable.Range(2, 3).FirstOrDefault(i => i < per.EquippedItems.Length && per.EquippedItems[i] == 209, -1);
+                Do(new PanelOp(PanelOpKind.EquipSlot, es), $"equip slot {es}"); stage = 2; break;
+            case EquipListPanel list:
+                if (list.Items.Any(x => x.ItemId == ABACUS)) Do(new PanelOp(PanelOpKind.Pick, ABACUS), "pick abacus");
+                else { Console.WriteLine("  abacus not in list: " + string.Join(",", list.Items.Select(x => x.ItemId))); Do(new PanelOp(PanelOpKind.Close), "close list"); }
+                break;
+            case ItemDetailPanel:
+                Do(new PanelOp(PanelOpKind.Close), "close detail (asks equip)"); break;
+            default:
+                Console.WriteLine("  panel? " + Show()); k = 99; break;
+        }
+    }
+    Do(new DeckOp(DeckOpKind.Leave), "leave deck");
+    Console.WriteLine($"FINAL purser P{rbq.Crew.FindFlagshipRolePerson(3)} acct {rbq.Ability.CalcAccountingCap(PURSER)} | " + Show());
+    Console.WriteLine($"after buy: item112 flags {W.Items[112].Flags} home {W.Items[112].HomeTownId} | " + Show());
+}
