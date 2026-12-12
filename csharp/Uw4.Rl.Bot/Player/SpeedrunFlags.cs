@@ -148,6 +148,8 @@ public static class SpeedrunFlags
     public static readonly bool P5hFix = Env("UW4SR_P5H_FIX") == "1";
     /// <summary>UW4SR_P8Y_FIX=1 (docs/claude_line/AQ item 5): the New World rebuild skips a shipyard on the 60-day avoid list.</summary>
     public static readonly bool P8yFix = Env("UW4SR_P8Y_FIX") == "1";
+    /// <summary>UW4SR_P8B_FIX=1 (docs/claude_line/AQ item 4): at war with #19 while saving, fill a held port to 100% if one visit pays.</summary>
+    public static readonly bool P8bFix = Env("UW4SR_P8B_FIX") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
     // Defaults are the hand-set values, so with none set the bot plays exactly as before. docs/claude_line/W_參數搜尋.md.

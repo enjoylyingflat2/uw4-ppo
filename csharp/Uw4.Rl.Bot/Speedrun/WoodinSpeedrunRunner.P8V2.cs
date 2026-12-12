@@ -89,13 +89,16 @@ public sealed partial class WoodinSpeedrunRunner
             _v2Strike = false;
             if (_log.Count < 4000) _log.Add($"[P8V2] d{_bs.ElapsedDays} out of money at war with #19 (gold {_bs.Gold}, bill {bill}) -> truce, save again");
         }
-        if (tf == 19 && war && !_v2Strike) TryQueueGuildTruce(town, orders, 19);
+        // P8B_FIX (docs/claude_line/AQ item 4): at war with #19 but saving for a strike, still fill a port we hold to 100% when one
+        // visit pays for it (s630 d4444 Havana: 84% ours, 16% #19 for 33,456 with 136,691 in hand; #19 later bought it back to 66%).
+        bool fillNow = SpeedrunFlags.P8bFix && tf == 19 && war && !_v2Strike && town != cap && _planner.Share(town) > 0;
+        if (tf == 19 && war && !_v2Strike && !fillNow) TryQueueGuildTruce(town, orders, 19);
         string Status() => $"tf={tf} strike={_v2Strike} war={war} bill={bill} keep={2 * wins}/{capKeep} dry={_v2DryHunts} {NwStatus()}";
 
         // 1. squeeze this port down to its keep level (contract first at 0%: a contract only takes free room)
         long goldAfter = _bs.Gold;
         int ex = Excess(town);
-        if (war && _v2Strike && ex > 0 && AvailableShareRoom(town) > 0 && _bs.Gold >= reserve + DayCost(town))
+        if (war && (_v2Strike || fillNow) && ex > 0 && AvailableShareRoom(town) > 0 && _bs.Gold >= reserve + DayCost(town))
         {
             int fill = _planner.Share(town) > 0 ? UnoccupiedShare(town) : 0;
             if (_planner.Share(town) <= 0)
@@ -104,6 +107,7 @@ public sealed partial class WoodinSpeedrunRunner
                 maxBags: ex + fill, reserveGold: reserve));
             goldAfter = Math.Max(reserve, _bs.Gold - (ex + fill) * V2Step(town));
         }
+        if (fillNow) TryQueueGuildTruce(town, orders, 19); // after the buy: a truce first would end the squeeze
         // saving for #19 at peace: take the room #18 left before #19 buys it at peace (same price we would pay to squeeze it later)
         if (tf == 19 && !war && Array.IndexOf(CaribbeanTowns, town) >= 0 && UnoccupiedShare(town) > 0 && _bs.Gold >= 60_000 + V2Step(town))
         {
