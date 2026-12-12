@@ -409,7 +409,6 @@ public sealed partial class WoodinSpeedrunRunner
         var orders = new List<PortOrder>();
         // 追殺佐伯 #4 用 1.32× 戰鬥水手；P3 東南亞交戰維持 1.25× 兼顧長續航（30d+）與零戰敗，搭配 96% 修船門檻防戰損！
         bool combatMode = _phase == 2 && CountRapidGunShips() >= 3 && !OwnsItem(188);
-        if (SpeedrunFlags.P2MoneyFix && !Rich) _port.FullResupply = combatMode;
         bool seaWarMode = _phase == 3 && (AtWar(15) || AtWar(16));
         double wantCrewFactor = combatMode ? (Rich ? RichCombatCrew : 1.32) : (seaWarMode ? 1.25 : 1.05);
 
@@ -772,16 +771,14 @@ public sealed partial class WoodinSpeedrunRunner
 
     // ───────────────────────── P2：東亞（#197 殷代方形鼎 ＋ 杭州 7,000 連射砲戰艦） ─────────────────────────
 
-    private bool P2MoneyOn => SpeedrunFlags.P2MoneyFix && !Rich && _phase == 2;
-
-    private bool HangzhouNeedsMilitary => W.Towns[54].MilitaryDev < 7000
-        && (!P2MoneyOn || SpeedrunGuards.MilitaryDevNextMonth(W, 54) < 7000);
-
     private void PlanPhase2EastAsia(int town, List<PortOrder> orders)
     {
         int eaInf = W.Forces[W.PlayerForceId].SeaAreaInfluence[5];
         bool inEa = Array.IndexOf(EaTowns, town) >= 0;
         int rapidShips = CountRapidGunShips();
+
+        bool buySharesWithMilitary = P2MoneyOn && town == 54 && HangzhouNeedsMilitary
+            && AvailableShareRoom(town) > 0 && eaInf < 2050 && _bs.Gold >= 65000;
 
         // 1. 杭州 (#54)：100% 持股＋軍投 7,000＋買 #94 火藥秘傳書＋2 艘 #26 改裝 4 砲台連射砲 #5＋遺跡 16＋E222 取 #179
         bool contractedEa = false;
@@ -793,9 +790,9 @@ public sealed partial class WoodinSpeedrunRunner
                 orders.Add(NewOrder(54, OrderKind.ContractTown, "杭州簽約", maxBags: 20, reserveGold: 20000));
             }
             // 杭州軍投提早啟動：吃掉杭州/澳門/泉州（eaInf >= 1100）或免費空額耗盡（修掉 s20 死鎖！）即直接拉杭州武裝 7,000！
-            if (P2MoneyOn && HangzhouNeedsMilitary && AvailableShareRoom(town) > 0 && eaInf < 2050 && _bs.Gold >= 65000)
+            if (buySharesWithMilitary)
             {
-                // Military investment buys the same open shares and pays towards the cannon unlock.
+                // 軍投也能取得空份額，合併杭州商投與船廠升級。
                 orders.Add(NewOrder(54, OrderKind.InvestMil, "杭州份額與軍投衝7000", maxBags: 100, reserveGold: 45000));
             }
             else if (HangzhouNeedsMilitary && (eaInf >= 1100 || TotalAvailableShare(EaTowns) < 15) && _bs.Gold >= 95000 && !RichRapidReady)
@@ -879,8 +876,7 @@ public sealed partial class WoodinSpeedrunRunner
                 contractedEa = true;
                 orders.Add(NewOrder(town, OrderKind.ContractTown, $"東亞簽約({_bs.TownName(town)})", maxBags: 20, reserveGold: 20000));
             }
-            if ((_planner.Share(town) > 0 || contractedEa) && _bs.Gold >= 65000
-                && !(P2MoneyOn && town == 54 && HangzhouNeedsMilitary))
+            if (!buySharesWithMilitary && (_planner.Share(town) > 0 || contractedEa) && _bs.Gold >= 65000)
                 orders.Add(NewOrder(town, OrderKind.InvestEco, $"東亞單趟衝勢力({_bs.TownName(town)})", maxBags: 100, reserveGold: 45000));
         }
         else if (inEa && _planner.Share(town) <= 0 && !contractedEa && _bs.Gold >= 20000)
@@ -962,12 +958,9 @@ public sealed partial class WoodinSpeedrunRunner
         }
 
         int nextDest = ChooseNextP2(town, eaInf, rapidShips, readySearch197);
-        bool tradeBeforeContract = P2MoneyOn && Array.IndexOf(EaTowns, nextDest) >= 0 && _planner.Contractable(nextDest);
-        int eaTradeRes = tradeBeforeContract ? 65000 : Math.Min(15000, (int)(_bs.Gold / 4));
-        if ((_planner.Share(town) > 0 || contractedEa) && nextDest >= 0
-            && (_planner.Share(nextDest) > 0 || tradeBeforeContract || _planner.HeldCargo().Count > 0))
-            orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P2賣買→{_bs.TownName(nextDest)}", destinationTownId: nextDest, reserveGold: eaTradeRes)
-                with { TradeBeforeContract = tradeBeforeContract });
+        int eaTradeRes = Math.Min(15000, (int)(_bs.Gold / 4));
+        if ((_planner.Share(town) > 0 || contractedEa) && nextDest >= 0 && (_planner.Share(nextDest) > 0 || _planner.HeldCargo().Count > 0))
+            orders.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"P2賣買→{_bs.TownName(nextDest)}", destinationTownId: nextDest, reserveGold: eaTradeRes));
         orders.Add(NewOrder(town, OrderKind.Depart, $"P2往{_bs.TownName(nextDest)}", destinationTownId: nextDest, allowAutoSail: true));
         string s4State = 4 < W.Fleets.Length ? $"t{W.Fleets[4].CurrentTownId}({W.Fleets[4].PosX},{W.Fleets[4].PosY})" : "none";
         LogPort(town, "P2", nextDest, orders, $"eaInf={eaInf}(av={TotalAvailableShare(EaTowns)}) hzMil={W.Towns[54].MilitaryDev} rapid={rapidShips} s4={s4State} #170={OwnsItem(170)} #186={OwnsItem(186)} r16={R.Ruins.IsDiscovered(54)} #188={OwnsItem(188)} e125={Played(125)} e126={Played(126)} #179={OwnsItem(179)} #160={OwnsItem(160)}");
@@ -981,7 +974,7 @@ public sealed partial class WoodinSpeedrunRunner
         if (Array.IndexOf(EaTowns, town) < 0)
             return (town is 81 or 49 or 48 or 47) ? 56 : 81;
 
-        // 若已在 P2 拿完 #197 與 3 艘連射砲，僅差在杭州⇄澳門黃金線賺滿 26 萬金再南下 P3 → 固定走杭州⇄澳門！
+        // 取得 #197 後補足南下 P3 的現金。
         if (OwnsItem(197) && rapidShips >= 3)
             return P2MoneyOn ? PickP2CashPort(town) : town == 54 ? 56 : 54;
 
@@ -1002,14 +995,9 @@ public sealed partial class WoodinSpeedrunRunner
         // move on to the story (claude-sail rich s2: 4 ships, no 5th rapid possible, bounced to day 8,000 with E126 undone)
         else if (W.Towns[54].MilitaryDev >= 7000 && rapidShips < RapidGoal && !(SpeedrunFlags.LoopFix && Rich && town == 54))
         {
-            int next = town == 54 ? 56 : 54;
-            if (P2MoneyOn && (town == 54 || _bs.Gold < 165000))
-            {
-                int refits = _bs.Gold >= 380000 ? 3 : _bs.Gold >= 265000 ? 2 : _bs.Gold >= 165000 ? 1 : 0;
-                next = town == 54 && rapidShips + refits >= RapidGoal && !OwnsItem(188) && W.Fleets[4].CurrentTownId == 49
-                    ? 55 : PickP2CashPort(town, yard: true);
-            }
-            target = next;
+            target = P2MoneyOn && (town == 54 || _bs.Gold < 165000)
+                ? PickP2CashPort(town, yard: true)
+                : town == 54 ? 56 : 54;
         }
         else if (eaInf < 2050 && TotalAvailableShare(EaTowns) >= 15)
             target = PickNextInvestOrTradePort(town, EaTowns, needInfluence: true, preferredHub: 54); // 補吃其餘東亞免費港衝破 2,050！
@@ -1023,8 +1011,7 @@ public sealed partial class WoodinSpeedrunRunner
         {
             // E6 擊沉佐伯 #4 不需等 eaInf >= 2000，造好 3 艘連射戰艦立刻直撲佐伯！
             int docked = W.Fleets[4].CurrentTownId;
-            target = P2MoneyOn && docked == 49 && town is not (55 or 56)
-                ? 55 : docked == town ? (town == 54 ? 59 : 54) : docked;
+            target = docked == town ? (town == 54 ? 59 : 54) : docked;
         }
         else if (eaInf < 2010 && TotalAvailableShare(EaTowns) < 15 && rapidShips >= 3 && W.Towns[54].MilitaryDev < 9800 && _bs.Gold >= 130000 && town != 54)
             target = 54; // 回杭州和平補發展度破 2,010（零戰爭！）

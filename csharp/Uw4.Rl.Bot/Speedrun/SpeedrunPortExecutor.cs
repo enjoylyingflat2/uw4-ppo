@@ -444,8 +444,10 @@ public sealed class SpeedrunPortExecutor
                     }
                     else if (_menuPicks < Math.Max(5, (o.MaxBags + 19) / 20))
                     {
-                        if ((Town == 54 && (o.Why.Contains("7000") || (SpeedrunFlags.P2MoneyFix && !SpeedrunFlags.Rich && o.Why.StartsWith("杭州順手軍投")))
-                             && (SpeedrunFlags.P2MoneyFix && !SpeedrunFlags.Rich ? SpeedrunGuards.MilitaryDevNextMonth(W, 54) : W.Towns[54].MilitaryDev) >= 7000)
+                        bool hangzhouYard = Town == 54 && SpeedrunFlags.P2MoneyFix && !SpeedrunFlags.Rich
+                            && (o.Why.Contains("7000") || o.Why.StartsWith("杭州順手軍投"));
+                        if ((Town == 54 && o.Why.Contains("7000") && W.Towns[54].MilitaryDev >= 7000)
+                            || (hangzhouYard && SpeedrunGuards.MilitaryDevNextMonth(W, Town) >= 7000)
                             || ((o.Why.StartsWith("NW shipyard") || o.Why.StartsWith("rich shipyard") || o.Why.StartsWith("NORM3 yard")) && SpeedrunGuards.MilitaryDevNextMonth(W, Town) >= 7000)
                             || W.Towns[Town].MilitaryDev >= 9900
                             || ((o.Why.Contains("解怒") || (SpeedrunFlags.Rich && o.Why.Contains("de-anger"))) && (W.Towns[Town].TownFlags & 4) == 0)
@@ -786,11 +788,7 @@ public sealed class SpeedrunPortExecutor
                     if (amt < p.MinAmount) amt = p.MinAmount;
                 }
                 else amt = 0;
-                long beforeInvest = _bs.Gold;
-                bool invested = _ui.Do(new CommercialInvest(amt), $"投資 {amt}");
-                if (invested && beforeInvest != _bs.Gold)
-                    _log.Add($"[P2AuditInvest] {_bs.ElapsedDays}\t{Town}\t{o.Kind}\t{beforeInvest - _bs.Gold}");
-                return invested;
+                return _ui.Do(new CommercialInvest(amt), $"投資 {amt}");
 
             case PendingKind.AutoSailTarget:
                 return HandleAutoSailTarget(o);
@@ -1009,12 +1007,7 @@ public sealed class SpeedrunPortExecutor
                     bool sell = o.SellOnly || (o.LoopAhead is { } ahead
                         ? price >= ahead.Max(t => _planner.SellPrice(t, cid, c.Grade ?? 1)) // no port ahead in the loop pays more
                         : price > cost || _planner.ShouldSellHere(Town, cid, c.Grade ?? 1, cost, price, true, 1));
-                    if (sell)
-                    {
-                        bool moved = _ui.Do(new MoveCargoToSell(slot, c.CargoSlot), $"賣 {c.Name}");
-                        if (moved) _log.Add($"[P2AuditSell] {_bs.ElapsedDays}\t{Town}\t{c.Name}\t{cost}\t{price}");
-                        return moved;
-                    }
+                    if (sell) return _ui.Do(new MoveCargoToSell(slot, c.CargoSlot), $"賣 {c.Name}");
                     _tradeSkipped.Add((slot, c.CargoSlot));
                 }
                 _tradeShipIdx++;
@@ -1023,8 +1016,7 @@ public sealed class SpeedrunPortExecutor
             _tradeShipIdx = 0;
 
             // 交易籃投影：用「清空後的空艙數」與「現有金庫＋本趟賣出收入－保留金」計算本港買進清單！
-            if (!o.SellOnly && o.DestinationTownId >= 0 && o.DestinationTownId != Town
-                && (_planner.Share(o.DestinationTownId) > 0 || (o.TradeBeforeContract && _planner.Contractable(o.DestinationTownId))))
+            if (!o.SellOnly && o.DestinationTownId >= 0 && o.DestinationTownId != Town && _planner.Share(o.DestinationTownId) > 0)
             {
                 int cap = _planner.CargoCapacity();
                 int remainingHeld = _tradeSkipped.Count;
@@ -1054,11 +1046,7 @@ public sealed class SpeedrunPortExecutor
                 int slot = ships[_tradeShipIdx];
                 if (tv.SelectedShipSlot != slot) return _ui.Do(new SelectShip(slot));
                 if (tv.CargoSlots.Any(c => c.IsRoom && c.CommodityId == null))
-                {
-                    bool bought = _ui.Do(new BuySpecialty(offer.OfferRow), $"買 {offer.Name}");
-                    if (bought) _log.Add($"[P2AuditBuy] {_bs.ElapsedDays}\t{Town}\t{offer.Name}\t{offer.Price}");
-                    return bought;
-                }
+                    return _ui.Do(new BuySpecialty(offer.OfferRow), $"買 {offer.Name}");
                 _tradeShipIdx++;
             }
         }

@@ -134,7 +134,7 @@ public static class SpeedrunFlags
     /// (and 4+ ships) saves for the next one and sails to a yard to refit it. Default off.</summary>
     public static readonly bool Norm3Fix = Env("UW4SR_NORM3_FIX") == "1";
 
-    /// <summary>UW4SR_P2M_FIX=1: faster East Asia cash legs and Saeki combat in normal-money P2. Default off.</summary>
+    /// <summary>UW4SR_P2M_FIX=1: use short, profitable routes and fund Hangzhou upgrades through share purchases in normal-money P2. Default off.</summary>
     public static readonly bool P2MoneyFix = Env("UW4SR_P2M_FIX") == "1";
 
     // ───────── P8 tuning knobs (UW4SR_P8P_<NAME>), for the offline parameter search (tools/claude_line/optuna_p8.py) ─────────
