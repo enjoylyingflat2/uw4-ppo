@@ -561,7 +561,7 @@ public sealed partial class SeaNavigator
         }
         // UW4SR_LOOKAHEAD=1: on open water aim at the farthest path node in straight line of sight, so tacking (ChooseHeading)
         // works toward the real direction instead of an A* detour node (Cape Verde -> Cayenne lost ~half its VMG this way).
-        if (Lookahead && _wp < _path.Count - 1 && OpenWater(x, y))
+        if (Lookahead && _wp < _path.Count - 1 && (LookaheadCoast || OpenWater(x, y)))
         {
             for (int j = _path.Count - 1; j > _wp; j--)
                 if (Map.LineClear((x, y), _path[j])) { _wp = j; _bestWpDist = double.MaxValue; _bestWpTick = tick; break; }
@@ -1583,7 +1583,8 @@ public sealed partial class SeaNavigator
 
     // UW4SR_WIND_ASTAR=1 (claude line Q25): plan paths by sailing time using the climate wind of each 800 px cell, not by distance
     private static readonly bool WindAstar = Environment.GetEnvironmentVariable("UW4SR_WIND_ASTAR") == "1";
-    private static readonly bool Lookahead = Environment.GetEnvironmentVariable("UW4SR_LOOKAHEAD") == "1";
+    private static readonly bool Lookahead = Environment.GetEnvironmentVariable("UW4SR_LOOKAHEAD") is "1" or "2";
+    private static readonly bool LookaheadCoast = Environment.GetEnvironmentVariable("UW4SR_LOOKAHEAD") == "2";
     // UW4SR_DEADZONE=1: Core TurnSail (OceanFlow.cs:149-151) does not apply LinkedSailAngle, so sail angles 64..192 are reachable;
     // there CalcShipRawSpeed takes the lateen-only branch with full weight (about +10% thrust for an all-lateen rig).
     private static readonly bool DeadZone = Environment.GetEnvironmentVariable("UW4SR_DEADZONE") == "1";

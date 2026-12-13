@@ -20,6 +20,9 @@ public sealed partial class SeaNavigator
     /// sea and that Core will not stop on the shore; keep the current tack while it is within 85% of the best (each turn costs ticks),
     /// and go straight when that is at least half the best (0.8 took fewer tacks: Luanda -> Cape Town 61 sea days, 0.5: 41).
     /// </summary>
+    // UW4SR_COAST_DIRECT: go straight near the coast when the direct heading makes at least this share of the best tack (default 0.5).
+    private static readonly double CoastDirect = double.TryParse(Environment.GetEnvironmentVariable("UW4SR_COAST_DIRECT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double cd) ? cd : 0.5;
+
     private int CoastalHeading(int x, int y, int desired)
     {
         double direct = EstimateSpeed(desired, x, y), bestV = direct, lastV = -1;
@@ -38,7 +41,7 @@ public sealed partial class SeaNavigator
             }
             if (_lastChosen >= 0 && Math.Abs(SignedAngle(h - _lastChosen)) <= 4) lastV = Math.Max(lastV, v);
         }
-        if (direct >= bestV * 0.5) return desired;
+        if (direct >= bestV * CoastDirect) return desired;
         if (lastV >= bestV * 0.85) best = _lastChosen;
         if (best != desired) TackChoices++;
         return best;
