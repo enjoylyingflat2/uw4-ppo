@@ -20,7 +20,8 @@ public sealed partial class HuameiRunner
 
     private const int Kyoto = 57, Basra = 38, Manila = 49;
     private const int Lisbon = 11, Ceuta = 12, Seville = 13, Genoa = 15, Athens = 19, Istanbul = 22, Alexandria = 25;
-    private const int StGeorge = 29, Sofala = 34, London = 0, Amsterdam = 2, Havana = 61, Veracruz = 65, Malacca = 47, Jakarta = 50;
+    private const int StGeorge = 29, Sofala = 34, London = 0, Amsterdam = 2, Havana = 61, Veracruz = 65, Malacca = 47, Jakarta = 50, SanJuan = 63;
+    private bool LeaderMet(int f) => W.Forces[f].LeaderPersonId < 235 && W.GetPerson(W.Forces[f].LeaderPersonId).TalkMark >= 1;
 
     private long _truceDayB = -1;
     private int _ceutaWaited;
@@ -298,7 +299,9 @@ public sealed partial class HuameiRunner
     /// <summary>Crippled enough to freeze with a truce: no free share left anywhere (at peace it can only buy free share), small
     /// leftovers, low treasury. The last few points go later with a slander or a won battle nearby.</summary>
     private bool Frozen(int force) => AtWar(force) && (!CanSlander() || EnvInt("HM_FREEZE_ALL", 0) == 1)
-        && HouseTownsB(force).All(t => Unoccupied(t) <= 3 && ShareOf(t, force) <= (t == CapitalOf(force) ? Math.Max(SqueezeFloor(force, t), 8) : 20))
+        && HouseTownsB(force).All(t => Unoccupied(t) <= 3 && (ShareOf(t, force) <= (t == CapitalOf(force) ? Math.Max(SqueezeFloor(force, t), 8) : 20)
+            // HM_FREEZE_ALL: an outer port we hold nothing in and with no free share cannot be squeezed; a later slander takes it
+            || EnvInt("HM_FREEZE_ALL", 0) == 1 && t != CapitalOf(force) && R.Town.GetPlayerShare(t) <= 0 && Unoccupied(t) <= 0))
         && Note2($"[FROZEN] d{_bs.ElapsedDays} #{force} treasury {W.Forces[force].TreasuryGold:N0} " + string.Join(" ", HouseTownsB(force).Select(t => $"T{t}:{ShareOf(t, force)}")));
     private bool Note2(string s) { Note(s); return true; }
 
@@ -588,12 +591,18 @@ public sealed partial class HuameiRunner
         => !_goodsBan.Contains((cid, t)) && TownQueries.IsActive(W, t) && (R.Town.GetPlayerShare(t) > 0 || _port.AvailableShareRoom(t) > 0);
 
     /// <summary>Buy crates of one commodity at the nearest candidate town where Li holds or can contract a share.</summary>
+    /// <summary>The listed towns; when none can sell any more (no share room left), any western town (bans prune non-sellers).</summary>
+    private int[] GoodsTowns(int cid, int[] towns)
+    {
+        var ok = towns.Where(t => GoodsTownOk(cid, t)).ToArray();
+        return ok.Length > 0 ? ok : RegionTownsB(0).Concat(RegionTownsB(1)).Concat(RegionTownsB(2)).Where(t => GoodsTownOk(cid, t)).ToArray();
+    }
     private RouteStep GoodsStep(string name, int cid, int crates, int[] towns, Func<bool>? skip = null)
         => new(name, () => (skip?.Invoke() ?? false) || _port.CratesOf(cid) >= crates,
-            here => towns.Where(t => GoodsTownOk(cid, t)).DefaultIfEmpty(-1).OrderBy(t => t < 0 ? 1e9 : t == here ? 0 : _planner.Days(here, t)).First(),
+            here => GoodsTowns(cid, towns).DefaultIfEmpty(-1).OrderBy(t => t < 0 ? 1e9 : t == here ? 0 : _planner.Days(here, t)).First(),
             (here, o) =>
             {
-                if (!towns.Contains(here) || !GoodsTownOk(cid, here)) return;
+                if (!GoodsTowns(cid, towns).Contains(here)) return;
                 int need = crates - _port.CratesOf(cid), free = CargoRooms() - CratesAboard();
                 if (need > free && FacilityOpenAt(here, FYard) && _goodsRefit.Add((cid, (int)_bs.ElapsedDays)))
                 {
@@ -615,7 +624,7 @@ public sealed partial class HuameiRunner
                 Note($"[GOODS-STEP] d{_bs.ElapsedDays} {_bs.TownName(here)} cid {cid} have {_port.CratesOf(cid)}/{crates} share {sh} room {_port.AvailableShareRoom(here)}");
                 if (sh <= 0) o.Add(NewOrder(here, OrderKind.ContractTown, $"contract for {cid}", maxBags: 30, reserveGold: 20_000));
                 o.Add(NewOrder(here, OrderKind.TradeSingleVisit, $"goods:{cid}x{crates}", targetItemId: cid, maxBags: crates, reserveGold: 20_000));
-            }, Ready: () => towns.Any(t => GoodsTownOk(cid, t)));
+            }, Ready: () => GoodsTowns(cid, towns).Length > 0);
 
     private RouteStep SearchStep(string name, int item, Func<bool>? ready = null)
         => new(name, () => OwnsItem(item), _ => -1, SeaPoint: () => (W.Items[item].PosX, W.Items[item].PosY), SearchItem: item, Ready: ready);
@@ -648,6 +657,17 @@ public sealed partial class HuameiRunner
             new("華梅裝上 #111（謀略）", () => W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111), here => here,
                 (here, o) => o.Add(NewOrder(here, OrderKind.EquipItem, "equip #111 on Huamei", targetItemId: 111, facilityId: (int)W.ProtagonistId)),
                 Ready: () => OwnsItem(111)),
+        });
+        // early #19 (12/13 probe: treasury ~300k at d550, ports 21..73%, vs 1.45M and full ports at d1300+): cross from Seville
+        // once Hannibal is on (slander opens the full ports). Its leader is met by E51 on the first San Juan visit (q96 d915).
+        if (EarlyHouses.Contains(19))
+        {
+            Func<bool> armed = () => W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111);
+            list.Add(OceanRefitStep("橫渡大西洋前改補給艙（早除 #19）", -1, 0, () => armed() && !LeaderMet(19)));
+            list.Add(new("聖約翰見 #19 首領（E51）", () => LeaderMet(19) || Gone(19), _ => SanJuan, (h, o) => { }, Ready: armed));
+            list.AddRange(HouseBlock(19, Havana, 6, slander: false));
+        }
+        list.AddRange(new RouteStep[] {
             FastShipStepAt(Seville, EnvInt("HM_MED_SHIP", 5), () => EnvInt("HM_MED_SHIP", 5) < 0 || Flag(33)),
             GoodsStep("買甲冑 5", 93, 5, new[] { Seville, Genoa, 8 }, () => Played(291)),
             GoodsStep("買洋槍 5", 90, 5, new[] { Seville, Lisbon, London, 3 }, () => Played(292)),
