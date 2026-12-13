@@ -31,7 +31,7 @@ public sealed partial class HuameiRunner
     private long _autoTestStart = -1;
     private int _autoHop;
     private readonly HashSet<int> _autoSigned = new();
-    private bool _autoTestDeck;
+    private bool _autoTestDeck, _autoTestHull;
     private void PlanPort(int town, List<PortOrder> orders)
     {
         // HM_DUMP_ROUTES=path (experiment): write the autosail route graph and town names once, then stop
@@ -59,6 +59,15 @@ public sealed partial class HuameiRunner
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SIGN") == "1" && _planner.Share(town) <= 0 && HasFacility(town, FGov) | HasFacility(town, 6) && _autoSigned.Add(town))
                 { orders.Add(NewOrder(town, OrderKind.ContractTown, $"autotest open {_bs.TownName(town)}", maxBags: 1, reserveGold: 8_000)); return; }
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
+                // HM_AUTOTEST_HULL=bits: remodel the flagship's bow/stern slot first (1 = bow sail, 2 = stern sail, 3 = both).
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_HULL") is { Length: > 0 } hb && !_autoTestHull && HasFacility(town, 2))
+                {
+                    _autoTestHull = true;
+                    int fid = FlagshipId(), cur = W.Ships[fid].EquipmentFlags;
+                    int want = (cur & ~((1 << 0) | (1 << 6) | (1 << 8) | (1 << 1) | (1 << 7))) | int.Parse(hb);
+                    Note($"[AUTOTEST] hull #{fid} {cur} -> {want}");
+                    if (want != cur) { orders.Add(NewOrder(town, OrderKind.RemodelShip, "autotest hull", targetShipId: fid, desiredHullFlags: want)); return; }
+                }
                 _autoTestStart = W.WorldTick;
                 Note($"[AUTOTEST] depart {town}->{hops[_autoHop + 1]} tick {W.WorldTick} budget16 [{string.Join(",", Enumerable.Range(0, 16).Select(h => R.Sailing.AutoSailBudget(h * 16, W.TownStatics[town].SeaEntryX, W.TownStatics[town].SeaEntryY)))}] ships [{string.Join(" ", ShipIds().Select(i => { var sp = R.Ships.SailPower(W.Ships[i]); return $"t{W.Ships[i].ShipTypeId}:{sp.Front}/{sp.Main}/{sp.Mizzen}/{sp.Lateen}"; }))}]");
                 orders.Add(NewOrder(town, OrderKind.Depart, "autotest", destinationTownId: hops[_autoHop + 1], allowAutoSail: Environment.GetEnvironmentVariable("HM_AUTOTEST_MANUAL") != "1"));
