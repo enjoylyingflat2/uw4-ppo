@@ -145,7 +145,7 @@ public sealed partial class HuameiRunner
                 o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the aide's cabin (letters)"));
             }
             o.Add(NewOrder(here, OrderKind.SendDeclareWar, $"declare war on #{force}", targetItemId: force));
-        }, Ready: () => !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)) && (FootholdsOk(force) || !CanSlander()));
+        }, Ready: () => !OpenBlocked(force) && (FootholdsOk(force) || !CanSlander()));
 
     private int Unoccupied(int t) => 100 - W.Towns[t].ForceShares.Where(x => x.ForceId != Uw4Constants.NO_FORCE).Sum(x => (int)x.SharePercent);
     private readonly Dictionary<int, int[]> _houseTowns = new();
@@ -197,7 +197,10 @@ public sealed partial class HuameiRunner
                 o.Add(NewOrder(here, OrderKind.RestAtInn, $"wait for the war on #{force}"));
                 return;
             }
-            var heldElse = HouseTownsB(force).Where(t => t != here && FullyHeld(t) && ShareOf(t, force) > 0 && TownQueries.RegionOf(W, t) == TownQueries.RegionOf(W, here)).ToArray();
+            // slander targets: 100% ports elsewhere, and (advisor BB) the capital once it sits at its floor (= active fleets): a letter
+            // landing then takes it under the floor, and with every other port at 0 the house dissolves
+            var heldElse = HouseTownsB(force).Where(t => t != here && ShareOf(t, force) > 0 && TownQueries.RegionOf(W, t) == TownQueries.RegionOf(W, here)
+                && (FullyHeld(t) || t == CapitalOf(force) && ShareOf(t, force) <= SqueezeFloor(force, t) + 2)).ToArray();
             bool sideLetter = heldElse.Length > 0 && CanSlander() && R.Crew.FindFlagshipRolePerson(2) == (int)W.ProtagonistId && SlanderAct(force, here, heldElse, o, noWait: true);
             if (!HouseTownsB(force).Contains(here) || HousePortDone(force, here, capital)) return;
             if (sideLetter && FullyHeld(here)) return;
@@ -221,6 +224,28 @@ public sealed partial class HuameiRunner
         }, Live: true);
 
     private readonly Dictionary<int, long> _houseTruceDay = new();
+    private readonly Dictionary<int, List<long>> _goodwillDays = new();
+    private int FriendTo(int force) => Uw4.Core.Rules.SchemeRules.Friendship(W, force, PF);
+    private static readonly int GoodwillTarget = EnvInt("HM_GOODWILL", 45);
+    /// <summary>After the truce: a frozen house loses friendship with us every month (it can buy nothing) and declares war under 20,
+    /// then buys its shares back. Goodwill letters (+2..4 each, settle in 8-12 days) from a guild of its region lift it first.</summary>
+    private RouteStep GoodwillStep(int force, int town) => new($"親善信給 #{force}（防它再宣戰）",
+        () => Gone(force) || AtWar(force) || FriendTo(force) + 3 * PendingGoodwill(force) >= GoodwillTarget,
+        here => FacilityOpenAt(here, FGuild) && TownQueries.RegionOf(W, here) == TownQueries.RegionOf(W, town) ? here
+            : Nearest(here, RegionTownsB(TownQueries.RegionOf(W, town)).Where(t => FacilityOpenAt(t, FGuild)).DefaultIfEmpty(town).ToArray()),
+        (here, o) =>
+        {
+            if (!FacilityOpenAt(here, FGuild) || TownQueries.RegionOf(W, here) != TownQueries.RegionOf(W, town)) return;
+            int need = (GoodwillTarget - FriendTo(force) - 3 * PendingGoodwill(force) + 2) / 3;
+            Note($"[GOODWILL] d{_bs.ElapsedDays} #{force} friendship {FriendTo(force)} pending {PendingGoodwill(force)} send {Math.Clamp(need, 1, 5)}");
+            if (!_goodwillDays.ContainsKey(force)) _goodwillDays[force] = new();
+            for (int k = 0; k < Math.Clamp(need, 1, 5); k++)
+            {
+                _goodwillDays[force].Add(_bs.ElapsedDays);
+                o.Add(NewOrder(here, OrderKind.SendGoodwill, $"goodwill to #{force} ({k + 1})", targetItemId: force));
+            }
+        }, Ready: () => !Gone(force) && !AtWar(force) && _houseSqueezed.Contains(force));
+    private int PendingGoodwill(int force) => _goodwillDays.TryGetValue(force, out var l) ? l.Count(d => _bs.ElapsedDays - d <= 12) : 0;
     private readonly Dictionary<int, int> _houseTruceN = new();
     /// <summary>After the squeeze: truce at once, so the house cannot squeeze our shares back.</summary>
     private RouteStep HouseTruceStep(int force, int town) => new($"寄停戰信給 #{force}（等生效）", () => !AtWar(force) || Gone(force),
@@ -264,6 +289,7 @@ public sealed partial class HuameiRunner
         yield return WarStep(force, town);
         yield return SqueezeB(force) with { Ready = () => WarPending(force) || AtWar(force) && HouseTownsB(force).Any(t => !HousePortDone(force, t) && (!FullyHeld(t) || CanSlander())), Done = () => Gone(force) || _houseSqueezed.Contains(force) || (HouseTownsB(force).All(t => HousePortDone(force, t)) || Frozen(force)) && _houseSqueezed.Add(force) };
         yield return HouseTruceStep(force, town);
+        yield return GoodwillStep(force, town);
         if (!slander) yield break;
         yield return FlagTypeStep(26, () => !Gone(force) && _houseSqueezed.Contains(force) && HasHannibal());
         yield return SlanderStep(force, region);
@@ -271,7 +297,7 @@ public sealed partial class HuameiRunner
     private readonly HashSet<int> _houseSqueezed = new();
     /// <summary>Crippled enough to freeze with a truce: no free share left anywhere (at peace it can only buy free share), small
     /// leftovers, low treasury. The last few points go later with a slander or a won battle nearby.</summary>
-    private bool Frozen(int force) => AtWar(force)
+    private bool Frozen(int force) => AtWar(force) && (!CanSlander() || EnvInt("HM_FREEZE_ALL", 0) == 1)
         && HouseTownsB(force).All(t => Unoccupied(t) <= 3 && ShareOf(t, force) <= (t == CapitalOf(force) ? Math.Max(SqueezeFloor(force, t), 8) : 20))
         && Note2($"[FROZEN] d{_bs.ElapsedDays} #{force} treasury {W.Forces[force].TreasuryGold:N0} " + string.Join(" ", HouseTownsB(force).Select(t => $"T{t}:{ShareOf(t, force)}")));
     private bool Note2(string s) { Note(s); return true; }
@@ -382,7 +408,7 @@ public sealed partial class HuameiRunner
 
     /// <summary>Before the war: slander every port the house holds 100% until there is a gap, then contract it (no war needed).</summary>
     private RouteStep OpenStep(int force) => new($"壞話開缺口＋簽約 #{force}", () => Gone(force) || _houseSqueezed.Contains(force) || AtWar(force) || WarPending(force) ||
-        FootholdsOk(force) && !HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force)) && HouseTownsB(force).Where(t => !FullyHeld(t)).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0) && HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) || FootholdsOk(force) && (!_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0)),
+        FootholdsOk(force) && !OpenBlocked(force) && HouseTownsB(force).Where(t => !FullyHeld(t)).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0) && HouseTownsB(force).Any(t => R.Town.GetPlayerShare(t) > 0) || FootholdsOk(force) && (!_openNeeded.Contains(force) && !HouseTownsB(force).Any(FullyHeld) || HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0)),
         here =>
         {
             int reg = TownQueries.RegionOf(W, W.Forces[force].CapitalTownId);
@@ -415,7 +441,11 @@ public sealed partial class HuameiRunner
     private readonly HashSet<int> _openNeeded = new();
     private readonly Dictionary<int, long> _openStart = new();
     private long OpenDays(int force) { if (!_openStart.ContainsKey(force)) _openStart[force] = _bs.ElapsedDays; return _bs.ElapsedDays - _openStart[force]; }
-    private bool FootholdsOk(int force) => !ThinFootholds(force).Any() || _openStart.TryGetValue(force, out long st) && _bs.ElapsedDays - st > 120;
+    private static readonly int OpenLimit = EnvInt("HM_OPEN_DAYS", 45);
+    /// <summary>A fully held outer port blocks the war (it would fire on us) until the opening phase has run OpenLimit days.</summary>
+    private bool OpenBlocked(int force) => HouseTownsB(force).Any(t => FullyHeld(t) && t != CapitalOf(force))
+        && !(_openStart.TryGetValue(force, out long st0) && _bs.ElapsedDays - st0 > OpenLimit);
+    private bool FootholdsOk(int force) => !ThinFootholds(force).Any() || _openStart.TryGetValue(force, out long st) && _bs.ElapsedDays - st > OpenLimit;
     private IEnumerable<int> ThinFootholds(int force) => HouseTownsB(force).Where(t => ShareOf(t, force) > 30 && R.Town.GetPlayerShare(t) is > 0 and < 10);
     private readonly List<(long Day, int Town)> _slanderTo = new();
     private bool HouseOpened(int force) => HouseTownsB(force).All(t => ShareOf(t, force) == 0 || R.Town.GetPlayerShare(t) > 0);
