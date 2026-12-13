@@ -1,5 +1,7 @@
 # 華梅線唯一標準（2026-12-13 起）
 
+> 這份在 `uw4-algo` 的 `docs/huamei/STANDARD.md` 和 `uw4-ppo` 的 `huamei/STANDARD.md` 各放一份，內容相同，只有文件路徑不同。
+
 所有做李華梅速通的線（Claude、Dot A、Dot B、Duet、Neon）都用這一份判斷。其他文件與這份衝突時，以這份為準。
 
 ## 一、唯一大方向
