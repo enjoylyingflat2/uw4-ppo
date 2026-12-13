@@ -559,6 +559,13 @@ public sealed partial class SeaNavigator
             _bestWpDist = double.MaxValue;
             _bestWpTick = tick;
         }
+        // UW4SR_LOOKAHEAD=1: on open water aim at the farthest path node in straight line of sight, so tacking (ChooseHeading)
+        // works toward the real direction instead of an A* detour node (Cape Verde -> Cayenne lost ~half its VMG this way).
+        if (Lookahead && _wp < _path.Count - 1 && OpenWater(x, y))
+        {
+            for (int j = _path.Count - 1; j > _wp; j--)
+                if (Map.LineClear((x, y), _path[j])) { _wp = j; _bestWpDist = double.MaxValue; _bestWpTick = tick; break; }
+        }
         (int X, int Y) wp = _path[Math.Min(_wp, _path.Count - 1)];
         double d = PassMap.PixelDistance(x, y, wp.X, wp.Y);
 
@@ -1576,6 +1583,7 @@ public sealed partial class SeaNavigator
 
     // UW4SR_WIND_ASTAR=1 (claude line Q25): plan paths by sailing time using the climate wind of each 800 px cell, not by distance
     private static readonly bool WindAstar = Environment.GetEnvironmentVariable("UW4SR_WIND_ASTAR") == "1";
+    private static readonly bool Lookahead = Environment.GetEnvironmentVariable("UW4SR_LOOKAHEAD") == "1";
     private double[]? _windCache; private (int, int, int, int) _windKey; private double _windMax;
     private Func<int, int, int, double> WindSpeedFunc(out double vmax)
     {
