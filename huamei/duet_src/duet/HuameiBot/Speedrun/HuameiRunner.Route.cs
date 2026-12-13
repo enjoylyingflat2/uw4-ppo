@@ -33,6 +33,7 @@ public sealed partial class HuameiRunner
     private const int FPlaza = 0, FTrade = 1, FYard = 2, FDock = 3, FTavern = 4, FGuild = 5, FGov = 7, FInn = 8, FRuin = 9, FGate = 11;
 
     private List<RouteStep> _route = new();
+    private string? _stopAt;
     private int _stepIdx = -1;
     private int _replans;
     private long _replanDayB = -1;
@@ -194,7 +195,12 @@ public sealed partial class HuameiRunner
             RouteStep st = _route[i];
             if (st.Done())
             {
-                if (!st.Live) { _sticky.Add(i); Note($"[ROUTE] d{_bs.ElapsedDays} done: {st.Name} (gold {_bs.Gold:N0})"); }
+                if (!st.Live)
+                {
+                    _sticky.Add(i);
+                    Note($"[ROUTE] d{_bs.ElapsedDays} done: {st.Name} (gold {_bs.Gold:N0})");
+                    if (Environment.GetEnvironmentVariable("HM_STOP_AT") is { Length: > 0 } sa && st.Name.StartsWith(sa)) _stopAt = $"stop-at {st.Name} day {_bs.ElapsedDays}";
+                }
                 continue;
             }
             if (st.Ready != null && !st.Ready()) continue;
@@ -208,6 +214,7 @@ public sealed partial class HuameiRunner
             if (Cur is RouteStep n)
             {
                 Note($"[ROUTE] d{_bs.ElapsedDays} now: {n.Name} (gold {_bs.Gold:N0})");
+                MaybeDump(n.Name);
                 if (EnvInt("HM_INFLOG", 0) == 1)
                     Note("[INF] " + string.Join(" ", Enumerable.Range(0, 7).Select(sea => { int r = BestRival(sea, out int rf); return $"s{sea}:me{Influence(sea)}/#{rf}:{r}"; })));
                 if (_rec != null) _rec.Goal = n.Name;
@@ -232,7 +239,7 @@ public sealed partial class HuameiRunner
         if (!ReferenceEquals(s, _replanStep)) { _replanStep = s; if (_replans > 1) _replans = 2; } // a new step gets its own few re-plans
         if (_replans == 1)
         {
-            Note($"[PORT] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} sail={_nav.SailableDays()} fat={_bs.PlayerFleet.Fatigue} step={s?.Name} crew={_bs.PlayerShips.Sum(x => (int)x.SailorCount)}/{_bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x))} w={_bs.PlayerShips.Sum(x => (int)x.Water)} f={_bs.PlayerShips.Sum(x => (int)x.Food)} sup={_bs.PlayerShips.Sum(x => x.RoomTypes.Count(r => r == 9))} arms={_port.CratesOf(93)}/{_port.CratesOf(90)}/{_port.CratesOf(91)} eaInf={Influence(5)} war17={AtWar(17)} ships={_bs.ShipCount} dip={R.Crew.FindFlagshipRolePerson(1)}");
+            Note($"[PORT] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} sail={_nav.SailableDays()} fat={_bs.PlayerFleet.Fatigue} step={s?.Name} flagcrew={(_bs.PlayerFleet.ShipInstanceIds[0] is byte fq && fq != Uw4Constants.NO_SHIP ? $"{W.Ships[fq].SailorCount}/{R.Ships.RequiredCrew(W.Ships[fq])}" : "-")} crew={_bs.PlayerShips.Sum(x => (int)x.SailorCount)}/{_bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x))} w={_bs.PlayerShips.Sum(x => (int)x.Water)} f={_bs.PlayerShips.Sum(x => (int)x.Food)} sup={_bs.PlayerShips.Sum(x => x.RoomTypes.Count(r => r == 9))} arms={_port.CratesOf(93)}/{_port.CratesOf(90)}/{_port.CratesOf(91)} eaInf={Influence(5)} war17={AtWar(17)} ships={_bs.ShipCount} dip={R.Crew.FindFlagshipRolePerson(1)}");
             Housekeeping(town, orders);
             ReqHousekeeping(town, orders);
             if (RouteB) TrimCrewB(town, orders);

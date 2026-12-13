@@ -57,6 +57,7 @@ public sealed partial class HuameiRunner
             foreach (int hf in new[] { 4, 19, 12, 16 })
                 if (!Gone(hf) && (AtWar(hf) || _houseSqueezed.Contains(hf) || _openNeeded.Contains(hf)))
                     Note($"[HSHARE] d{_bs.ElapsedDays} #{hf} war {AtWar(hf)} " + string.Join(" ", HouseTownsB(hf).Select(t => $"T{t}:me{ShareOf(t, 3)}/h{ShareOf(t, hf)}/u{Unoccupied(t)}")));
+            Note($"[MET] d{_bs.ElapsedDays} " + string.Join(" ", new[] { 4, 12, 16, 19 }.Select(f => $"#{f}:{(W.Forces[f].LeaderPersonId < 235 ? W.GetPerson(W.Forces[f].LeaderPersonId).TalkMark : -1)}")));
             Note($"[LV-M] d{_bs.ElapsedDays} hero sea {AbilityRules.ExpLevel(hp.SeaExp)} trade {AbilityRules.ExpLevel(hp.TradeExp)} scheme {R.Ability.GetPersonStat((int)W.ProtagonistId, 8, 19, 0)} #13 scheme {R.Ability.GetPersonStat(13, 8, 19, 0)} gold {_bs.Gold:N0}");
         }
         if (SqueezeForce < 0) return;

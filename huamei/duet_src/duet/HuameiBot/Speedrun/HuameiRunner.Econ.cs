@@ -16,9 +16,32 @@ public sealed partial class HuameiRunner
 
     private bool HasFacility(int town, int fac) => (W.Towns[town].FacilityBitmask & (1u << fac)) != 0;
 
+    private readonly Dictionary<string, int> _waitedAt = new();
+    private static int? WaitKnob(string step)
+    {
+        string? v = Environment.GetEnvironmentVariable("HM_WAIT_AT");
+        if (string.IsNullOrEmpty(v)) return null;
+        foreach (string part in v.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int c = part.LastIndexOf(':');
+            if (c > 0 && step.StartsWith(part[..c]) && int.TryParse(part[(c + 1)..], out int k)) return k;
+        }
+        return null;
+    }
     private void PlanPort(int town, List<PortOrder> orders)
     {
-        if (_cfg.Stage == "route") { PlanRoutePort(town, orders); return; }
+        if (_cfg.Stage == "route")
+        {
+            // HM_WAIT_AT="prefix:k": rest k days at the first port of that step (branch search knob: new weather and dice after)
+            if (Cur is RouteStep ws && WaitKnob(ws.Name) is int k && _waitedAt.GetValueOrDefault(ws.Name) < k && HasFacility(town, FInn))
+            {
+                _waitedAt[ws.Name] = _waitedAt.GetValueOrDefault(ws.Name) + 1;
+                orders.Add(NewOrder(town, OrderKind.RestAtInn, $"branch wait {_waitedAt[ws.Name]}/{k} at {ws.Name}"));
+                return;
+            }
+            PlanRoutePort(town, orders);
+            return;
+        }
         if (_cfg.Stage == "hunt") { PlanHuntPort(town, orders); return; }
         PlanEconPort(town, orders);
     }

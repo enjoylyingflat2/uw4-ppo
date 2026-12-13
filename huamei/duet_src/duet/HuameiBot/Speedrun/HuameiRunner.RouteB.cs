@@ -102,6 +102,8 @@ public sealed partial class HuameiRunner
         {
             r.Add(new("E141 南洋廣場", () => Played(141), here => Nearest(here, 81, 49, 47, 48),
                 (here, o) => { if (here is 81 or 49 or 47 or 48) o.Add(NewOrder(here, OrderKind.EnterFacility, "E141 plaza", facilityId: FPlaza)); }));
+            // early house removal (advisor BB): Kuhn is met at Manila (E36); his ports still have free share and his treasury is ~100k
+            if (EarlyHouses.Contains(16)) r.AddRange(HouseBlock(16, Malacca, 4, slander: false));
             r.Add(MeetStep("大阪酒館認識櫻子", 231, Osaka, () => Played(278)));
             r.Add(EvStep("E278 大阪酒館", 278, Osaka, FTavern, () => Played(141)));
             r.Add(EvStep("E279 澳門酒館", 279, Macau, FTavern));
@@ -213,22 +215,29 @@ public sealed partial class HuameiRunner
                 return;
             }
             int need = Math.Max(0, ShareOf(here, force) - SqueezeFloor(force, here)) + Unoccupied(here);
-            for (int k = 0; k < Math.Max(1, (need + 19) / 20); k++)
-                o.Add(NewOrder(here, k % 2 == 0 ? OrderKind.InvestEco : OrderKind.InvestMil, $"squeeze F{force}", maxBags: 100, reserveGold: 50_000));
+            // commercial investment only: it stops when no share room is left. A military investment always runs its 5 rounds
+            // (5 days) even at 100% share — that was ~10 wasted days per port.
+            o.Add(NewOrder(here, OrderKind.InvestEco, $"squeeze F{force}", maxBags: Math.Max(20, need + 20), reserveGold: 50_000));
         }, Live: true);
 
     private readonly Dictionary<int, long> _houseTruceDay = new();
+    private readonly Dictionary<int, int> _houseTruceN = new();
     /// <summary>After the squeeze: truce at once, so the house cannot squeeze our shares back.</summary>
     private RouteStep HouseTruceStep(int force, int town) => new($"寄停戰信給 #{force}（等生效）", () => !AtWar(force) || Gone(force),
-        here => FacilityOpenAt(here, FGuild) ? here : town,
+        // the nearest guild of the house's region (a fixed town cost 17 days from Manado)
+        here => FacilityOpenAt(here, FGuild) && TownQueries.RegionOf(W, here) == TownQueries.RegionOf(W, town) ? here
+            : Nearest(here, RegionTownsB(TownQueries.RegionOf(W, town)).Where(t => FacilityOpenAt(t, FGuild)).DefaultIfEmpty(town).ToArray()),
         (here, o) =>
         {
             if (!FacilityOpenAt(here, FGuild)) return;
-            if (_houseTruceDay.TryGetValue(force, out long d0) && _bs.ElapsedDays - d0 < 14)
+            // a letter settles 8-12 days later and may fail: send one a day (up to 6) instead of one per 14 days
+            if (_houseTruceDay.TryGetValue(force, out long d0) && (_bs.ElapsedDays - d0 < 1 || _houseTruceN.GetValueOrDefault(force) >= 6 && _bs.ElapsedDays - d0 < 14))
             {
                 o.Add(NewOrder(here, OrderKind.RestAtInn, $"wait for the truce with #{force}"));
                 return;
             }
+            if (_houseTruceDay.TryGetValue(force, out long d1) && _bs.ElapsedDays - d1 >= 14) _houseTruceN[force] = 0;
+            _houseTruceN[force] = _houseTruceN.GetValueOrDefault(force) + 3;
             _houseTruceDay[force] = _bs.ElapsedDays;
             if (R.Crew.FindFlagshipRolePerson(1) != (int)W.ProtagonistId)
             {
@@ -236,10 +245,11 @@ public sealed partial class HuameiRunner
                 o.Add(NewOrder(here, OrderKind.ApplyDeck, "Huamei to the aide's cabin (letters)"));
             }
             Note($"[TRUCE-H] d{_bs.ElapsedDays} #{force} me {W.Forces[W.PlayerForceId].SeaAreaInfluence.Sum(x => (int)x)} vs {W.Forces[force].SeaAreaInfluence.Sum(x => (int)x)}");
-            o.Add(NewOrder(here, OrderKind.SendTruce, $"truce to #{force}", targetItemId: force));
+            for (int k = 0; k < 3; k++) o.Add(NewOrder(here, OrderKind.SendTruce, $"truce to #{force} ({k + 1})", targetItemId: force));
         }, Ready: () => !Gone(force) && AtWar(force) && _houseSqueezed.Contains(force));
 
     /// <summary>The whole house-removal block: war, squeeze to the floor, truce; slander the capital remnant later.</summary>
+    private static readonly HashSet<int> EarlyHouses = (Environment.GetEnvironmentVariable("HM_EARLY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
     private static readonly bool SkipHouse = EnvInt("HM_SKIP_HOUSE", 0) == 1; // test switch: measure the rest of the route
     private IEnumerable<RouteStep> HouseBlock(int force, int town, int region, bool slander = true)
     {
@@ -252,13 +262,19 @@ public sealed partial class HuameiRunner
         yield return FlagTypeStep(26, () => !Gone(force) && !_houseSqueezed.Contains(force) && HasHannibal() && HouseTownsB(force).Any(FullyHeld)) with { Name = $"旗艦換 26 型（壞話開缺口 #{force}）" };
         yield return OpenStep(force);
         yield return WarStep(force, town);
-        yield return SqueezeB(force) with { Ready = () => WarPending(force) || AtWar(force) && HouseTownsB(force).Any(t => !HousePortDone(force, t) && (!FullyHeld(t) || CanSlander())), Done = () => Gone(force) || _houseSqueezed.Contains(force) || HouseTownsB(force).All(t => HousePortDone(force, t)) && _houseSqueezed.Add(force) };
+        yield return SqueezeB(force) with { Ready = () => WarPending(force) || AtWar(force) && HouseTownsB(force).Any(t => !HousePortDone(force, t) && (!FullyHeld(t) || CanSlander())), Done = () => Gone(force) || _houseSqueezed.Contains(force) || (HouseTownsB(force).All(t => HousePortDone(force, t)) || Frozen(force)) && _houseSqueezed.Add(force) };
         yield return HouseTruceStep(force, town);
         if (!slander) yield break;
         yield return FlagTypeStep(26, () => !Gone(force) && _houseSqueezed.Contains(force) && HasHannibal());
         yield return SlanderStep(force, region);
     }
     private readonly HashSet<int> _houseSqueezed = new();
+    /// <summary>Crippled enough to freeze with a truce: no free share left anywhere (at peace it can only buy free share), small
+    /// leftovers, low treasury. The last few points go later with a slander or a won battle nearby.</summary>
+    private bool Frozen(int force) => AtWar(force)
+        && HouseTownsB(force).All(t => Unoccupied(t) <= 3 && ShareOf(t, force) <= (t == CapitalOf(force) ? Math.Max(SqueezeFloor(force, t), 8) : 20))
+        && Note2($"[FROZEN] d{_bs.ElapsedDays} #{force} treasury {W.Forces[force].TreasuryGold:N0} " + string.Join(" ", HouseTownsB(force).Select(t => $"T{t}:{ShareOf(t, force)}")));
+    private bool Note2(string s) { Note(s); return true; }
 
     /// <summary>Fleet speed is the flagship's: for long search legs lead with the best-sailed ship (the staff ship is slow).</summary>
     private int SailSum(int sid) { var p = R.Ships.SailPower(W.Ships[sid]); return p.Front + p.Main + p.Mizzen + p.Lateen; }
@@ -329,7 +345,10 @@ public sealed partial class HuameiRunner
     /// <summary>Out of the house wars: dismiss sailors beyond 1.15x required, or the supply range collapses.</summary>
     private void TrimCrewB(int here, List<PortOrder> o)
     {
-        bool war = new[] { 4, 12, 16, 19 }.Any(f => !Gone(f) && (AtWar(f) || WarPending(f)));
+        // keep a war crew only while a house step is running; houses re-declare war on their own, and a war crew on 12 supply
+        // rooms cannot cross open water (Cape Verde loop, 12 turn-backs)
+        string cur = Cur?.Name ?? "";
+        bool war = (cur.Contains("擠股") || cur.Contains("宣戰") || cur.Contains("壞話") || cur.Contains("戰艦")) && new[] { 4, 12, 16, 19 }.Any(f => !Gone(f) && (AtWar(f) || WarPending(f)));
         if (war || !_houseWarSeen) return; // only after a house war filled the ships
         _ui.FullCrew = false;
         int have = _bs.PlayerShips.Sum(x => (int)x.SailorCount), req = _bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x));
@@ -343,10 +362,21 @@ public sealed partial class HuameiRunner
         int have = _bs.PlayerShips.Sum(x => (int)x.SailorCount), cap = _bs.PlayerShips.Sum(x => R.Ships.MaxCrewCapacity(x));
         _ui.FullCrew = true; // keep every recruit (the alloc window otherwise trims to 1.15x required)
         _houseWarSeen = true;
-        if (have * 100 >= cap * 95 || !FacilityOpenAt(here, FTavern) || _crewDay == (int)_bs.ElapsedDays) return false;
+        // a war crew must still sail 18 days on full supply rooms (758 sailors on 12 rooms starved on every leg of the #12 squeeze)
+        int req = Math.Max(1, _bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x)));
+        int target = Math.Max(req * 115 / 100, Math.Min(cap * 95 / 100, R.Pier.SupplyCapacity() * 5 / 18));
+        if (_crewDay == (int)_bs.ElapsedDays) return false;
+        if (have > target * 120 / 100)
+        {
+            _crewDay = (int)_bs.ElapsedDays;
+            Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have} > supply target {target} (req {req}) → trim");
+            o.Add(NewOrder(here, OrderKind.CrewAlloc, "trim war crew to the supply range", crewFactor: Math.Max(1.13, (double)target / req)));
+            return false;
+        }
+        if (have * 100 >= target * 95 || !FacilityOpenAt(here, FTavern)) return false;
         _crewDay = (int)_bs.ElapsedDays;
-        Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have}/{cap} power {_nav.War.MyPower():F0}");
-        o.Add(NewOrder(here, OrderKind.RecruitSailors, "fill crew (house war)", allowTreatAll: true, crewFactor: 50));
+        Note($"[CREW] d{_bs.ElapsedDays} {_bs.TownName(here)} sailors {have}/{target} (req {req} cap {cap}) power {_nav.War.MyPower():F0}");
+        o.Add(NewOrder(here, OrderKind.RecruitSailors, "fill crew (house war)", allowTreatAll: true, crewFactor: Math.Max(1.13, (double)target / req)));
         return true;
     }
 
@@ -575,8 +605,10 @@ public sealed partial class HuameiRunner
         {
             // Africa (first visit; E47 plays on any Africa town and starts the war with #12)
             TreatFirstStep("請全場到非洲第一", 2, 1100, Sofala, () => Played(290) && Played(49)),
-            HouseTruceStep(12, Sofala) with { Name = "先跟 #12 停戰（E47 開的戰）", Ready = () => !Gone(12) && AtWar(12) && !_houseSqueezed.Contains(12) && !Played(290) },
         };
+        // early (advisor BB): E47 opens the war with #12 on the first Africa visit; squeeze it now while its treasury is ~60k
+        if (EarlyHouses.Contains(12)) list.AddRange(HouseBlock(12, Sofala, 2, slander: false));
+        else list.Add(HouseTruceStep(12, Sofala) with { Name = "先跟 #12 停戰（E47 開的戰）", Ready = () => !Gone(12) && AtWar(12) && !_houseSqueezed.Contains(12) && !Played(290) });
         list.AddRange(new RouteStep[] {
             EvStep("E290 聖喬治公會", 290, StGeorge, FGuild, () => Influence(2) >= 1000),
             EvStep("E140 聖喬治碼頭收曼努埃爾", 140, StGeorge, FDock),
@@ -595,6 +627,8 @@ public sealed partial class HuameiRunner
             new("E268 地中海酒館", () => Played(268), here => med.Contains(here) && FacilityOpenAt(here, FTavern) ? here : Istanbul,
                 (here, o) => { if (med.Contains(here)) o.Add(NewOrder(here, OrderKind.EnterFacility, "E268 tavern", facilityId: FTavern)); }, Ready: () => Influence(1) >= 1000),
             EvStep("E269 伊斯坦堡公會", 269, Istanbul, FGuild, () => Played(268)),
+            // the 30-day leg must not stop for supplies: holds beyond the story crates become supply rooms
+            OceanRefitStep("休達往返前改補給艙", -1, 0, () => Played(269) && !Flag(33)),
             // E106 (leave Istanbul) starts the clock, E92 at Ceuta, E93 back at Istanbul within 30 days sets flag 33; a late
             // return asks to retry, so the leg repeats until it is fast enough.
             new("休達往返（30 天內）", () => Flag(33), here => PlayCount(106) > PlayCount(92) ? Ceuta : PlayCount(92) > PlayCount(93) ? Istanbul : here == Istanbul ? Ceuta : Istanbul,
@@ -627,6 +661,10 @@ public sealed partial class HuameiRunner
             TreatFirstStep("請全場到北海第一", 0, 800, London, () => Played(256) && Played(124)),
             DockStep("E256 北海碼頭", 256, ns, () => TalkMark(215) >= 2 && Influence(0) >= 700),
             EvStep("E257 倫敦公會（借藥）", 257, London, FGuild, () => Played(256)),
+        });
+        // early (advisor BB): Clifford is met by now; squeeze him before he monopolises London and Brest
+        if (EarlyHouses.Contains(4)) list.AddRange(HouseBlock(4, London, 0, slander: false));
+        list.AddRange(new RouteStep[] {
             WarFleetStep(London, 19),
             // E257 gives the lime-juice info: search #21 off Sao Tome, then cross from the Gulf of Guinea
             OceanRefitStep("倫敦改補給艙（南下＋橫渡大西洋）", London, 1, () => Played(257) && !Played(298)),

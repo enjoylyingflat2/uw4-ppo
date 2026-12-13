@@ -67,8 +67,10 @@ public sealed partial class HuameiRunner : IYesNoPolicy
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         uint rngSeed = (uint)_cfg.Seed;
-        GameSession s = HeadlessVideo.StartAtTitle(_data, rngSeed);
-        _bs = BotSession.Attach(s, _data, "huamei_title");
+        // HM_RESUME=<snapshot>: continue a route from a dumped fork point (dev tool: branch search on one segment)
+        System.Text.Json.Nodes.JsonObject? snap = Environment.GetEnvironmentVariable("HM_RESUME") is { Length: > 0 } rp ? PhaseSnapshot.Read(rp) : null;
+        GameSession s = snap != null ? PhaseSnapshot.StartSession(snap, _data) : HeadlessVideo.StartAtTitle(_data, rngSeed);
+        _bs = BotSession.Attach(s, _data, snap != null ? "resume" : "huamei_title");
         if (_cfg.TapePath != null)
             _bs.Rec = _rec = new DuetRecorder(s, _data, _cfg.TapePath, rngSeed, _cfg.Commit, "duet/huamei-a route bot");
         _inTitle = true;
@@ -79,6 +81,15 @@ public sealed partial class HuameiRunner : IYesNoPolicy
         _combat = new CombatIntent();
         _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);
+        if (snap != null)
+        {
+            _inTitle = false;
+            _route = BuildRouteB();
+            _nav.WantVillageDock = WantVillage;
+            PhaseSnapshot.Apply(snap, SnapshotObjects());
+            _bs.ResyncEpoch();
+            _log.Add($"[RESUME] d{_bs.ElapsedDays} step {_stepIdx} {Cur?.Name} from {Environment.GetEnvironmentVariable("HM_RESUME")}");
+        }
 
         _beatM = -1;
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromMinutes(_cfg.Minutes);
@@ -93,6 +104,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
             ReqWatch();
             FarmCountSale();
             if (EndingReached()) { stop = $"ending on day {_bs.ElapsedDays}"; break; }
+            if (_stopAt != null) { stop = _stopAt; break; }
 
             PendingInput p = _bs.Pending;
             if (_bs.Steps / 1_000_000 != _beatM) { _beatM = _bs.Steps / 1_000_000; Note($"[BEAT] {_bs.Steps} d{_bs.ElapsedDays} screen {p.Screen} kind {p.Kind} step {(_route != null ? Cur?.Name : "")} town {_bs.CurrentTown} pos {W.Fleets[W.PlayerFleetId].PosX},{W.Fleets[W.PlayerFleetId].PosY} status {W.PlayerFleetStatus}"); }
@@ -128,6 +140,26 @@ public sealed partial class HuameiRunner : IYesNoPolicy
     }
 
     private long _beatM;
+    private Dictionary<string, object> SnapshotObjects() => new()
+    {
+        ["runner"] = this, ["bs"] = _bs, ["ui"] = _ui, ["nav"] = _nav, ["planner"] = _planner,
+        ["combat"] = _combat, ["battle"] = _battle, ["port"] = _port,
+    };
+    private readonly HashSet<string> _dumped = new();
+    /// <summary>HM_DUMP_AT=prefix1;prefix2 and HM_DUMP_DIR: write a fork point when a route step with that name prefix starts.</summary>
+    private void MaybeDump(string stepName)
+    {
+        string? at = Environment.GetEnvironmentVariable("HM_DUMP_AT"), dir = Environment.GetEnvironmentVariable("HM_DUMP_DIR");
+        if (string.IsNullOrEmpty(at) || string.IsNullOrEmpty(dir)) return;
+        foreach (string pre in at.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!stepName.StartsWith(pre) || !_dumped.Add(pre)) continue;
+            string path = System.IO.Path.Combine(dir, $"s{_cfg.Seed}_{_dumped.Count}_d{_bs.ElapsedDays}.json");
+            PhaseSnapshot.Write(path, (int)_cfg.Seed, _stepIdx, _bs.ElapsedDays, _bs.Session, SnapshotObjects());
+            _log.Add($"[DUMP] d{_bs.ElapsedDays} {stepName} -> {path}");
+            if (Environment.GetEnvironmentVariable("HM_STOP_AFTER_DUMP") == "1") _stopAt = $"dumped {stepName} day {_bs.ElapsedDays}";
+        }
+    }
     private string _cargoSeen = "";
 
     // ───────────────────────── proofs and ending ─────────────────────────
@@ -230,6 +262,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
                         if (_port.VisitSerial != _bs.ArrivalSerial) _docks++;
                         var orders = new List<PortOrder>();
                         PlanPort(_bs.CurrentTown, orders);
+                        if (Environment.GetEnvironmentVariable("HM_ORDER_LOG") == "1") Note($"[ORDERS] d{_bs.ElapsedDays} {_bs.TownName(_bs.CurrentTown)} " + string.Join(" | ", orders.Select(x => $"{x.Kind}:{x.Why}")));
                         _port.BeginVisit(orders);
                     }
                     if (!_port.HandleTown(p)) _ui.HandleDefault(p);

@@ -116,7 +116,9 @@ internal static class PhaseSnapshot
             // tuple-keyed dictionaries (P8Rich misses/bans) cannot be JSON keys: leave them out, resume keeps the initial value
             if (f.FieldType.IsGenericType && f.FieldType.GetGenericArguments()[0].Name.StartsWith("ValueTuple", StringComparison.Ordinal)
                 && typeof(System.Collections.IDictionary).IsAssignableFrom(f.FieldType)) continue;
-            j[f.Name] = v is Random r ? CaptureRandom(r) : JsonSerializer.SerializeToNode(v, f.FieldType, Opt);
+            // route steps hold lambdas (Huamei runner): a field that does not serialize is left out and rebuilt on resume
+            try { j[f.Name] = v is Random r ? CaptureRandom(r) : JsonSerializer.SerializeToNode(v, f.FieldType, Opt); }
+            catch (Exception) { }
         }
         return j;
     }
@@ -126,9 +128,30 @@ internal static class PhaseSnapshot
         foreach (FieldInfo f in Fields(o))
         {
             if (!j.ContainsKey(f.Name)) continue; // field added after the dump: keep its initial value
-            if (f.FieldType == typeof(Random)) RestoreRandom((Random)f.GetValue(o)!, j[f.Name]!.AsObject());
-            else f.SetValue(o, j[f.Name].Deserialize(f.FieldType, Opt));
+            try
+            {
+                if (f.FieldType == typeof(Random)) RestoreRandom((Random)f.GetValue(o)!, j[f.Name]!.AsObject());
+                else if (!f.IsInitOnly) f.SetValue(o, j[f.Name].Deserialize(f.FieldType, Opt));
+                else if (f.GetValue(o) is System.Collections.IList or System.Collections.IDictionary or System.Collections.IEnumerable && j[f.Name].Deserialize(f.FieldType, Opt) is object nv)
+                    CopyInto(f.GetValue(o)!, nv);
+            }
+            catch (Exception) { }
         }
+    }
+
+    /// <summary>readonly collections: clear and refill the existing instance (HashSet, List, Dictionary).</summary>
+    private static void CopyInto(object target, object source)
+    {
+        var t = target.GetType();
+        t.GetMethod("Clear")?.Invoke(target, null);
+        if (target is System.Collections.IDictionary td && source is System.Collections.IDictionary sd)
+        {
+            foreach (System.Collections.DictionaryEntry e in sd) td[e.Key] = e.Value;
+            return;
+        }
+        var add = t.GetMethod("Add", new[] { t.IsGenericType ? t.GetGenericArguments()[0] : typeof(object) });
+        if (add == null || source is not System.Collections.IEnumerable se) return;
+        foreach (object? x in se) add.Invoke(target, new[] { x });
     }
 
     // System.Random(seed) keeps its Knuth state in _impl._prng { _seedArray, _inext, _inextp }
