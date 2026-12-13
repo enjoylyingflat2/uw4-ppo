@@ -393,7 +393,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
         if (_exploreDone % 100 == 0 || _exploreDone == ExploreTest - 1)
         {
             var h = W.GetPerson(hero);
-            Note($"[EXPLORE] n {_exploreDone} d{_bs.ElapsedDays} tick {W.WorldTick} fat {_bs.PlayerFleet.Fatigue} seaExp {h.SeaExp} tradeExp {h.TradeExp} lv {Uw4.Core.Rules.AbilityRules.CompositeLevel(h)} scheme {R.Ability.GetPersonStat(hero, 8, 19, 0)} eloq {R.Ability.GetPersonStat(hero, 7, 6, 0)} stats [{string.Join(",", h.Stats.ToArray())}] all10 [{string.Join(",", Enumerable.Range(0, 10).Select(k => R.Ability.BasePersonStat(hero, k)))}] crew {_bs.PlayerShips.Sum(x => (int)x.SailorCount)} w {_bs.PlayerShips.Sum(x => (int)x.Water)}");
+            Note($"[EXPLORE] n {_exploreDone} d{_bs.ElapsedDays} tick {W.WorldTick} fat {_bs.PlayerFleet.Fatigue} seaExp {h.SeaExp} tradeExp {h.TradeExp} lv {Uw4.Core.Rules.AbilityRules.CompositeLevel(h)} scheme {R.Ability.GetPersonStat(hero, 8, 19, 0)} eloq {R.Ability.GetPersonStat(hero, 7, 6, 0)} stats [{string.Join(",", h.Stats.ToArray())}] all10 [{string.Join(",", Enumerable.Range(0, 10).Select(k => R.Ability.BasePersonStat(hero, k)))}] crew {_bs.PlayerShips.Sum(x => (int)x.SailorCount)} seaCrew [{string.Join(",", _bs.PlayerFleet.MobileShipIds.Where(m => m < W.MobileShips.Length && W.MobileShips[m].ShipSlot != 208).Select(m => (int)W.MobileShips[m].SailorCount))}] w {_bs.PlayerShips.Sum(x => (int)x.Water)}");
         }
         _exploreDone++;
         if (_exploreDone >= ExploreTest && Environment.GetEnvironmentVariable("HM_EXPLORE_CONTINUE") != "1") _stopAt = $"explore test {_exploreDone} day {_bs.ElapsedDays}";
