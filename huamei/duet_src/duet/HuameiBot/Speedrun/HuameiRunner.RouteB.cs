@@ -54,7 +54,8 @@ public sealed partial class HuameiRunner
     {
         int Target() => Math.Max(minAbs, BestRival(region, out _) + 60);
         bool reached = false;
-        return new(name, () => (skip?.Invoke() ?? false) || (reached |= Influence(region) >= Target() && IsFirst(region))
+        // with all seven proofs the regional firsts are no longer needed (a lost India first pulled the fleet back 60 days before the ending)
+        return new(name, () => (skip?.Invoke() ?? false) || AllProofs() || (reached |= Influence(region) >= Target() && IsFirst(region))
                 && (IsFirst(region) || _bs.CurrentTown == Uw4Constants.NO_TOWN || TownQueries.RegionOf(W, _bs.CurrentTown) != region), _ => town,
             (here, o) =>
             {
@@ -352,6 +353,7 @@ public sealed partial class HuameiRunner
         Note($"[SHARKCREW] d{_bs.ElapsedDays} aboard {R.Crew.IsPlayerFleetMember(25)}/{R.Crew.IsPlayerFleetMember(20)} -> deck");
         o.Add(NewOrder(here, OrderKind.ApplyDeck, "Sevy and Al aboard (shark)"));
     }
+    private bool AllProofs() => new[] { 148, 149, 150, 151, 152, 153, 154 }.All(OwnsItem);
     private int _osakaRefitTries;
     private bool _cannonGiveUp;
     private int _cannonTries;
