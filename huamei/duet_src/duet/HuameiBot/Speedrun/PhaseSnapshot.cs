@@ -113,9 +113,12 @@ internal static class PhaseSnapshot
         foreach (FieldInfo f in Fields(o))
         {
             object? v = f.GetValue(o);
-            // tuple-keyed dictionaries (P8Rich misses/bans) cannot be JSON keys: leave them out, resume keeps the initial value
-            if (f.FieldType.IsGenericType && f.FieldType.GetGenericArguments()[0].Name.StartsWith("ValueTuple", StringComparison.Ordinal)
-                && typeof(System.Collections.IDictionary).IsAssignableFrom(f.FieldType)) continue;
+            // tuple-keyed dictionaries cannot be JSON keys: stored as a list of key/value pairs (goods tries/pauses changed resumed runs)
+            if (TupleKeyed(f.FieldType))
+            {
+                try { j[f.Name] = JsonSerializer.SerializeToNode(PairsOf(v), PairListType(f.FieldType), Opt); } catch (Exception) { }
+                continue;
+            }
             // route steps hold lambdas (Huamei runner): a field that does not serialize is left out and rebuilt on resume
             try { j[f.Name] = v is Random r ? CaptureRandom(r) : JsonSerializer.SerializeToNode(v, f.FieldType, Opt); }
             catch (Exception) { }
@@ -128,6 +131,19 @@ internal static class PhaseSnapshot
         foreach (FieldInfo f in Fields(o))
         {
             if (!j.ContainsKey(f.Name)) continue; // field added after the dump: keep its initial value
+            if (TupleKeyed(f.FieldType))
+            {
+                try
+                {
+                    if (f.GetValue(o) is System.Collections.IDictionary d && j[f.Name].Deserialize(PairListType(f.FieldType), Opt) is System.Collections.IEnumerable pairs)
+                    {
+                        d.Clear();
+                        foreach (object kv in pairs) d[kv.GetType().GetProperty("Key")!.GetValue(kv)!] = kv.GetType().GetProperty("Value")!.GetValue(kv);
+                    }
+                }
+                catch (Exception) { }
+                continue;
+            }
             try
             {
                 if (f.FieldType == typeof(Random)) RestoreRandom((Random)f.GetValue(o)!, j[f.Name]!.AsObject());
@@ -137,6 +153,17 @@ internal static class PhaseSnapshot
             }
             catch (Exception) { }
         }
+    }
+
+    private static bool TupleKeyed(Type t) => t.IsGenericType && typeof(System.Collections.IDictionary).IsAssignableFrom(t)
+        && t.GetGenericArguments()[0].Name.StartsWith("ValueTuple", StringComparison.Ordinal);
+    private static Type PairListType(Type dict) => typeof(List<>).MakeGenericType(typeof(KeyValuePair<,>).MakeGenericType(dict.GetGenericArguments()));
+    private static object? PairsOf(object? dict)
+    {
+        if (dict == null) return null;
+        var list = (System.Collections.IList)Activator.CreateInstance(PairListType(dict.GetType()))!;
+        foreach (object kv in (System.Collections.IEnumerable)dict) list.Add(kv);
+        return list;
     }
 
     /// <summary>readonly collections: clear and refill the existing instance (HashSet, List, Dictionary).</summary>

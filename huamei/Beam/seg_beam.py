@@ -55,7 +55,12 @@ def main():
     outdir, ms = sys.argv[1], sys.argv[2:]
     os.makedirs(outdir, exist_ok=True)
     # fork point at the first milestone, from the title
-    day0, snap0, st = step(outdir, "start", None, "__none__", 0, ms[0])
+    if os.environ.get("SEG_START_SNAP"):  # continue from a saved fork point taken when ms[0] started
+        snap0 = os.environ["SEG_START_SNAP"]
+        day0 = int(re.search(r"_d(\d+)", os.path.basename(snap0)).group(1))
+        st = "given"
+    else:
+        day0, snap0, st = step(outdir, "start", None, "__none__", 0, ms[0])
     print(f"start {ms[0]}: day {day0} {st}", flush=True)
     beam = [(day0, snap0, [])]  # (day, snapshot, [(milestone, k)])
     for i, m in enumerate(ms):
