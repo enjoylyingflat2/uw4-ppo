@@ -1,5 +1,7 @@
 # Claude 線：李華梅速通（12/12 起）
 
+**判斷標準與大方向只看 [`STANDARD.md`](STANDARD.md)**（12/13 起）：AX 是唯一大方向，B 版及格 ≤1,300 天、目標 1,080、極限 900。
+
 規則、交付規格和本輪遊戲版本照 `enjoylyingflat2/uw4-algo` 的 main：README、`docs/SUBMISSION.md`、`docs/DEV_GUIDE.md`。
 遊戲本體用本機 `D:/UW4_PPO_dottas`（commit e63c7e74，資料指紋 8f495a4803c97ec0fa1136b9）。
 
