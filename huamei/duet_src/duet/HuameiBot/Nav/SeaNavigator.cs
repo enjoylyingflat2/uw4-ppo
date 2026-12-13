@@ -1309,7 +1309,7 @@ public sealed partial class SeaNavigator
         for (int k = -32; k <= 32; k++)
         {
             int a = (cur + 4 * k) & 255;
-            if (a > 63 && a < 193) continue;
+            if (!DeadZone && a > 63 && a < 193) continue;
             long t = Thrust(rb.Sailing, p, heading, a, sea);
             // 推力相同時取轉動次數少的
             if (t > bestThrust || (t == bestThrust && Math.Abs(k) < Math.Abs(SignedAngle(best - cur)) / 4))
@@ -1584,6 +1584,9 @@ public sealed partial class SeaNavigator
     // UW4SR_WIND_ASTAR=1 (claude line Q25): plan paths by sailing time using the climate wind of each 800 px cell, not by distance
     private static readonly bool WindAstar = Environment.GetEnvironmentVariable("UW4SR_WIND_ASTAR") == "1";
     private static readonly bool Lookahead = Environment.GetEnvironmentVariable("UW4SR_LOOKAHEAD") == "1";
+    // UW4SR_DEADZONE=1: Core TurnSail (OceanFlow.cs:149-151) does not apply LinkedSailAngle, so sail angles 64..192 are reachable;
+    // there CalcShipRawSpeed takes the lateen-only branch with full weight (about +10% thrust for an all-lateen rig).
+    private static readonly bool DeadZone = Environment.GetEnvironmentVariable("UW4SR_DEADZONE") == "1";
     private double[]? _windCache; private (int, int, int, int) _windKey; private double _windMax;
     private Func<int, int, int, double> WindSpeedFunc(out double vmax)
     {
@@ -1626,7 +1629,7 @@ public sealed partial class SeaNavigator
         long bestT = 96;
         for (int a = 0; a < 256; a += 4)
         {
-            if (a > 63 && a < 193) continue;
+            if (!DeadZone && a > 63 && a < 193) continue;
             bestT = Math.Max(bestT, Thrust(rb.Sailing, p, h, a, sea));
         }
         double t = bestT;
