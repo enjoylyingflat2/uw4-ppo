@@ -79,7 +79,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
         _nav = new SeaNavigator(_bs, _bs.Queries, _log);
         _planner = new TradePlanner(_bs, _nav, (int)_cfg.Seed);
         _combat = new CombatIntent();
-        _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200 };
+        _battle = new NavalBattleController(_bs, _nav, _log, _combat) { StalemateSteps = 1200, MonsterToEnd = true };
         _port = new SpeedrunPortExecutor(_bs, _ui, _planner, _nav, _log);
         if (snap != null)
         {

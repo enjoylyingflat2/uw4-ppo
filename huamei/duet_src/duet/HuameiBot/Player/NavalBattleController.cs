@@ -28,6 +28,8 @@ public sealed class NavalBattleController
 
     /// <summary>Phase 4.2d 迎戰僵持上限步數（預設 1200 不動舊 Bot）。</summary>
     public int StalemateSteps { get; set; } = 1200;
+    /// <summary>claude line: sea monsters (types 34..37, the E105 shark) are fought to the end while the flagship is fine (the baby shark needs a win).</summary>
+    public bool MonsterToEnd { get; set; }
 
     /// <summary>連射砲 #5 放風箏繞行半徑（預設 84 不動舊 Bot；Core gunnerAb≤100 時 #5 實效射程=86，速通設 72 確保全隊連射開火！）。</summary>
     public int KiteOrbitDist { get; set; } = 84;
@@ -180,7 +182,9 @@ public sealed class NavalBattleController
         bool preserveStores = !_combat.Active && !_gaveUpFleeing
                               && retreatThreats.Any(s => s.Side == 2 && s.MobileSlot % 5 == 0)
                               && flag != null && (uint)flag.ShipSlot < (uint)w.Ships.Length
-                              && Math.Min(w.Ships[flag.ShipSlot].Water, w.Ships[flag.ShipSlot].Food) * 10 < flag.SailorCount * 4;
+                              && Math.Min(w.Ships[flag.ShipSlot].Water, w.Ships[flag.ShipSlot].Food) * 10 < flag.SailorCount * 4
+                              // a sea monster has to be beaten (E105 shark): the gunned warship leading it carries little; the fleet total decides
+                              && !(MonsterToEnd && retreatThreats.Any(s => s.Side == 2 && s.ShipTypeId is >= 34 and <= 37) && _nav.SailableDays() >= 8);
         if (_fight == true && preserveStores && !_escortFight)
         {
             _fight = false;
@@ -208,6 +212,8 @@ public sealed class NavalBattleController
             }
             // The ghost ship (type 38): contact does no harm and it cannot be boarded; E29 (-> E299/E296/E102 #180) needs a win or it fleeing.
             if (enemyFlag0.ShipTypeId == 38 && HullRatio(me) > 0.3) { _fight = true; _boardFlag = false; _ghostFight = true; }
+            // claude line: sea monsters (the E105 shark) like the ghost: orbit 40..range, never touch (a touch pushes it out past the 192 px boundary)
+            else if (MonsterToEnd && enemyFlag0.ShipTypeId is >= 34 and <= 37 && HullRatio(me) > 0.3) { _fight = true; _boardFlag = false; _ghostFight = true; }
             if (kiteDominant) _bs.P41.Add("battle.kitedom");
             if (!_fight.Value && en >= my * 1.5) LastDangerDay = _bs.ElapsedDays;
             if (_fight.Value) Engaged++; else Fled++;
@@ -222,6 +228,7 @@ public sealed class NavalBattleController
         // Phase 4.2d：迎戰僵持破局——打了 1,200 步敵旗艦耐久仍在 50% 以上（華梅種子 1 打 2,200 步把疲勞燒到 100 斷糧），
         // 水手占優就改接舷快結，否則撤退保糧。
         if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && !_ghostFight && _battleSteps > StalemateSteps
+            && !(MonsterToEnd && enemyFlag0.ShipTypeId is >= 34 and <= 37 && HullRatio(me) >= 0.5 && _bs.PlayerFleet.Fatigue < 70)
             && (V2 ? trueEnemyFlag == null || HullRatio(trueEnemyFlag) > 0.5 || _battleSteps > StalemateSteps + 900
                    : HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300))
             && !(EarlyBattle && _battleSteps <= StalemateSteps * 2 && HullRatio(me) >= 0.6 && Power(mine) >= Power(enemies) * 2

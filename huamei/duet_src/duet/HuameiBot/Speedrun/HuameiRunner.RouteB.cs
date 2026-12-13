@@ -313,6 +313,36 @@ public sealed partial class HuameiRunner
     private int SailSum(int sid) { var p = R.Ships.SailPower(W.Ships[sid]); return p.Front + p.Main + p.Mizzen + p.Lateen; }
     private int FastestShip() => ShipIds().OrderByDescending(SailSum).FirstOrDefault(-1);
     private readonly HashSet<string> _fastFlagDone = new();
+    /// <summary>Best cannon on every ship at the nearest yard whose military development allows it (heavy cannon 5000, rapid 7000):
+    /// the E105 shark (hull 500) got away at 119 after 2,800 steps with the stock guns.</summary>
+    private RouteStep CannonStep(string name, Func<bool> ready) => new(name,
+        () => _cannonGiveUp,
+        here => FacilityOpenAt(here, FYard) ? here : Enumerable.Range(0, 97).Where(t => TownQueries.IsActive(W, t) && FacilityOpenAt(t, FYard))
+            .OrderBy(t => _planner.Days(here, t)).DefaultIfEmpty(-1).First(),
+        (here, o) =>
+        {
+            if (!FacilityOpenAt(here, FYard)) return;
+            if (++_cannonTries > 2) { _cannonGiveUp = true; return; }
+            int mil = W.Towns[here].MilitaryDev, best = mil >= 7000 ? 5 : mil >= 5000 ? 4 : mil >= 3500 ? 3 : mil >= 2000 ? 2 : 1;
+            Note($"[CANNON] d{_bs.ElapsedDays} {_bs.TownName(here)} mil {mil} -> #{best} ships [{string.Join(",", ShipIds().Select(i => $"{i}:t{W.Ships[i].ShipTypeId}c{W.Ships[i].CannonId}g{W.Ships[i].RoomTypes.Count(r => r == 8)}"))}]");
+            foreach (int sid in ShipIds())
+            {
+                byte[] rooms = (byte[])W.Ships[sid].RoomTypes.Clone();
+                // the warships turn 6 supply rooms into gun rooms (cannons fire only from gun rooms)
+                if (W.Ships[sid].ShipTypeId == WarType)
+                    for (int k = 0, n = 0; k < rooms.Length && n < 6; k++) if (rooms[k] == 9) { rooms[k] = 8; n++; }
+                bool cab = !rooms.SequenceEqual(W.Ships[sid].RoomTypes), gun = W.Ships[sid].CannonId < best;
+                if (cab || gun) o.Add(NewOrder(here, OrderKind.RemodelShip, $"guns for the shark #{sid}", targetShipId: sid,
+                    desiredCabins: cab ? rooms : null, desiredCannonId: gun ? best : null));
+            }
+            // the monster battle ends when it gets away from our flagship: a gunned warship leads (the type-26 staff ship hung back at ~190 px)
+            int lead = ShipIds().Where(i => W.Ships[i].ShipTypeId == WarType).OrderByDescending(i => W.Ships[i].RoomTypes.Count(r => r == 8)).DefaultIfEmpty(-1).First();
+            if (lead >= 0 && lead != FlagshipId()) o.Add(NewOrder(here, OrderKind.AppointCaptain, $"flagship (shark) #{lead}", targetShipId: lead));
+            _cannonGiveUp = true;
+        }, Ready: ready);
+    private bool _cannonGiveUp;
+    private int _cannonTries;
+
     private RouteStep FastFlagStep(string tag, Func<bool> ready) => new($"旗艦換最快船（{tag}）",
         () => _fastFlagDone.Contains(tag) || FlagshipId() is int f && f >= 0 && SailSum(f) >= SailSum(FastestShip()) * 0.95,
         here => FacilityOpenAt(here, FYard) ? here : Enumerable.Range(0, 97).Where(t => TownQueries.IsActive(W, t) && FacilityOpenAt(t, FYard) && _planner.Days(here, t) <= 8)
@@ -323,7 +353,7 @@ public sealed partial class HuameiRunner
             Note($"[FASTFLAG] d{_bs.ElapsedDays} {tag} at {_bs.TownName(here)} flag #{FlagshipId()} sail {SailSum(FlagshipId())} -> #{id} sail {(id >= 0 ? SailSum(id) : 0)}");
             if (!FacilityOpenAt(here, FYard) || id < 0) { _fastFlagDone.Add(tag); return; }
             if (!_fastFlagTries.Add((tag, (int)_bs.ElapsedDays))) { _fastFlagDone.Add(tag); return; }
-            o.Add(NewOrder(here, OrderKind.AppointCaptain, $"fast flagship #{id}", targetShipId: id));
+            o.Add(NewOrder(here, OrderKind.AppointCaptain, $"flagship (fastest) #{id}", targetShipId: id));
         }, Ready: ready);
     private readonly HashSet<(string, int)> _fastFlagTries = new();
 
@@ -824,11 +854,13 @@ public sealed partial class HuameiRunner
             FastFlagStep("印度證", () => Played(117)),
             SearchStep("海上探索印度霸者之證 #151", 151, () => Played(117)),
             // South-East Asia
-            GoodsStep("買魚翅 1", 21, 1, new[] { 55, 84, 93 }, () => Played(264) || Played(265)),
+            // fin is locked until the baby shark (#4, won from the E105 shark with Sevy and Al aboard) is given to a fin town's trade house
+            GoodsStep("買魚翅 1", 21, 1, new[] { 84, 55, 93 }, () => Played(264) || Played(265)) is var fin ? fin with { Ready = () => (OwnsItem(4) || (W.Commodities[21].TradeFlags & 1) != 0) && fin.Ready!() } : null!,
             WarStep(16, Malacca),
             BuyStep("雅加達公會買 #168", 168, Jakarta, () => Played(262)),
             TreatFirstStep("請全場到東南亞第一", 4, 1100, Malacca, () => Played(263) && Played(112)),
             EvStep("E263 麻六甲公會", 263, Malacca, FGuild, () => Mine(25) && Mine(20) && Influence(4) >= 1000),
+            CannonStep("打鯊魚前換大砲（E105 要贏）", () => Played(263) && !Played(105)),
             new("E105 東南亞出港", () => Played(105), here => here == Malacca ? 51 : Malacca, (h, o) => { }, Ready: () => Played(263)),
             EvStep("E264 麻六甲公會（魚翅）", 264, Malacca, FGuild, () => Played(263) && _port.CratesOf(21) >= 1 && !Played(265)),
             EvStep("E262 麻六甲城門、遺跡 14", 262, Malacca, FGate, () => (Played(264) || Played(265)) && OwnsItem(168)),

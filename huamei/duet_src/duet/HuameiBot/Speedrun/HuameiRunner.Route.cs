@@ -430,7 +430,7 @@ public sealed partial class HuameiRunner
     }
 
     /// <summary>Story choices that the route cares about (by option text); otherwise the first option.</summary>
-    private static readonly string[] PreferredChoices = { "依靠磁石" };
+    private static readonly string[] PreferredChoices = { "依靠磁石", "飼養" };
 
     private bool ChooseRouteOption(PendingInput p)
     {

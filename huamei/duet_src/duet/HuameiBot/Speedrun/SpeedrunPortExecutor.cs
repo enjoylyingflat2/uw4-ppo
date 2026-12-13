@@ -364,6 +364,8 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.Depart:
                 return false;
             case OrderKind.AppointCaptain:
+                // "flagship ..." orders put the protagonist on the target ship: done when it leads the fleet (it always has a captain already)
+                if (o.Why.StartsWith("flagship")) return _facilityDone || _bs.PlayerFleet.ShipInstanceIds[0] == o.TargetShipId;
                 return _facilityDone || HasOfficerCaptain(o.TargetShipId);
             case OrderKind.Drink:
             case OrderKind.SendGoodwill:
