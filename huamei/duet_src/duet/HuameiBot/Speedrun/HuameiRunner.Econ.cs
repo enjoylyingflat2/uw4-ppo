@@ -32,6 +32,7 @@ public sealed partial class HuameiRunner
     private int _autoHop;
     private readonly HashSet<int> _autoSigned = new();
     private bool _autoTestDeck, _autoTestHull;
+    private int _autoFleetSteps, _autoCrewSteps;
     private readonly System.Collections.Generic.HashSet<int> _autoRigged = new();
     private void PlanPort(int town, List<PortOrder> orders)
     {
@@ -60,6 +61,19 @@ public sealed partial class HuameiRunner
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SIGN") == "1" && _planner.Share(town) <= 0 && HasFacility(town, FGov) | HasFacility(town, 6) && _autoSigned.Add(town))
                 { orders.Add(NewOrder(town, OrderKind.ContractTown, $"autotest open {_bs.TownName(town)}", maxBags: 1, reserveGold: 8_000)); return; }
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
+                // HM_AUTOTEST_FLEET="29,29,29": at a shipyard, sell escorts whose type is not wanted and buy the missing types (flagship kept).
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_FLEET") is { Length: > 0 } ft && HasFacility(town, 2) && _autoFleetSteps < 12)
+                {
+                    var want = ft.Split(',').Select(int.Parse).ToList();
+                    var have = ShipIds().ToList();
+                    var left = new List<int>(want);
+                    left.Remove(W.Ships[FlagshipId()].ShipTypeId);
+                    int? sell = null;
+                    foreach (int sid in have.Where(i => i != FlagshipId()))
+                        if (!left.Remove(W.Ships[sid].ShipTypeId)) { sell = sid; break; }
+                    if (sell is int sv) { _autoFleetSteps++; Note($"[AUTOTEST] fleet sell #{sv} t{W.Ships[sv].ShipTypeId}"); orders.Add(NewOrder(town, OrderKind.SellShip, $"autotest fleet sell #{sv}", targetShipId: sv)); return; }
+                    if (left.Count > 0 && _bs.ShipCount < 5) { _autoFleetSteps++; Note($"[AUTOTEST] fleet buy t{left[0]}"); orders.Add(NewOrder(town, OrderKind.BuyNewShip, $"autotest fleet buy t{left[0]}", targetShipId: left[0], reserveGold: 50_000)); return; }
+                }
                 // HM_AUTOTEST_RIGALL=1: give every ship the fast rig (existing masts -> 13, bow sail on mid/large, stern sail on large); autosail uses the fleet average.
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_RIGALL") == "1" && HasFacility(town, 2))
                 {
@@ -75,6 +89,10 @@ public sealed partial class HuameiRunner
                         return;
                     }
                 }
+                // with HM_AUTOTEST_FLEET: top the crews up (autosail is cut when the fleet is short of its required sailors)
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_FLEET") is { Length: > 0 } && _autoCrewSteps < 4
+                    && ShipIds().Sum(i => (int)W.Ships[i].SailorCount) < ShipIds().Sum(i => R.Ships.RequiredCrew(W.Ships[i])) * 1.1)
+                { _autoCrewSteps++; orders.Add(NewOrder(town, OrderKind.RecruitSailors, "autotest crew", allowTreatAll: true)); return; }
                 // HM_AUTOTEST_HULL=bits: remodel the flagship's bow/stern slot first (1 = bow sail, 2 = stern sail, 3 = both).
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_HULL") is { Length: > 0 } hb && !_autoTestHull && HasFacility(town, 2))
                 {
