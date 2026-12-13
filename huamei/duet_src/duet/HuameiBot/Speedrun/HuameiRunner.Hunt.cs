@@ -138,8 +138,14 @@ public sealed partial class HuameiRunner
         if (HuntLeader && !FleetAtSea(cf) && dist <= 185)
         {
             if (_bs.Steps - _chaseUpdStep >= 200) { _chaseUpdStep = _bs.Steps; Note($"[HUNT] d{_bs.ElapsedDays} wait near parked #{_huntFleet} dist {dist:F0} mode {cf.ActionOrderMode} | {HouseState(HuntForce)}"); }
-            if ((W.PlayerFleetNavControlFlags & 4) == 0) { _ui.Do(new ToggleAnchor(true), "anchor near parked leader"); return true; }
-            _pendingIdle = 4; return false;
+            if (dist < 110)
+            {
+                // too close to pick it (needs 96..191 px): back off to ~150 px on the far side from the port
+                double ux = (fx - cf.PosX) / Math.Max(1.0, dist), uy = (fy - cf.PosY) / Math.Max(1.0, dist);
+                if (_bs.Steps - _chaseUpdStep >= 25) { _chaseUpdStep = _bs.Steps; _nav.SetDestination(new SeaDestination(null, cf.PosX + (int)(ux * 150), cf.PosY + (int)(uy * 150), "back off from parked leader")); }
+                return false;
+            }
+            _ui.Do(new SailStep(4), "wait near parked leader"); return true;
         }
         if (_bs.Steps - _chaseUpdStep >= 25)
         {
