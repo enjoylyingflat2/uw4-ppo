@@ -23,6 +23,10 @@ public sealed record SeaDestination(int? TownId, int X, int Y, string Why)
 /// </summary>
 public sealed partial class SeaNavigator
 {
+    // experiment knobs (claude line G2): max zero-tick sail trims per step, max ticks per sail step
+    private static readonly int TrimMax = int.TryParse(Environment.GetEnvironmentVariable("UW4SR_TRIM_MAX"), out int tm) ? tm : 12;
+    private static readonly int StepMax = int.TryParse(Environment.GetEnvironmentVariable("UW4SR_STEP_MAX"), out int sm) ? sm : 16;
+
     private readonly BotSession _bs;
     private readonly CoreQueries _q;
     private readonly List<string> _log;
@@ -474,11 +478,11 @@ public sealed partial class SeaNavigator
                 return new TurnSail(diff > 0 ? 4 : -4);
             }
         }
-        _trimBudget = 12;
+        _trimBudget = TrimMax;
 
         double dist = PassMap.PixelDistance(x, y, target.X, target.Y);
         int turn = Math.Abs(SignedAngle(desired - heading));
-        int ticks = (int)Math.Clamp(dist / Math.Max(0.5, _pxPerTick) * 0.5, 1, 16);
+        int ticks = (int)Math.Clamp(dist / Math.Max(0.5, _pxPerTick) * 0.5, 1, StepMax);
         if (turn > 24) ticks = Math.Min(ticks, 3);
         if (steered) ticks = Math.Min(ticks, 2);
         return new SailStep(ticks, Heading: desired);
