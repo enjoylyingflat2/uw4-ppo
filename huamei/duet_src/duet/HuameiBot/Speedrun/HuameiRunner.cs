@@ -377,10 +377,27 @@ public sealed partial class HuameiRunner : IYesNoPolicy
             int k = IdleFor(_bs.ElapsedDays);
             if (k > 0 && !_nav.IsAutoSailingNow) { _pendingIdle = k; _ui.Do(new ToggleAnchor(true), $"branch idle {k}"); return; }
         }
+        if (ExploreTest > 0 && _exploreDone < ExploreTest && !_nav.IsAutoSailingNow) { ExploreTestStep(); return; }
         if (_cfg.Stage == "hunt" && StepHuntOcean()) return;
         if (_pendingIdle > 0) { int k = _pendingIdle; _pendingIdle = 0; _ui.Do(new SailStep(k), "branch idle"); return; }
         if (_cfg.Stage == "route") { StepRouteOcean(); return; }
         _ui.Do(_nav.NextAction(), "sail");
+    }
+
+    // HM_EXPLORE_TEST=N (experiment B): explore N times in a row at sea, log time, fatigue, exp, scheming and crew every 100, then stop.
+    private static readonly int ExploreTest = EnvInt("HM_EXPLORE_TEST", 0);
+    private int _exploreDone;
+    private void ExploreTestStep()
+    {
+        int hero = (int)W.ProtagonistId;
+        if (_exploreDone % 100 == 0 || _exploreDone == ExploreTest - 1)
+        {
+            var h = W.Persons[hero];
+            Note($"[EXPLORE] n {_exploreDone} d{_bs.ElapsedDays} tick {W.WorldTick} fat {_bs.PlayerFleet.Fatigue} seaExp {h.SeaExp} tradeExp {h.TradeExp} lv {Uw4.Core.Rules.AbilityRules.CompositeLevel(h)} scheme {R.Ability.GetPersonStat(hero, 8, 19, 0)} eloq {R.Ability.GetPersonStat(hero, 7, 6, 0)} crew {_bs.PlayerShips.Sum(x => (int)x.SailorCount)} w {_bs.PlayerShips.Sum(x => (int)x.Water)}");
+        }
+        _exploreDone++;
+        if (_exploreDone >= ExploreTest) _stopAt = $"explore test {_exploreDone} day {_bs.ElapsedDays}";
+        _ui.Do(new OpenExplore(), "explore test");
     }
 
     // ───────────────────────── helpers ─────────────────────────
