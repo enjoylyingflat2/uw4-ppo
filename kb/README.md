@@ -21,6 +21,7 @@
 
 ## 遊戲與資料位置
 
-- Core：`D:/UW4_PPO_dottas/src/Uw4.Core`（遊戲倉庫 `uw4-game`，本輪版本 commit e63c7e74）。文中路徑從 `src/Uw4.Core/` 起算。
-- 事件、物品、港口等資料：`D:/UW4_PPO_dottas/data/`。
-- 華梅主角編號 3，開局杭州（港 54），資金 40,000。
+- 正式遊戲程式：`uw4-game` 的 **master**（0a547b6 起，等於 core-audit cc27a57 的乾淨版：只有遊戲、Core 測試、資料、重播工具）。測 Core 用的 bot、攻略與工作文件在 `archive/bot-and-docs` 分支。
+- 錄帶重播驗證：`dotnet run --project src/Uw4.Replay -c Release -- video <影片帶>`（或 `action <動作帶>`）。Windows 與 Linux 結果相同；舊版 e63c7e7 錄的影片帶在 master 上也能重播。
+- Windows 取出要讓 `data/`、`saves/` 保持原本的 LF 換行（master 已用 `.gitattributes` 設定原樣存取）；換行被改，資料指紋 `8f495a4803c97ec0fa1136b9` 與重播都會對不上。
+- 事件、物品、港口等資料在 `data/`；華梅主角編號 3，開局杭州（港 54），資金 40,000。
