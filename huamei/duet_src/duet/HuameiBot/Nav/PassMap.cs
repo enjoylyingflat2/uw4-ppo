@@ -135,7 +135,7 @@ public sealed class PassMap
     /// A*（8 鄰、經度環繞）：開闊海面成本 10／14，沿岸格成本加倍三倍（讓路線離岸，避免 Core 的格邊撞岸）。
     /// 回傳像素座標的航點（已做視線平滑）；找不到路回 null。maxExpand 夾住最壞情況的耗時。
     /// </summary>
-    public List<(int X, int Y)>? FindPath(int fromPx, int fromPy, int toPx, int toPy, int maxExpand = 2_500_000, IReadOnlySet<int>? avoid = null, IReadOnlySet<int>? forbidden = null)
+    public List<(int X, int Y)>? FindPath(int fromPx, int fromPy, int toPx, int toPy, int maxExpand = 2_500_000, IReadOnlySet<int>? avoid = null, IReadOnlySet<int>? forbidden = null, Func<int, int, int, double>? speedPx = null, double maxSpeed = 0)
     {
         (int, int)? s = NearestSea(fromPx, fromPy, 8) ;
         (int, int)? t = NearestSea(toPx, toPy, 24);
@@ -160,7 +160,7 @@ public sealed class PassMap
             int cur = open.Dequeue();
             if (_closed[cur]) continue;
             _closed[cur] = true;
-            if (cur == goal) return Smooth(Reconstruct(goal), forbidden);
+            if (cur == goal) return speedPx != null ? SmoothTimed(Reconstruct(goal), forbidden, speedPx) : Smooth(Reconstruct(goal), forbidden);
             if (++expanded > maxExpand) return null;
             int cx = cur % W, cy = cur / W;
             int gc = _g[cur];
@@ -175,6 +175,8 @@ public sealed class PassMap
                     if (lv == 0) continue;
                     if (dx != 0 && dy != 0 && (Level(cx + dx, cy) == 0 || Level(cx, cy + dy) == 0)) continue;
                     int step = dx != 0 && dy != 0 ? 14 : 10;
+                    // wind mode (UW4SR_WIND_ASTAR): cost = time at this cell and heading, scaled so the fastest open water stays 10/14 (keeps Heur admissible)
+                    if (speedPx != null && maxSpeed > 0) step = (int)Math.Min(100_000, Math.Ceiling(step * maxSpeed / Math.Max(0.05 * maxSpeed, speedPx(nx * Tile + Tile / 2, ny * Tile + Tile / 2, DirOf(dx, dy)))));
                     if (lv == 1) step *= 3;
                     int ni = ny * W + nx;
                     if (!NoCramped && _cramped[ni]) step *= 3;
@@ -239,6 +241,46 @@ public sealed class PassMap
                     best = j;
                     break;
                 }
+            }
+            pts.Add(Center(cells[best]));
+            i = best;
+        }
+        return pts;
+    }
+
+    /// <summary>Heading index 0..7 for a grid step (E, SE, S, SW, W, NW, N, NE order is irrelevant: the caller maps it).</summary>
+    private static int DirOf(int dx, int dy) => (dx, dy) switch { (1, 0) => 0, (1, 1) => 1, (0, 1) => 2, (-1, 1) => 3, (-1, 0) => 4, (-1, -1) => 5, (0, -1) => 6, _ => 7 };
+
+    /// <summary>Wind mode smoothing: merge a run of cells into one straight leg only when the straight leg is clear and not slower than the cell path.</summary>
+    private List<(int X, int Y)> SmoothTimed(List<int> cells, IReadOnlySet<int>? forbidden, Func<int, int, int, double> speedPx)
+    {
+        var pts = new List<(int X, int Y)>();
+        if (cells.Count == 0) return pts;
+        double StepTime(int a, int b)
+        {
+            int ax = a % W, ay = a / W, bx = b % W, by = b / W;
+            int dx = bx - ax; if (dx > 1) dx -= W; if (dx < -1) dx += W;
+            int dy = by - ay;
+            double len = (dx != 0 && dy != 0 ? 1.4142 : 1.0) * Tile;
+            var c = Center(b);
+            return len / Math.Max(0.01, speedPx(c.X, c.Y, DirOf(dx, dy)));
+        }
+        int i = 0;
+        pts.Add(Center(cells[0]));
+        while (i < cells.Count - 1)
+        {
+            int best = i + 1;
+            for (int j = Math.Min(cells.Count - 1, i + 120); j > i + 1; j--)
+            {
+                var a = Center(cells[i]); var b = Center(cells[j]);
+                if (!LineClear(a, b, forbidden)) continue;
+                double tPath = 0;
+                for (int k = i; k < j; k++) tPath += StepTime(cells[k], cells[k + 1]);
+                double len = Math.Sqrt(Math.Pow(WrapDx(b.X - a.X), 2) + Math.Pow(b.Y - a.Y, 2));
+                double ang = Math.Atan2(b.Y - a.Y, WrapDx(b.X - a.X));
+                int oct = ((int)Math.Round(ang / (Math.PI / 4)) + 8) % 8; // 0=E,1=SE(y down),2=S,...
+                double tLine = len / Math.Max(0.01, speedPx((a.X + b.X) / 2, (a.Y + b.Y) / 2, oct));
+                if (tLine <= tPath * 1.02) { best = j; break; }
             }
             pts.Add(Center(cells[best]));
             i = best;

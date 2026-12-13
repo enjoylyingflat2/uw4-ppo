@@ -544,7 +544,8 @@ public sealed partial class SeaNavigator
             // Phase 3.8：港的終點改用「靠港半徑內、從入口開得到的海格」（DockApproach）。
             (int ex, int ey) = dest.TownId is int dtw ? DockApproach(dtw) : (dest.X, dest.Y);
             HashSet<int>? forbidden = AvoidHostilePortZones ? BuildHostilePortForbidden(x, y, dest.TownId) : null;
-            _path = Map.FindPath(x, y, ex, ey, avoid: _avoid.Count > 0 ? _avoid : null, forbidden: forbidden) ?? new List<(int, int)> { (ex, ey) };
+            double vmax = 0; Func<int, int, int, double>? spd = WindAstar ? WindSpeedFunc(out vmax) : null;
+            _path = Map.FindPath(x, y, ex, ey, avoid: _avoid.Count > 0 ? _avoid : null, forbidden: forbidden, speedPx: spd, maxSpeed: spd != null ? vmax : 0) ?? new List<(int, int)> { (ex, ey) };
             // SAIL_FIX: A* ends on a tile centre, which can sit just outside Core's dock ring (Madras: 40px, ring 32) -> end on the dock point.
             if (Uw4.Bot.Player.SpeedrunFlags.SailFix && dest.TownId != null && _path[^1] != (ex, ey)) _path.Add((ex, ey));
             _wp = 0;
@@ -1571,6 +1572,39 @@ public sealed partial class SeaNavigator
             return Math.Clamp(best / max, 0.3, 1);
         }
         catch { return 1; }
+    }
+
+    // UW4SR_WIND_ASTAR=1 (claude line Q25): plan paths by sailing time using the climate wind of each 800 px cell, not by distance
+    private static readonly bool WindAstar = Environment.GetEnvironmentVariable("UW4SR_WIND_ASTAR") == "1";
+    private double[]? _windCache; private (int, int, int, int) _windKey; private double _windMax;
+    private Func<int, int, int, double> WindSpeedFunc(out double vmax)
+    {
+        World w = W;
+        int layer = Uw4.Core.Time.Calendar.At(w.WorldTick).MonthIndex <= 5 ? 0 : 1;
+        var key = (layer, (int)w.WindAngleOffset, (int)w.WindGustFlag, (int)_bs.PlayerFleet.ShipInstanceIds[0]);
+        if (_windCache == null || key != _windKey)
+        {
+            const int C = Uw4Constants.CLIMATE_CELL_PIXELS, GX = Uw4Constants.CLIMATE_GRID_COLS, GY = Uw4Constants.CLIMATE_GRID_ROWS;
+            var s = _q.For(w).Sailing;
+            int[] heads = new int[8];
+            (int, int)[] v = { (100, 0), (100, 100), (0, 100), (-100, 100), (-100, 0), (-100, -100), (0, -100), (100, -100) };
+            for (int d = 0; d < 8; d++) heads[d] = s.DirectionTo(20000, 5000, 20000 + v[d].Item1, 5000 + v[d].Item2);
+            var cache = new double[GX * GY * 8]; double mx = 0;
+            for (int gy = 0; gy < GY; gy++) for (int gx = 0; gx < GX; gx++) for (int d = 0; d < 8; d++)
+            {
+                double sp = EstimateSpeed(heads[d], gx * C + C / 2, gy * C + C / 2);
+                cache[(gy * GX + gx) * 8 + d] = sp; if (sp > mx) mx = sp;
+            }
+            _windCache = cache; _windKey = key; _windMax = mx; if (_log.Count < 20000) { int gx0 = Math.Clamp(_bs.PlayerFleet.PosX / C, 0, GX - 1), gy0 = Math.Clamp(_bs.PlayerFleet.PosY / C, 0, GY - 1); _log.Add($"[風路] d{_bs.ElapsedDays} layer {layer} vmax {mx:F1} here8 [{string.Join(",", Enumerable.Range(0, 8).Select(d => cache[(gy0 * GX + gx0) * 8 + d].ToString("F0")))}]"); }
+        }
+        vmax = _windMax;
+        double[] cc = _windCache;
+        return (px, py, d) =>
+        {
+            int gx = Math.Clamp(((px % Uw4Constants.WORLD_PIXEL_WIDTH) + Uw4Constants.WORLD_PIXEL_WIDTH) % Uw4Constants.WORLD_PIXEL_WIDTH / Uw4Constants.CLIMATE_CELL_PIXELS, 0, Uw4Constants.CLIMATE_GRID_COLS - 1);
+            int gy = Math.Clamp(py / Uw4Constants.CLIMATE_CELL_PIXELS, 0, Uw4Constants.CLIMATE_GRID_ROWS - 1);
+            return cc[(gy * Uw4Constants.CLIMATE_GRID_COLS + gx) * 8 + d];
+        };
     }
 
     public double EstimateSpeed(int h, int x, int y)
