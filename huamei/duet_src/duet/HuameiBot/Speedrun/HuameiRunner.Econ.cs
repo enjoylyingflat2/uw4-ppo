@@ -28,8 +28,18 @@ public sealed partial class HuameiRunner
         }
         return null;
     }
+    private long _autoTestStart = -1;
+    private bool _autoTestDeck;
     private void PlanPort(int town, List<PortOrder> orders)
     {
+        // HM_AUTOTEST="from:to" (experiment): after any HM_EXPLORE_TEST training, sail from -> to once (autosail allowed) and stop on arrival
+        if (Environment.GetEnvironmentVariable("HM_AUTOTEST") is { Length: > 0 } at && _exploreDone >= ExploreTest)
+        {
+            var ft = at.Split(':').Select(int.Parse).ToArray();
+            if (_autoTestStart < 0 && town == ft[0] && Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
+            if (_autoTestStart < 0 && town == ft[0]) { _autoTestStart = W.WorldTick; Note($"[AUTOTEST] depart {town}->{ft[1]} tick {W.WorldTick} budget16 [{string.Join(",", Enumerable.Range(0, 16).Select(h => R.Sailing.AutoSailBudget(h * 16, W.TownStatics[town].SeaEntryX, W.TownStatics[town].SeaEntryY)))}] ships [{string.Join(" ", ShipIds().Select(i => { var sp = R.Ships.SailPower(W.Ships[i]); return $"t{W.Ships[i].ShipTypeId}:{sp.Front}/{sp.Main}/{sp.Mizzen}/{sp.Lateen}"; }))}] cabins3 [{string.Join(",", Enumerable.Range(0, 3).Select(k => R.Ability.GetPersonStat(W.FlagshipCabinPersonIds[k], 2, 0, 0)))}] flagRooms [{string.Join(",", W.Ships[FlagshipId()].RoomTypes)}] cabinPids [{string.Join(",", W.FlagshipCabinPersonIds)}] force [{string.Join(",", Enumerable.Range(0, 235).Where(i => W.Persons[i].ForceId == PF))}]"); orders.Add(NewOrder(town, OrderKind.Depart, "autotest", destinationTownId: ft[1], allowAutoSail: true)); return; }
+            if (_autoTestStart >= 0 && town == ft[1]) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); _stopAt = $"autotest ticks {W.WorldTick - _autoTestStart} day {_bs.ElapsedDays}"; return; }
+        }
         if (_cfg.Stage == "route")
         {
             // HM_WAIT_AT="prefix:k": rest k days at the first port of that step (branch search knob: new weather and dice after)

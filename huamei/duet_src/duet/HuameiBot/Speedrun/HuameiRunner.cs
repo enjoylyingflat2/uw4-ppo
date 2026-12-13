@@ -396,7 +396,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
             Note($"[EXPLORE] n {_exploreDone} d{_bs.ElapsedDays} tick {W.WorldTick} fat {_bs.PlayerFleet.Fatigue} seaExp {h.SeaExp} tradeExp {h.TradeExp} lv {Uw4.Core.Rules.AbilityRules.CompositeLevel(h)} scheme {R.Ability.GetPersonStat(hero, 8, 19, 0)} eloq {R.Ability.GetPersonStat(hero, 7, 6, 0)} crew {_bs.PlayerShips.Sum(x => (int)x.SailorCount)} w {_bs.PlayerShips.Sum(x => (int)x.Water)}");
         }
         _exploreDone++;
-        if (_exploreDone >= ExploreTest) _stopAt = $"explore test {_exploreDone} day {_bs.ElapsedDays}";
+        if (_exploreDone >= ExploreTest && Environment.GetEnvironmentVariable("HM_EXPLORE_CONTINUE") != "1") _stopAt = $"explore test {_exploreDone} day {_bs.ElapsedDays}";
         _ui.Do(new OpenExplore(), "explore test");
     }
 

@@ -1316,6 +1316,18 @@ public sealed class SpeedrunPortExecutor
                 }
             }
         }
+        // HM_DECK_MAST="3,13,14" (experiment): these people take the main-sail cabins (room 0), which count for the autosail step budget
+        if (Environment.GetEnvironmentVariable("HM_DECK_MAST") is { Length: > 0 } mastEnv)
+        {
+            var mastSlots = Enumerable.Range(0, rooms.Length).Where(i => rooms[i] == 0).ToList();
+            foreach (int pid in mastEnv.Split(',').Select(int.Parse))
+            {
+                if (mastSlots.Count == 0) break;
+                foreach (var kv in _deckTarget.Where(kv => kv.Value == pid).ToList()) _deckTarget.Remove(kv.Key);
+                int slot = mastSlots[0]; mastSlots.RemoveAt(0);
+                _deckTarget[slot] = pid; assigned.Add(pid);
+            }
+        }
         foreach (int must in MustBeAboard)
         {
             if (assigned.Contains(must) || _bs.PlayerFleet.ShipInstanceIds.Any(id => id != Uw4Constants.NO_SHIP && id < W.Ships.Length && W.Ships[id].CaptainPersonId == must)) continue;
