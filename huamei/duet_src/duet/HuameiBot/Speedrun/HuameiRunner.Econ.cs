@@ -69,7 +69,7 @@ public sealed partial class HuameiRunner
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
                 // HM_AUTOTEST_START_DAY=N: before the first leg, rest at the inn until day N (season experiments).
                 if (_autoHop == 0 && EnvInt("HM_AUTOTEST_START_DAY", 0) is int sd && sd > 0 && _bs.ElapsedDays < sd)
-                { orders.Add(NewOrder(town, OrderKind.RestAtInn, $"autotest wait to day {sd}")); return; }
+                { orders.Add(NewOrder(town, OrderKind.RestAtInn, $"wait (autotest) to day {sd}")); return; }
                 // HM_AUTOTEST_FLEET="29,29,29": at a shipyard, sell escorts whose type is not wanted and buy the missing types (flagship kept).
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_FLEET") is { Length: > 0 } ft && HasFacility(town, 2) && _autoFleetSteps < 12)
                 {
