@@ -131,6 +131,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
                 else { StepTitleOrOpening(p); continue; }
             }
             else if (p.Screen == ScreenId.TitleView) { stop = $"returned to title day {_bs.ElapsedDays}"; break; }
+            if (DayLog) DayAccount(p);
             StepGameplay(p);
         }
         if (_rec != null) { _rec.End(stop, _bs.ElapsedDays); _rec.Dispose(); }
@@ -147,6 +148,29 @@ public sealed partial class HuameiRunner : IYesNoPolicy
     };
     private readonly HashSet<string> _dumped = new();
     /// <summary>HM_DUMP_AT=prefix1;prefix2 and HM_DUMP_DIR: write a fork point when a route step with that name prefix starts.</summary>
+    // HM_DAYLOG=1: one [DAY] line per game day: where the day went (sea / port / battle / other), town, route step. Read-only.
+    private static readonly bool DayLog = Environment.GetEnvironmentVariable("HM_DAYLOG") == "1";
+    private long _dayAcc = -1;
+    private int _dSea, _dPort, _dBattle, _dOther;
+    private void DayAccount(PendingInput p)
+    {
+        long d = _bs.ElapsedDays;
+        if (d != _dayAcc)
+        {
+            if (_dayAcc >= 0)
+            {
+                string mode = _dBattle > 0 ? "battle" : _dSea >= _dPort && _dSea >= _dOther ? "sea" : _dPort >= _dOther ? "port" : "other";
+                (int fx, int fy) = _nav.FleetPos();
+                Note($"[DAY] d{_dayAcc} {mode} town {_bs.CurrentTown} pos {fx},{fy} fat {_bs.PlayerFleet.Fatigue} flag {(_bs.PlayerFleet.ShipInstanceIds[0] is byte fl0 && fl0 != Uw4Constants.NO_SHIP ? $"{fl0}/t{W.Ships[fl0].ShipTypeId}/s{SailSum(fl0)}" : "-")} ships {_bs.ShipCount} step {(Cur as RouteStep)?.Name}");
+            }
+            _dayAcc = d; _dSea = _dPort = _dBattle = _dOther = 0;
+        }
+        if (p.Screen == ScreenId.NavalBattleView) _dBattle++;
+        else if (p.Screen == ScreenId.OceanSceneView) _dSea++;
+        else if (p.Screen == ScreenId.TownSceneView || _bs.CurrentTown != Uw4Constants.NO_TOWN) _dPort++;
+        else _dOther++;
+    }
+
     private void MaybeDump(string stepName)
     {
         string? at = Environment.GetEnvironmentVariable("HM_DUMP_AT"), dir = Environment.GetEnvironmentVariable("HM_DUMP_DIR");
