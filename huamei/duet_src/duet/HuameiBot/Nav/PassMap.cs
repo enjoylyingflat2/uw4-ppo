@@ -278,8 +278,14 @@ public sealed class PassMap
                 for (int k = i; k < j; k++) tPath += StepTime(cells[k], cells[k + 1]);
                 double len = Math.Sqrt(Math.Pow(WrapDx(b.X - a.X), 2) + Math.Pow(b.Y - a.Y, 2));
                 double ang = Math.Atan2(b.Y - a.Y, WrapDx(b.X - a.X));
-                int oct = ((int)Math.Round(ang / (Math.PI / 4)) + 8) % 8; // 0=E,1=SE(y down),2=S,...
-                double tLine = len / Math.Max(0.01, speedPx((a.X + b.X) / 2, (a.Y + b.Y) / 2, oct));
+                // speed of the straight leg: interpolate the two neighbouring octants (rounding to one octant can land on dead upwind
+                // and reject a good merge, leaving a saw-tooth path), sampled at the wrapped midpoint.
+                double o = ang / (Math.PI / 4), fl = Math.Floor(o), fr = o - fl;
+                int o0 = (((int)fl) % 8 + 8) % 8, o1 = (o0 + 1) % 8;
+                int mx = a.X + (int)(WrapDx(b.X - a.X) / 2), my = (a.Y + b.Y) / 2;
+                double vLine = SmoothInterp ? speedPx(mx, my, o0) * (1 - fr) + speedPx(mx, my, o1) * fr
+                                            : speedPx((a.X + b.X) / 2, (a.Y + b.Y) / 2, ((int)Math.Round(o) + 8) % 8); // 0=E,1=SE(y down),2=S,...
+                double tLine = len / Math.Max(0.01, vLine);
                 if (tLine <= tPath * 1.02) { best = j; break; }
             }
             pts.Add(Center(cells[best]));
@@ -287,6 +293,8 @@ public sealed class PassMap
         }
         return pts;
     }
+
+    private static readonly bool SmoothInterp = Environment.GetEnvironmentVariable("UW4SR_SMOOTH_INTERP") == "1";
 
     private static (int X, int Y) Center(int cell) => ((cell % W) * Tile + Tile / 2, (cell / W) * Tile + Tile / 2);
 

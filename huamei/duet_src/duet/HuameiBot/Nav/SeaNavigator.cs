@@ -471,7 +471,8 @@ public sealed partial class SeaNavigator
         if (_trimBudget > 0)
         {
             // 船頭已接近要走的航向才調帆（轉向途中帆角會被連動改掉，調了也白調）
-            int best = BestSailAngle(Math.Abs(SignedAngle(desired - heading)) <= 16 ? heading : desired, x, y);
+            // Core moves on the current heading first and turns afterwards (SailingRules.ManualTick), so UW4SR_TRIM_CUR=1 trims for the current heading.
+            int best = BestSailAngle(TrimCur || Math.Abs(SignedAngle(desired - heading)) <= 16 ? heading : desired, x, y);
             int cur = w.PlayerFleetSailAngle;
             int diff = SignedAngle(best - cur);
             if (Math.Abs(diff) >= 4)
@@ -710,7 +711,7 @@ public sealed partial class SeaNavigator
     private double _destEstDays = 15;
     private double _destStartPx;
     private int _frX = int.MinValue, _frY;
-    private uint _frTick, _unfreezeUntil;
+    private uint _frTick, _unfreezeUntil, _frLastCheck;
     private int _unfreezeHeading;
 
     /// <summary>脫困機動次數（報告用）。</summary>
@@ -737,7 +738,9 @@ public sealed partial class SeaNavigator
         if (OldNav) return UnfreezeOld(x, y);
         uint now = W.WorldTick;
         if (now < _unfreezeUntil) return _unfreezeHeading;
-        if (_frX == int.MinValue || PassMap.PixelDistance(x, y, _frX, _frY) > 12 || now < _frTick)
+        // a gap of more than a day since the last check means the fleet sat in port: that is not being stuck at sea
+        bool portGap = now - _frLastCheck > BotSession.TicksPerDay; _frLastCheck = now;
+        if (_frX == int.MinValue || PassMap.PixelDistance(x, y, _frX, _frY) > 12 || now < _frTick || portGap)
         {
             _frX = x;
             _frY = y;
@@ -812,7 +815,9 @@ public sealed partial class SeaNavigator
     {
         uint now = W.WorldTick;
         if (now < _unfreezeUntil) return _unfreezeHeading;
-        if (_frX == int.MinValue || PassMap.PixelDistance(x, y, _frX, _frY) > 10 || now < _frTick)
+        // a gap of more than a day since the last check means the fleet sat in port: that is not being stuck at sea
+        bool portGap = now - _frLastCheck > BotSession.TicksPerDay; _frLastCheck = now;
+        if (_frX == int.MinValue || PassMap.PixelDistance(x, y, _frX, _frY) > 10 || now < _frTick || portGap)
         {
             _frX = x;
             _frY = y;
@@ -1591,6 +1596,7 @@ public sealed partial class SeaNavigator
     // UW4SR_DEADZONE=1: Core TurnSail (OceanFlow.cs:149-151) does not apply LinkedSailAngle, so sail angles 64..192 are reachable;
     // there CalcShipRawSpeed takes the lateen-only branch with full weight (about +10% thrust for an all-lateen rig).
     private static readonly bool DeadZone = Environment.GetEnvironmentVariable("UW4SR_DEADZONE") == "1";
+    private static readonly bool TrimCur = Environment.GetEnvironmentVariable("UW4SR_TRIM_CUR") == "1";
     // UW4SR_FOLLOWPATH=1: steer straight at the next path node (no per-step tacking); meant for UW4SR_WIND_ASTAR paths, which already zigzag.
     private static readonly bool FollowPath = Environment.GetEnvironmentVariable("UW4SR_FOLLOWPATH") == "1";
     // UW4SR_DEADZONE=2: dead-zone sail angles only on open water (steady heading; turning the rudder pushes the angle back out).

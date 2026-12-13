@@ -32,7 +32,7 @@ public sealed partial class HuameiRunner
     private int _autoHop;
     private readonly HashSet<int> _autoSigned = new();
     private bool _autoTestDeck, _autoTestHull;
-    private int _autoFleetSteps, _autoCrewSteps;
+    private int _autoFleetSteps, _autoCrewSteps, _autoRedo;
     private readonly System.Collections.Generic.HashSet<int> _autoRigged = new();
     private void PlanPort(int town, List<PortOrder> orders)
     {
@@ -50,6 +50,12 @@ public sealed partial class HuameiRunner
         if (Environment.GetEnvironmentVariable("HM_AUTOTEST") is { Length: > 0 } at && _exploreDone >= ExploreTest)
         {
             var hops = at.Split(':').Select(int.Parse).ToArray();
+            // an event can send the fleet back to the port it just left (E40 at Socotra): redo that leg instead of dropping into the route logic
+            if (_autoHop > 0 && _autoHop < hops.Length && town == hops[_autoHop - 1] && town != hops[_autoHop] && _autoRedo < 6)
+            {
+                _autoRedo++; _autoHop--; _autoTestStart = -1;
+                Note($"[AUTOTEST] redo leg {town}->{hops[_autoHop + 1]} (back at the departure port)");
+            }
             if (_autoHop < hops.Length - 1 && town == hops[_autoHop])
             {
                 if (_autoTestStart >= 0) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); }
