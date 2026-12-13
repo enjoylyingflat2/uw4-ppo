@@ -29,16 +29,40 @@ public sealed partial class HuameiRunner
         return null;
     }
     private long _autoTestStart = -1;
+    private int _autoHop;
     private bool _autoTestDeck;
     private void PlanPort(int town, List<PortOrder> orders)
     {
-        // HM_AUTOTEST="from:to" (experiment): after any HM_EXPLORE_TEST training, sail from -> to once (autosail allowed) and stop on arrival
+        // HM_DUMP_ROUTES=path (experiment): write the autosail route graph and town names once, then stop
+        if (Environment.GetEnvironmentVariable("HM_DUMP_ROUTES") is { Length: > 0 } rp)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var r in R.Sailing.Routes.Routes) sb.AppendLine($"R\t{r.Id}\t{r.Length}\t{r.StartTownId}\t{r.EndTownId}\t{r.Waypoints.Count}");
+            for (int t = 0; t < W.Towns.Length; t++) sb.AppendLine($"T\t{t}\t{_bs.TownName(t)}\t{W.TownStatics[t].SeaAreaId}\t{W.TownStatics[t].MapX}\t{W.TownStatics[t].MapY}\t{string.Join(",", W.Towns[t].ForceShares.Select(f => $"{f.ForceId}:{f.SharePercent}"))}");
+            File.WriteAllText(rp, sb.ToString());
+            _stopAt = "routes dumped"; return;
+        }
+        // HM_AUTOTEST="a:b:c..." (experiment): after any HM_EXPLORE_TEST training, sail a->b->c (autosail allowed), log each leg, stop at the end.
+        // HM_AUTOTEST_SOLO=1 sells every ship but the flagship first; HM_AUTOTEST_DECK=1 re-seats the deck (HM_DECK_SEATS) first.
         if (Environment.GetEnvironmentVariable("HM_AUTOTEST") is { Length: > 0 } at && _exploreDone >= ExploreTest)
         {
-            var ft = at.Split(':').Select(int.Parse).ToArray();
-            if (_autoTestStart < 0 && town == ft[0] && Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
-            if (_autoTestStart < 0 && town == ft[0]) { _autoTestStart = W.WorldTick; Note($"[AUTOTEST] depart {town}->{ft[1]} tick {W.WorldTick} budget16 [{string.Join(",", Enumerable.Range(0, 16).Select(h => R.Sailing.AutoSailBudget(h * 16, W.TownStatics[town].SeaEntryX, W.TownStatics[town].SeaEntryY)))}] ships [{string.Join(" ", ShipIds().Select(i => { var sp = R.Ships.SailPower(W.Ships[i]); return $"t{W.Ships[i].ShipTypeId}:{sp.Front}/{sp.Main}/{sp.Mizzen}/{sp.Lateen}"; }))}] cabins3 [{string.Join(",", Enumerable.Range(0, 3).Select(k => R.Ability.GetPersonStat(W.FlagshipCabinPersonIds[k], 2, 0, 0)))}] flagRooms [{string.Join(",", W.Ships[FlagshipId()].RoomTypes)}] cabinPids [{string.Join(",", W.FlagshipCabinPersonIds)}] force [{string.Join(",", Enumerable.Range(0, 235).Where(i => W.Persons[i].ForceId == PF))}]"); orders.Add(NewOrder(town, OrderKind.Depart, "autotest", destinationTownId: ft[1], allowAutoSail: true)); return; }
-            if (_autoTestStart >= 0 && town == ft[1]) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); _stopAt = $"autotest ticks {W.WorldTick - _autoTestStart} day {_bs.ElapsedDays}"; return; }
+            var hops = at.Split(':').Select(int.Parse).ToArray();
+            if (_autoHop < hops.Length - 1 && town == hops[_autoHop])
+            {
+                if (_autoTestStart >= 0) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); }
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SOLO") == "1" && _bs.ShipCount > 1)
+                {
+                    int sell = ShipIds().First(id => id != FlagshipId());
+                    orders.Add(NewOrder(town, OrderKind.SellShip, $"autotest solo sell #{sell}", targetShipId: sell)); return;
+                }
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
+                _autoTestStart = W.WorldTick;
+                Note($"[AUTOTEST] depart {town}->{hops[_autoHop + 1]} tick {W.WorldTick} budget16 [{string.Join(",", Enumerable.Range(0, 16).Select(h => R.Sailing.AutoSailBudget(h * 16, W.TownStatics[town].SeaEntryX, W.TownStatics[town].SeaEntryY)))}] ships [{string.Join(" ", ShipIds().Select(i => { var sp = R.Ships.SailPower(W.Ships[i]); return $"t{W.Ships[i].ShipTypeId}:{sp.Front}/{sp.Main}/{sp.Mizzen}/{sp.Lateen}"; }))}]");
+                orders.Add(NewOrder(town, OrderKind.Depart, "autotest", destinationTownId: hops[_autoHop + 1], allowAutoSail: Environment.GetEnvironmentVariable("HM_AUTOTEST_MANUAL") != "1"));
+                _autoHop++;
+                return;
+            }
+            if (_autoHop == hops.Length - 1 && town == hops[_autoHop]) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); _stopAt = $"autotest done day {_bs.ElapsedDays}"; return; }
         }
         if (_cfg.Stage == "route")
         {

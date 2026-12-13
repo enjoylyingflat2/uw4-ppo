@@ -1003,6 +1003,7 @@ public sealed class SpeedrunPortExecutor
         }
         if (_autoSailStage > 4)
         {
+            _log.Add($"[自航流程] d{_bs.ElapsedDays} stage {_autoSailStage} > 4 -> manual (dest {dest})");
             _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
             return _ui.Do(new AutoSailGoManual(), "改手動出海");
         }
@@ -1010,12 +1011,14 @@ public sealed class SpeedrunPortExecutor
         if (_autoSailStage == 1 || _autoSailStage == 3)
         {
             if (_bs.TrySubmit(new OpenRouteMapTownInfo(dest))) { _autoSailStage = 10; return true; }
+            _log.Add($"[自航流程] d{_bs.ElapsedDays} stage {_autoSailStage} OpenRouteMapTownInfo({dest}) refused: {_bs.LastReject}; area {RouteMapAreaOf(dest)}");
             if (_autoSailStage == 1 && _bs.TrySubmit(new SwitchRouteMapArea(RouteMapAreaOf(dest))))
             {
                 _autoSailStage = 2;
                 return true;
             }
         }
+        _log.Add($"[自航流程] d{_bs.ElapsedDays} stage {_autoSailStage} fell through -> manual (dest {dest}): {_bs.LastReject}");
         _nav.SetDestination(SeaDestination.Town(W, dest, o.Why));
         return _ui.Do(new AutoSailGoManual(), "改手動出海");
     }
@@ -1316,16 +1319,17 @@ public sealed class SpeedrunPortExecutor
                 }
             }
         }
-        // HM_DECK_MAST="3,13,14" (experiment): these people take the main-sail cabins (room 0), which count for the autosail step budget
-        if (Environment.GetEnvironmentVariable("HM_DECK_MAST") is { Length: > 0 } mastEnv)
+        // HM_DECK_SEATS="5:3,0:13,0:14" (experiment): room type:person; each takes the first unused slot of that room type
+        if (Environment.GetEnvironmentVariable("HM_DECK_SEATS") is { Length: > 0 } seatEnv)
         {
-            var mastSlots = Enumerable.Range(0, rooms.Length).Where(i => rooms[i] == 0).ToList();
-            foreach (int pid in mastEnv.Split(',').Select(int.Parse))
+            var used = new HashSet<int>();
+            foreach (string pair in seatEnv.Split(','))
             {
-                if (mastSlots.Count == 0) break;
-                foreach (var kv in _deckTarget.Where(kv => kv.Value == pid).ToList()) _deckTarget.Remove(kv.Key);
-                int slot = mastSlots[0]; mastSlots.RemoveAt(0);
-                _deckTarget[slot] = pid; assigned.Add(pid);
+                var rp = pair.Split(':').Select(int.Parse).ToArray();
+                int slot = Enumerable.Range(0, rooms.Length).Where(i => rooms[i] == rp[0] && !used.Contains(i)).DefaultIfEmpty(-1).First();
+                if (slot < 0) continue;
+                foreach (var kv in _deckTarget.Where(kv => kv.Value == rp[1]).ToList()) _deckTarget.Remove(kv.Key);
+                _deckTarget[slot] = rp[1]; assigned.Add(rp[1]); used.Add(slot);
             }
         }
         foreach (int must in MustBeAboard)
