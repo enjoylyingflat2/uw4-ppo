@@ -53,10 +53,14 @@ public sealed partial class HuameiRunner
                 return true;
             }
         }
+        // escort guns use the ship captain's gunnery (no captain -> a low-skill clerk: range base-12, slow reload; NavalBattleRules.cs:169-192)
+        foreach (int sid in ShipIds().Where(i => i != flag && W.Ships[i].RoomTypes.Contains((byte)8)))
+            if (!_port.HasOfficerCaptain(sid) && _refitAsked.Add(1000 + sid))
+            { Note($"[REFIT] d{_bs.ElapsedDays} appoint captain #{sid}"); orders.Add(NewOrder(town, OrderKind.AppointCaptain, $"refit captain #{sid}", targetShipId: sid)); return true; }
         if (ShipIds().Any(i => W.Ships[i].SailorCount < R.Ships.RequiredCrew(W.Ships[i])) && HasFacility(town, FTavern) && _refitAsked.Add(-1 - _refitSteps))
         { orders.Add(NewOrder(town, OrderKind.RecruitSailors, "refit crew", allowTreatAll: true)); return true; }
         _refitDone = true;
-        Note($"[REFIT] d{_bs.ElapsedDays} done ships [{string.Join(" ", ShipIds().Select(i => $"#{i}:t{W.Ships[i].ShipTypeId} c{W.Ships[i].CannonId} g{W.Ships[i].RoomTypes.Count(r => r == 8)} crew {W.Ships[i].SailorCount}/{R.Ships.RequiredCrew(W.Ships[i])}"))}]");
+        Note($"[REFIT] d{_bs.ElapsedDays} done ships [{string.Join(" ", ShipIds().Select(i => $"#{i}:t{W.Ships[i].ShipTypeId} c{W.Ships[i].CannonId} g{W.Ships[i].RoomTypes.Count(r => r == 8)} crew {W.Ships[i].SailorCount}/{R.Ships.RequiredCrew(W.Ships[i])} cap {W.Ships[i].CaptainPersonId} gun {(W.Ships[i].CaptainPersonId < 235 ? R.Ability.GetPersonStat(W.Ships[i].CaptainPersonId, 6, 24, 0) : -1)}"))}] cabins [{string.Join(",", W.FlagshipCabinPersonIds)}]");
         return false;
     }
     private int _huntFleet = -1;

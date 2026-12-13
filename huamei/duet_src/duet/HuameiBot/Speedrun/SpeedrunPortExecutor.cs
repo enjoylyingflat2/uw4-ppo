@@ -761,6 +761,8 @@ public sealed class SpeedrunPortExecutor
         => shipId >= 0 && shipId < W.Ships.Length && W.Ships[shipId].CaptainPersonId is var c && c != Uw4Constants.NO_PERSON && c is < 167 or > 175;
 
     private static readonly int[] KeyRooms = { 3, 4, 5, 6, 7, 13, 15, 19, 20 };
+    // UW4BOT_CAPTAIN_ANYROOM=1 (claude line, war fleets): officers in key cabins may leave to captain a gun escort
+    private static readonly bool CaptainAnyRoom = Environment.GetEnvironmentVariable("UW4BOT_CAPTAIN_ANYROOM") == "1";
 
     /// <summary>
     /// Who can leave the flagship to captain an escort: in the dock list (flagship cabins + captains), not the hero, a protected
@@ -783,7 +785,7 @@ public sealed class SpeedrunPortExecutor
             .Select(id => (int)W.Ships[id].CaptainPersonId).ToHashSet();
         var ok = choices.Where(pid => pid != Uw4Constants.NO_PERSON && pid != W.ProtagonistId && !SpeedrunGuards.IsProtectedCompanion(pid)
                 && R.Shipyard.CaptainRefusalLine(pid) == null && !fleetCaptains.Contains(pid)
-                && Room(pid) is int rt && rt >= 0 && Array.IndexOf(KeyRooms, rt) < 0
+                && Room(pid) is int rt && rt >= 0 && (CaptainAnyRoom || Array.IndexOf(KeyRooms, rt) < 0)
                 && (rt != 8 || (pid != bestGunner && gunners.Count > 1)))
             .ToList();
         return ok.Count > 0 ? ok.MaxBy(Gun) : null;

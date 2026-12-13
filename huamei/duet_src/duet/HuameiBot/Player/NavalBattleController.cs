@@ -229,7 +229,7 @@ public sealed class NavalBattleController
         bool soloOutnumbered = !Phase42Flags.NoEscape42 && _battleSteps > 600 && mine.Count == 1 && enemies.Count >= 2 && HullRatio(me) < 0.8;
         // Phase 4.2d：迎戰僵持破局——打了 1,200 步敵旗艦耐久仍在 50% 以上（華梅種子 1 打 2,200 步把疲勞燒到 100 斷糧），
         // 水手占優就改接舷快結，否則撤退保糧。
-        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && !_ghostFight && _battleSteps > StalemateSteps
+        if (!Phase42Flags.NoEscape42 && _fight == true && !_escortFight && !_ghostFight && !(WipeKite && HullRatio(me) >= 0.5) && _battleSteps > StalemateSteps
             && !(MonsterToEnd && enemyFlag0.ShipTypeId is >= 34 and <= 37 && HullRatio(me) >= 0.5 && _bs.PlayerFleet.Fatigue < 70)
             && (V2 ? trueEnemyFlag == null || HullRatio(trueEnemyFlag) > 0.5 || _battleSteps > StalemateSteps + 900
                    : HullRatio(enemyFlag0) > 0.5 || (PureRapidKite && _battleSteps > StalemateSteps + 300))
@@ -308,11 +308,11 @@ public sealed class NavalBattleController
         int heading;
         if (_fight == true)
         {
-            bool board = _boardFlag || (!PureRapidKite && stillBoardable);
+            bool board = !WipeKite && (_boardFlag || (!PureRapidKite && stillBoardable));
             // Phase 4.1b/e：連射砲 #5 放風箏時不衝上去接舷，優先鎖定真正的敵旗艦（砲沉即勝）；若有敵艦逼近 68 像素內先拉開距離。
-            bool kiteSnipe = !Phase41Flags.NoRapidKite && !Phase40Flags.NoKite && !board && CannonIdOf(me.ShipSlot) == 5
-                             && trueEnemyFlag != null && !DangerousLongRange(trueEnemyFlag.ShipSlot);
-            BattleShipView? wipeEscort = WipeFleetMode && kiteSnipe
+            bool kiteSnipe = (WipeKite && trueEnemyFlag != null) || (!Phase41Flags.NoRapidKite && !Phase40Flags.NoKite && !board && CannonIdOf(me.ShipSlot) == 5
+                             && trueEnemyFlag != null && !DangerousLongRange(trueEnemyFlag.ShipSlot));
+            BattleShipView? wipeEscort = (WipeFleetMode || WipeKite) && kiteSnipe
                 ? enemies.Where(e => e.MobileSlot % 5 != 0 && e.Side == trueEnemyFlag!.Side && !DangerousLongRange(e.ShipSlot))
                     .OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).FirstOrDefault()
                 : null;
@@ -367,7 +367,7 @@ public sealed class NavalBattleController
                 if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh3) heading = unh3;
                 GunOrbitSteps++;
             }
-            else if (V2 || _ghostFight)
+            else if ((V2 && !WipeKite) || _ghostFight)
             {
                 heading = V2Heading(sail, w, me, mine, enemies, target); // ghost: orbit 40..range, never touch (a touch teleports it and can end the fight)
                 if (_engageStill >= 6 && UnstickBattleHeading(sail, mx, my2, _engageStill) is int unh2) heading = unh2;
@@ -384,7 +384,18 @@ public sealed class NavalBattleController
                 // Phase 4.0/4.1b：旗艦射程 98 而目標 < 90 → 繞 84 像素放風箏；若有別的敵艦衝到 68 像素內，改先拉離該威脅艦免得吃短砲或被接舷。
                 int orbit = 46;
                 BattleShipView? threat = null;
-                if (!Phase40Flags.NoKite && CannonRange(me.ShipSlot) >= 98 && (kiteSnipe || CannonRange(target.ShipSlot) < 90))
+                if (WipeKite)
+                {
+                    // UW4BOT_WIPE_KITE (claude line, house removal): escorts carry the guns (captain gunnery ~350 -> #3 reaches ~81 px vs the
+                    // enemy's 71): circle the nearest enemy escort just outside the enemy's reach and pull away from anything closer.
+                    // phase 2 (agy CR6 S1B): once the enemy has <= 6 heavy gun rooms left, close to 42 px (shells scatter ~0.375 x range)
+                    int heavyRooms = enemies.Where(e => CannonIdOf(e.ShipSlot) >= 3).Sum(e => GunRoomsOf(e.ShipSlot));
+                    orbit = heavyRooms <= WipeCloseRooms ? 42 : WipeKiteOrbit;
+                    int keep = orbit == 42 ? 32 : WipeKiteOrbit - 4;
+                    threat = enemies.Where(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY) < keep)
+                        .OrderBy(e => PassMap.PixelDistance(mx, my2, (int)e.FineX, (int)e.FineY)).FirstOrDefault();
+                }
+                else if (!Phase40Flags.NoKite && CannonRange(me.ShipSlot) >= 98 && (kiteSnipe || CannonRange(target.ShipSlot) < 90))
                 {
                     orbit = kiteSnipe
                         ? (PureRapidKite && enemies.Count == 1 && HullRatio(target) < 0.25 ? Math.Min(KiteOrbitDist, 62) : KiteOrbitDist)
@@ -670,6 +681,9 @@ public sealed class NavalBattleController
         return flee;
     }
 
+    private static readonly bool WipeKite = Environment.GetEnvironmentVariable("UW4BOT_WIPE_KITE") == "1";
+    private static readonly int WipeCloseRooms = int.TryParse(Environment.GetEnvironmentVariable("UW4BOT_WIPE_CLOSE_ROOMS"), out int wc) ? wc : 6;
+    private static readonly int WipeKiteOrbit = int.TryParse(Environment.GetEnvironmentVariable("UW4BOT_WIPE_ORBIT"), out int wo) ? wo : 77;
     private static readonly bool ForceFight = Environment.GetEnvironmentVariable("UW4BOT_FORCE_FIGHT") == "1";
     private static readonly bool BattleCollide = Environment.GetEnvironmentVariable("UW4BOT_BATTLECOLLIDE") == "1";
 
