@@ -58,7 +58,7 @@ public sealed partial class HuameiRunner
             }
             if (_autoHop < hops.Length - 1 && town == hops[_autoHop])
             {
-                if (_autoTestStart >= 0) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); }
+                if (_autoTestStart >= 0) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart} d{_bs.ElapsedDays} crew [{CrewList()}]"); }
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SOLO") == "1" && _bs.ShipCount > 1 && HasFacility(town, 2))
                 {
                     int sell = ShipIds().First(id => id != FlagshipId());
@@ -100,7 +100,8 @@ public sealed partial class HuameiRunner
                 }
                 // with HM_AUTOTEST_FLEET: top the crews up (autosail is cut when the fleet is short of its required sailors)
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_FLEET") is { Length: > 0 } && _autoCrewSteps < 4
-                    && ShipIds().Sum(i => (int)W.Ships[i].SailorCount) < ShipIds().Sum(i => R.Ships.RequiredCrew(W.Ships[i])) * 1.1)
+                    && (ShipIds().Sum(i => (int)W.Ships[i].SailorCount) < ShipIds().Sum(i => R.Ships.RequiredCrew(W.Ships[i])) * 1.1
+                        || ShipIds().Any(i => W.Ships[i].SailorCount < R.Ships.RequiredCrew(W.Ships[i]))))
                 { _autoCrewSteps++; orders.Add(NewOrder(town, OrderKind.RecruitSailors, "autotest crew", allowTreatAll: true)); return; }
                 // HM_AUTOTEST_HULL=bits: remodel the flagship's bow/stern slot first (1 = bow sail, 2 = stern sail, 3 = both).
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_HULL") is { Length: > 0 } hb && !_autoTestHull && HasFacility(town, 2))
@@ -112,12 +113,12 @@ public sealed partial class HuameiRunner
                     if (want != cur) { orders.Add(NewOrder(town, OrderKind.RemodelShip, "autotest hull", targetShipId: fid, desiredHullFlags: want)); return; }
                 }
                 _autoTestStart = W.WorldTick;
-                Note($"[AUTOTEST] depart {town}->{hops[_autoHop + 1]} tick {W.WorldTick} budget16 [{string.Join(",", Enumerable.Range(0, 16).Select(h => R.Sailing.AutoSailBudget(h * 16, W.TownStatics[town].SeaEntryX, W.TownStatics[town].SeaEntryY)))}] ships [{string.Join(" ", ShipIds().Select(i => { var sp = R.Ships.SailPower(W.Ships[i]); return $"t{W.Ships[i].ShipTypeId}:{sp.Front}/{sp.Main}/{sp.Mizzen}/{sp.Lateen}"; }))}]");
+                Note($"[AUTOTEST] depart {town}->{hops[_autoHop + 1]} tick {W.WorldTick} d{_bs.ElapsedDays} crew [{CrewList()}] budget16 [{string.Join(",", Enumerable.Range(0, 16).Select(h => R.Sailing.AutoSailBudget(h * 16, W.TownStatics[town].SeaEntryX, W.TownStatics[town].SeaEntryY)))}] ships [{string.Join(" ", ShipIds().Select(i => { var sp = R.Ships.SailPower(W.Ships[i]); return $"t{W.Ships[i].ShipTypeId}:{sp.Front}/{sp.Main}/{sp.Mizzen}/{sp.Lateen}"; }))}]");
                 orders.Add(NewOrder(town, OrderKind.Depart, "autotest", destinationTownId: hops[_autoHop + 1], allowAutoSail: Environment.GetEnvironmentVariable("HM_AUTOTEST_MANUAL") != "1"));
                 _autoHop++;
                 return;
             }
-            if (_autoHop == hops.Length - 1 && town == hops[_autoHop]) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); _stopAt = $"autotest done day {_bs.ElapsedDays}"; return; }
+            if (_autoHop == hops.Length - 1 && town == hops[_autoHop]) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart} d{_bs.ElapsedDays} crew [{CrewList()}]"); _stopAt = $"autotest done day {_bs.ElapsedDays}"; return; }
         }
         if (_cfg.Stage == "route")
         {
@@ -285,4 +286,5 @@ public sealed partial class HuameiRunner
         }
         return best;
     }
+    private string CrewList() => string.Join(" ", ShipIds().Select(i => $"{W.Ships[i].SailorCount}/{R.Ships.RequiredCrew(W.Ships[i])}"));
 }
