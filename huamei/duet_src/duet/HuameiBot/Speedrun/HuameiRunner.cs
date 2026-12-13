@@ -235,7 +235,7 @@ public sealed partial class HuameiRunner : IYesNoPolicy
                 _ui.AnswerYesNo(p, this);
                 return;
             case PendingKind.Menu:
-                if (p.Screen == ScreenId.EventChoiceMenu && ChooseEventOption(p)) return;
+                if (p.Screen is ScreenId.EventChoiceMenu or ScreenId.SeaChoiceMenu && ChooseEventOption(p)) return; // SeaChoiceMenu: the shark "飼養／殺"
                 if (p.Screen == ScreenId.VillageMenu)
                 {
                     _nav.OnVillageMenu();

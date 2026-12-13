@@ -338,8 +338,21 @@ public sealed partial class HuameiRunner
             // the monster battle ends when it gets away from our flagship: a gunned warship leads (the type-26 staff ship hung back at ~190 px)
             int lead = ShipIds().Where(i => W.Ships[i].ShipTypeId == WarType).OrderByDescending(i => W.Ships[i].RoomTypes.Count(r => r == 8)).DefaultIfEmpty(-1).First();
             if (lead >= 0 && lead != FlagshipId()) o.Add(NewOrder(here, OrderKind.AppointCaptain, $"flagship (shark) #{lead}", targetShipId: lead));
+
             _cannonGiveUp = true;
         }, Ready: ready);
+    /// <summary>The baby shark needs Sevy (25) and Al (20) in the fleet (a captain, or in a flagship cabin): a flagship swap remaps the
+    /// cabins and can leave one ashore (beam run: Al off the fleet, ten E105 wins without the cub). Make the missing ones captains.</summary>
+    private readonly HashSet<int> _sharkDeckTries = new();
+    private void SharkCrew(int here, List<PortOrder> o)
+    {
+        if (Played(105)) return;
+        _port.MustBeAboard = new[] { 25, 20 };
+        if (new[] { 25, 20 }.All(R.Crew.IsPlayerFleetMember) || !_sharkDeckTries.Add((int)_bs.ElapsedDays)) return;
+        Note($"[SHARKCREW] d{_bs.ElapsedDays} aboard {R.Crew.IsPlayerFleetMember(25)}/{R.Crew.IsPlayerFleetMember(20)} -> deck");
+        o.Add(NewOrder(here, OrderKind.ApplyDeck, "Sevy and Al aboard (shark)"));
+    }
+    private int _osakaRefitTries;
     private bool _cannonGiveUp;
     private int _cannonTries;
 
@@ -861,7 +874,7 @@ public sealed partial class HuameiRunner
             TreatFirstStep("請全場到東南亞第一", 4, 1100, Malacca, () => Played(263) && Played(112)),
             EvStep("E263 麻六甲公會", 263, Malacca, FGuild, () => Mine(25) && Mine(20) && Influence(4) >= 1000),
             CannonStep("打鯊魚前換大砲（E105 要贏）", () => Played(263) && !Played(105)),
-            new("E105 東南亞出港", () => Played(105), here => here == Malacca ? 51 : Malacca, (h, o) => { }, Ready: () => Played(263)),
+            new("E105 東南亞出港", () => Played(105), here => here == Malacca ? 51 : Malacca, (h, o) => SharkCrew(h, o), Ready: () => Played(263)),
             EvStep("E264 麻六甲公會（魚翅）", 264, Malacca, FGuild, () => Played(263) && _port.CratesOf(21) >= 1 && !Played(265)),
             EvStep("E262 麻六甲城門、遺跡 14", 262, Malacca, FGate, () => (Played(264) || Played(265)) && OwnsItem(168)),
             EvStep("E266 麻六甲城門 #178", 266, Malacca, FGate, () => Played(262)),
@@ -876,8 +889,8 @@ public sealed partial class HuameiRunner
             SearchStep("海上探索東南亞霸者之證 #152", 152, () => Played(114)),
             // East Asia tail
             EvStep("E277 大阪城門、遺跡 18、E96", 277, Osaka, FGate, () => OwnsItem(171) && Played(282)),
-            new("大阪改物資艙（去科爾夫）", () => SupplyRoomsOk() || OwnsItem(179), _ => Osaka,
-                (here, o) => { if (HasFacility(here, FYard)) AddSupplyRefit(here, o); }, Ready: () => Flag(34)),
+            new("大阪改物資艙（去科爾夫）", () => SupplyRoomsOk() || OwnsItem(179) || _osakaRefitTries > 6, _ => Osaka, // a hold with crates cannot be remodelled (1,187 retries in a day)
+                (here, o) => { if (HasFacility(here, FYard) && ++_osakaRefitTries <= 6) AddSupplyRefit(here, o); }, Ready: () => Flag(34)),
             new("科爾夫 E305 拿 #179", () => OwnsItem(179) || Played(305), _ => -1, SeaPoint: () => VillagePoint(Korf), Village: Korf, Ready: () => Flag(34)),
             new("E109 東亞碼頭合成竹地圖 #160", () => OwnsItem(160) || OwnsItem(153), here => ea.Contains(here) ? here : Hangzhou,
                 (here, o) => { if (ea.Contains(here)) o.Add(NewOrder(here, OrderKind.EnterFacility, "E109 dock", facilityId: FDock)); }, Ready: () => OwnsItem(179) && OwnsItem(186)),

@@ -366,6 +366,7 @@ public sealed class SpeedrunPortExecutor
             case OrderKind.AppointCaptain:
                 // "flagship ..." orders put the protagonist on the target ship: done when it leads the fleet (it always has a captain already)
                 if (o.Why.StartsWith("flagship")) return _facilityDone || _bs.PlayerFleet.ShipInstanceIds[0] == o.TargetShipId;
+                if (o.Why.StartsWith("captain#") && int.TryParse(o.Why[8..].Split(' ')[0], out int wantCap)) return _facilityDone || W.Ships[o.TargetShipId].CaptainPersonId == wantCap;
                 return _facilityDone || HasOfficerCaptain(o.TargetShipId);
             case OrderKind.Drink:
             case OrderKind.SendGoodwill:
@@ -921,6 +922,9 @@ public sealed class SpeedrunPortExecutor
 
             case PendingKind.Person when p.Screen == ScreenId.CaptainSelectView && o.Kind == OrderKind.AppointCaptain:
                 _facilityDone = true;
+                // "captain#<pid> ...": that person (Sevy/Al must be aboard for the E105 baby shark)
+                if (o.Why.StartsWith("captain#") && int.TryParse(o.Why[8..].Split(' ')[0], out int capPid) && (p.PersonChoices ?? Array.Empty<int>()).Contains(capPid))
+                    return _ui.Do(new SelectPerson(capPid), $"captain {capPid}");
                 if (o.Why.StartsWith("flagship") && (p.PersonChoices ?? Array.Empty<int>()).Contains((int)W.ProtagonistId))
                     return _ui.Do(new SelectPerson((int)W.ProtagonistId), "protagonist takes the new flagship");
                 if (PickCaptain(p.PersonChoices ?? Array.Empty<int>()) is int cap)
@@ -1263,6 +1267,8 @@ public sealed class SpeedrunPortExecutor
 
     /// <summary>Room type the protagonist should sit in (e.g. 6, the aide's cabin, so she writes the letters); -1 leaves her where she is.</summary>
     public int HeroRoomType { get; set; } = -1;
+    /// <summary>claude line: people who must get a flagship cabin when the deck is set (Sevy/Al for the E105 baby shark).</summary>
+    public int[] MustBeAboard { get; set; } = Array.Empty<int>();
 
     private void BuildDeckTarget(DeckTemplate mode)
     {
@@ -1309,6 +1315,17 @@ public sealed class SpeedrunPortExecutor
                     assigned.Add(pick);
                 }
             }
+        }
+        foreach (int must in MustBeAboard)
+        {
+            if (assigned.Contains(must) || _bs.PlayerFleet.ShipInstanceIds.Any(id => id != Uw4Constants.NO_SHIP && id < W.Ships.Length && W.Ships[id].CaptainPersonId == must)) continue;
+            // a real seat (the deck refuses the "extra" slots a hull does not have): the template room types, free ones first
+            int slot = Enumerable.Range(0, rooms.Length).Where(i => !_deckTarget.ContainsKey(i) && rooms[i] is 0 or 13 or 19 or 15 or 7 or 6 or 20 or 4 or 8).DefaultIfEmpty(-1).First();
+            if (slot < 0) slot = Enumerable.Range(0, rooms.Length).Where(i => rooms[i] == 0 && _deckTarget.TryGetValue(i, out int who) && !MustBeAboard.Contains(who)).DefaultIfEmpty(-1).Last();
+            if (slot < 0) continue;
+            if (_deckTarget.TryGetValue(slot, out int old)) assigned.Remove(old);
+            _deckTarget[slot] = must;
+            assigned.Add(must);
         }
     }
 
