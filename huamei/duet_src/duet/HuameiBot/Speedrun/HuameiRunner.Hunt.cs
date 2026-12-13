@@ -29,7 +29,11 @@ public sealed partial class HuameiRunner
     {
         var fo = W.Forces[force];
         var fl = HouseFleets(force).Select(i => $"#{i}{(W.Fleets[i].CommanderPersonId == fo.LeaderPersonId ? "L" : "")}:{W.Fleets[i].ShipInstanceIds.Count(c => c != Uw4Constants.NO_SHIP)}{(FleetAtSea(W.Fleets[i]) ? "s" : "p")}");
-        return $"F{force} treasury {fo.TreasuryGold:N0} fleets [{string.Join(" ", fl)}] war={AtWar(force)}";
+        int shares = W.Towns.Sum(t => t.ForceShares.Where(x => x.ForceId == force).Sum(x => (int)x.SharePercent));
+        var held = Enumerable.Range(0, W.Towns.Length).Where(t => W.Towns[t].ForceShares.Any(x => x.ForceId == force && x.SharePercent > 0))
+            .Select(t => $"{t}:{W.Towns[t].ForceShares.Where(x => x.ForceId == force).Sum(x => (int)x.SharePercent)}");
+        int sea = fo.CapitalTownId < W.TownStatics.Length ? W.SeaAreaPrices[W.TownStatics[fo.CapitalTownId].SeaAreaId].RegionIndex : 0;
+        return $"F{force} treasury {fo.TreasuryGold:N0} fleets [{string.Join(" ", fl)}] war={AtWar(force)} shares {shares} [{string.Join(" ", held)}] inf r{sea} them {fo.SeaAreaInfluence[sea]} me {W.Forces[PF].SeaAreaInfluence[sea]}";
     }
 
     private void PlanHuntPort(int town, List<PortOrder> orders)
