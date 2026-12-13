@@ -1,50 +1,25 @@
-# Claude 線：李華梅速通（12/12 起）
+# Claude 線：李華梅速通的程式
 
-**判斷標準與大方向只看 [`STANDARD.md`](STANDARD.md)**（12/13 起）：AX 是唯一大方向，B 版及格 ≤1,300 天、目標 1,080、極限 900。
+知識、標準、方向都在倉庫根目錄的 [`kb/`](../kb/README.md)（和 uw4-algo 同一份）。這裡只放程式與資料。
 
-規則、交付規格和本輪遊戲版本照 `enjoylyingflat2/uw4-algo` 的 main：README、`docs/SUBMISSION.md`、`docs/DEV_GUIDE.md`。
-遊戲本體用本機 `D:/UW4_PPO_dottas`（commit e63c7e74，資料指紋 8f495a4803c97ec0fa1136b9）。
+遊戲本體用本機 `D:/UW4_PPO_dottas`（uw4-game commit e63c7e74）。
 
-## 核心判斷
+| 位置 | 內容 |
+|---|---|
+| `duet_src/duet/HuameiBot/` | 整局 bot（Duet 寫的手寫路線 bot，Claude 線修改）。路線清單在 `Speedrun/HuameiRunner.RouteB.cs`；導航 `Nav/`；海戰 `Player/NavalBattleController.cs`；存檔與續跑 `Speedrun/PhaseSnapshot.cs` |
+| `Beam/seg_search.py`、`seg_beam.py` | 在存檔上逐段分岔搜尋 |
+| `Order/order.py` | 依事件依賴排七證順序（只算純航行），讀 `notes/route_ticks_o10.json`（快船）與 `notes/route_ticks_junk*.json`（中國帆船）航程矩陣 |
+| `Planner/`、`Route/` | 船速公式＋風場的最短時間航線、全球航程矩陣 |
+| `SailLab/` | 各船型、帆裝的航速表（依 Core 改裝限制） |
+| `Validate/` | 在真 Core 上驗證規劃與開局資料（讀 `notes/*_day0.*`） |
+| `notes/clear_s6_d2933.log` | 現行最快通關（2,933 天）的完整記錄，含每日帳 |
 
-B 版裡，錢和勢力可以靠零刻操作補：廣場轉賣、請酒推骰（伍丁線已經實測）。真正花天數的幾乎只剩**開船**，加上少數劇情固定天數和休達的 30 天期限。所以：
+## 跑法
 
-**天數 ≈ 必經航程 ÷ 實際航速 + 固定天數**
+```
+cd duet_src/duet/HuameiBot && dotnet build -c Release -p:Uw4GameRoot=D:/UW4_PPO_dottas
+UW4SR_SAIL_FIX=1 UW4SR_NAV_FIX=1 UW4SR_AFRICA_FIX=1 HM_EARLY=16,12,19 HM_CEUTA_WAIT=0 HM_FREEZE_ALL=0 \
+  dotnet bin/Release/net10.0/HuameiBot.dll run --game D:/UW4_PPO_dottas --seed 6 --stage route --max-days 4500 --max-steps 30000000 --minutes 8 --log run.log
+```
 
-- 顧問 AX 排出的候選航程約 18.6 萬像素。照每天 240 像素算，光開船就要約 775 天。
-- 航速多一倍，天數就少一半。**航速是全局最大的槓桿**，其次才是航程長度（七證和勢力的順序）。
-
-## 船速機制（Core `Sailing/SailingRules.cs`）
-
-- **只看旗艦**：整個艦隊照旗艦的速度移動。
-  - 艦隊裡有特殊旗標 0 的船，速度 +10%；有旗標 7 的船，速度 ×0.8。
-- **每刻呼叫一次 `MoveFlagship`**，速度單位是「精細像素／刻」，128 精細像素 = 1 像素。
-- **速度來自這些因素**：
-  - 帆力 `ShipRules.SailPower`：船種的船體重量、帆裝位元、裝甲；
-  - 風向風速、帆角（手動可調）、洋流；
-  - 半帆；
-  - 划槳室：疲勞 <50 才有加成；
-  - 水手不足會打折。
-- **風**：
-  - 主體是氣候表（每格海域、上下半年兩層）；
-  - 加上全域風向偏移 0～20，每天隨機漂移；
-  - 加上陣風旗標（風速 +1，每天隨機）。
-  - 大部分可以事先算好。偏移和陣風靠骰子決定，B 版可以推骰控制。
-
-## 計畫
-
-1. **航速實驗室**：
-   - 用 Core 的同一套公式，算各船種、帆裝、裝甲在各種風下的最佳帆角與速度（極座標圖）；
-   - 找出最快的旗艦配置，以及取得的成本。
-2. **最短時間航線**：
-   - 用真實風場和洋流（上下半年）做等時線或時間相依的 A* 搜尋，算任兩點間的最少刻數；
-   - 拿 Core 實際手動航行驗證誤差。
-3. **理論天花板**：
-   - 把必經事件鏈（`notes/deps_E56.md`、AX 第三節）變成有先後限制的路線問題；
-   - 用第 2 步的航行時間矩陣求最短順序，得到 B 版天數下限，以及最值得優化的路段。
-4. **拆最大的未知數**：休達 30 天往返、來島停戰（E108）、勢力最快消失法、萊姆捷徑。每個都在真 Core 上做小實驗。
-5. **全局搜尋與正式帶**：
-   - 用實測的分段耗時，搜尋七證和勢力的順序；
-   - 從標題產生正式帶，照 SUBMISSION 交件。
-
-分工（主人 12/12）：Claude 自己實作。agy／Neon 只談方向和開源參考（目前三支都沒額度，12/13 15:26 起恢復）。codex 留到卡關時，請它換角度看。
+常用開關：`HM_DAYLOG=1`（每日帳）、`HM_ORDER_LOG=1`（每次靠港的指令）、`HM_DUMP_AT`／`HM_RESUME`（存檔與續跑）、`HM_WAIT_AT`／`HM_STOP_AT`（分岔）、`HM_ITEMPROBE`（開局寶物位置）。
