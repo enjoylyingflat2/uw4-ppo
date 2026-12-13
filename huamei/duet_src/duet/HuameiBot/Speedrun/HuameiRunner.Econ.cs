@@ -30,6 +30,7 @@ public sealed partial class HuameiRunner
     }
     private long _autoTestStart = -1;
     private int _autoHop;
+    private readonly HashSet<int> _autoSigned = new();
     private bool _autoTestDeck;
     private void PlanPort(int town, List<PortOrder> orders)
     {
@@ -38,7 +39,7 @@ public sealed partial class HuameiRunner
         {
             var sb = new System.Text.StringBuilder();
             foreach (var r in R.Sailing.Routes.Routes) sb.AppendLine($"R\t{r.Id}\t{r.Length}\t{r.StartTownId}\t{r.EndTownId}\t{r.Waypoints.Count}");
-            for (int t = 0; t < W.Towns.Length; t++) sb.AppendLine($"T\t{t}\t{_bs.TownName(t)}\t{W.TownStatics[t].SeaAreaId}\t{W.TownStatics[t].MapX}\t{W.TownStatics[t].MapY}\t{string.Join(",", W.Towns[t].ForceShares.Select(f => $"{f.ForceId}:{f.SharePercent}"))}");
+            for (int t = 0; t < W.Towns.Length; t++) sb.AppendLine($"T\t{t}\t{_bs.TownName(t)}\t{W.TownStatics[t].SeaAreaId}\tgov{(HasFacility(t, FGov) ? 1 : 0)}palace{(HasFacility(t, 6) ? 1 : 0)}eco{W.Towns[t].EconomyDev}mil{W.Towns[t].MilitaryDev}\t{W.TownStatics[t].MapX}\t{W.TownStatics[t].MapY}\t{string.Join(",", W.Towns[t].ForceShares.Select(f => $"{f.ForceId}:{f.SharePercent}"))}");
             File.WriteAllText(rp, sb.ToString());
             _stopAt = "routes dumped"; return;
         }
@@ -55,6 +56,8 @@ public sealed partial class HuameiRunner
                     int sell = ShipIds().First(id => id != FlagshipId());
                     orders.Add(NewOrder(town, OrderKind.SellShip, $"autotest solo sell #{sell}", targetShipId: sell)); return;
                 }
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SIGN") == "1" && _planner.Share(town) <= 0 && HasFacility(town, FGov) | HasFacility(town, 6) && _autoSigned.Add(town))
+                { orders.Add(NewOrder(town, OrderKind.ContractTown, $"autotest open {_bs.TownName(town)}", maxBags: 1, reserveGold: 8_000)); return; }
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
                 _autoTestStart = W.WorldTick;
                 Note($"[AUTOTEST] depart {town}->{hops[_autoHop + 1]} tick {W.WorldTick} budget16 [{string.Join(",", Enumerable.Range(0, 16).Select(h => R.Sailing.AutoSailBudget(h * 16, W.TownStatics[town].SeaEntryX, W.TownStatics[town].SeaEntryY)))}] ships [{string.Join(" ", ShipIds().Select(i => { var sp = R.Ships.SailPower(W.Ships[i]); return $"t{W.Ships[i].ShipTypeId}:{sp.Front}/{sp.Main}/{sp.Mizzen}/{sp.Lateen}"; }))}]");
