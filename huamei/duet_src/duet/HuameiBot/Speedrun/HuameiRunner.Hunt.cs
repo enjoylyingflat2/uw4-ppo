@@ -12,6 +12,53 @@ namespace Uw4.Bot.Speedrun;
 public sealed partial class HuameiRunner
 {
     private static readonly int HuntForce = EnvInt("HM_HUNT_FORCE", 17);
+    private static readonly bool HuntLeader = Environment.GetEnvironmentVariable("HM_HUNT_LEADER") == "1";
+    // HM_HUNT_REFIT=1: before hunting, at a shipyard: fleet = three type 29 (flagship kept), each escort 4 gun rooms, best cannon
+    // the yard's military development allows, every ship crewed to its requirement (Core: cannons fire only from gun rooms).
+    private static readonly bool HuntRefit = Environment.GetEnvironmentVariable("HM_HUNT_REFIT") == "1";
+    private bool _refitDone;
+    private int _refitSteps;
+    private readonly HashSet<int> _refitAsked = new();
+    private bool WarRefit(int town, List<PortOrder> orders)
+    {
+        if (++_refitSteps > 40) { _refitDone = true; Note($"[REFIT] d{_bs.ElapsedDays} give up"); return false; }
+        if (!HasFacility(town, FYard))
+        {
+            (int x0, int y0) = (W.TownStatics[town].MapX, W.TownStatics[town].MapY);
+            int yard = Enumerable.Range(0, 97).Where(t => TownQueries.IsActive(W, t) && HasFacility(t, FYard))
+                .OrderBy(t => PassMap.PixelDistance(x0, y0, W.TownStatics[t].MapX, W.TownStatics[t].MapY)).DefaultIfEmpty(-1).First();
+            if (yard < 0) { _refitDone = true; return false; }
+            Note($"[REFIT] d{_bs.ElapsedDays} go to yard {_bs.TownName(yard)}");
+            orders.Add(NewOrder(town, OrderKind.Depart, "refit at a yard", destinationTownId: yard, allowAutoSail: false));
+            return true;
+        }
+        int flag = FlagshipId();
+        var escorts = ShipIds().Where(i => i != flag).ToList();
+        int? sell = escorts.Where(i => W.Ships[i].ShipTypeId != 29).Select(i => (int?)i).FirstOrDefault();
+        if (sell is int sv) { Note($"[REFIT] sell #{sv} t{W.Ships[sv].ShipTypeId}"); orders.Add(NewOrder(town, OrderKind.SellShip, $"refit sell #{sv}", targetShipId: sv)); return true; }
+        if (escorts.Count < 2 && _bs.ShipCount < 5) { Note("[REFIT] buy t29"); orders.Add(NewOrder(town, OrderKind.BuyNewShip, "refit buy t29", targetShipId: 29, reserveGold: 50_000)); return true; }
+        int mil = W.Towns[town].MilitaryDev, best = mil >= 7000 ? 5 : mil >= 5000 ? 4 : mil >= 3500 ? 3 : mil >= 2000 ? 2 : 1;
+        foreach (int sid in ShipIds())
+        {
+            var sh = W.Ships[sid];
+            byte[] rooms = (byte[])sh.RoomTypes.Clone();
+            if (sid != flag)
+                for (int k = 0, n = rooms.Count(r => r == 8); k < rooms.Length && n < 4; k++)
+                    if (rooms[k] == 9 || rooms[k] == 10) { rooms[k] = 8; n++; }
+            bool cab = !rooms.SequenceEqual(sh.RoomTypes), gun = sh.CannonId < best;
+            if ((cab || gun) && _refitAsked.Add(sid * 10 + (cab ? 1 : 0) + (gun ? 2 : 0)))
+            {
+                Note($"[REFIT] d{_bs.ElapsedDays} #{sid} t{sh.ShipTypeId} rooms [{string.Join(",", sh.RoomTypes)}] -> [{string.Join(",", rooms)}] cannon {sh.CannonId} -> {(gun ? best : sh.CannonId)} (mil {mil})");
+                orders.Add(NewOrder(town, OrderKind.RemodelShip, $"refit guns #{sid}", targetShipId: sid, desiredCabins: cab ? rooms : null, desiredCannonId: gun ? best : null));
+                return true;
+            }
+        }
+        if (ShipIds().Any(i => W.Ships[i].SailorCount < R.Ships.RequiredCrew(W.Ships[i])) && HasFacility(town, FTavern) && _refitAsked.Add(-1 - _refitSteps))
+        { orders.Add(NewOrder(town, OrderKind.RecruitSailors, "refit crew", allowTreatAll: true)); return true; }
+        _refitDone = true;
+        Note($"[REFIT] d{_bs.ElapsedDays} done ships [{string.Join(" ", ShipIds().Select(i => $"#{i}:t{W.Ships[i].ShipTypeId} c{W.Ships[i].CannonId} g{W.Ships[i].RoomTypes.Count(r => r == 8)} crew {W.Ships[i].SailorCount}/{R.Ships.RequiredCrew(W.Ships[i])}"))}]");
+        return false;
+    }
     private int _huntFleet = -1;
     private long _chaseDay;
     private int _chaseFiredStep = -999, _chaseUpdStep = -999;
@@ -39,11 +86,14 @@ public sealed partial class HuameiRunner
     private void PlanHuntPort(int town, List<PortOrder> orders)
     {
         Note($"[HUNT] d{_bs.ElapsedDays} port {_bs.TownName(town)} gold {_bs.Gold:N0} ships {_bs.ShipCount} hull {_nav.MinHullRatio():F2} | {HouseState(HuntForce)}");
+        if (HuntRefit && !_refitDone && WarRefit(town, orders)) return;
         if (_bs.PlayerShips.Any(s => s.SailorCount < R.Ships.RequiredCrew(s)) && HasFacility(town, FTavern))
             orders.Add(NewOrder(town, OrderKind.RecruitSailors, "crew", allowTreatAll: true));
         if (_nav.MinHullRatio() < 0.9) orders.Add(NewOrder(town, OrderKind.RepairAll, "repair"));
         var (px, py) = (W.TownStatics[town].MapX, W.TownStatics[town].MapY);
-        int target = HouseFleets(HuntForce).Where(i => FleetAtSea(W.Fleets[i]))
+        // HM_HUNT_LEADER=1: always go for the leader fleet, parked or not (a parked fleet can be engaged from 96..191 px, Loop.cs:143-157)
+        int leaderFleet = HuntLeader ? HouseFleets(HuntForce).Where(i => W.Fleets[i].CommanderPersonId == W.Forces[HuntForce].LeaderPersonId).DefaultIfEmpty(-1).First() : -1;
+        int target = leaderFleet >= 0 ? leaderFleet : HouseFleets(HuntForce).Where(i => FleetAtSea(W.Fleets[i]))
             .OrderBy(i => PassMap.PixelDistance(px, py, W.Fleets[i].PosX, W.Fleets[i].PosY)).DefaultIfEmpty(-1).First();
         if (target < 0) { PlanEconPort(town, orders); return; }
         _huntFleet = target; _chaseDay = _bs.ElapsedDays;
@@ -57,7 +107,7 @@ public sealed partial class HuameiRunner
     {
         if (_huntFleet < 0) return false;
         Fleet cf = W.Fleets[_huntFleet];
-        if (!FleetAtSea(cf) || _bs.ElapsedDays - _chaseDay > 40 || _nav.MinHullRatio() < 0.5 || _nav.SailableDays() < 6)
+        if ((!FleetAtSea(cf) && !(HuntLeader && FleetAlive(cf))) || _bs.ElapsedDays - _chaseDay > 40 || _nav.MinHullRatio() < 0.5 || _nav.SailableDays() < 6)
         {
             Note($"[HUNT] d{_bs.ElapsedDays} stop chase #{_huntFleet} (atSea={FleetAtSea(cf)} hull {_nav.MinHullRatio():F2} sail {_nav.SailableDays()}) | {HouseState(HuntForce)}");
             _huntFleet = -1; _combat.Clear();
@@ -69,7 +119,7 @@ public sealed partial class HuameiRunner
         }
         (int fx, int fy) = _nav.FleetPos();
         double dist = PassMap.PixelDistance(fx, fy, cf.PosX, cf.PosY);
-        if (dist <= 95 && _bs.Steps - _chaseFiredStep > 35)
+        if (dist <= (HuntLeader ? 185 : 95) && _bs.Steps - _chaseFiredStep > 35)
         {
             for (int s = 1; s < W.BattleParticipantSlots.Length; s++)
                 if (W.BattleParticipantSlots[s].FleetId == _huntFleet)
@@ -80,6 +130,12 @@ public sealed partial class HuameiRunner
                     _ui.Do(new SelectBattleTarget("npc_fleet", _huntFleet), "engage hunt target");
                     return true;
                 }
+        }
+        if (HuntLeader && !FleetAtSea(cf) && dist <= 185)
+        {
+            if (_bs.Steps - _chaseUpdStep >= 200) { _chaseUpdStep = _bs.Steps; Note($"[HUNT] d{_bs.ElapsedDays} wait near parked #{_huntFleet} dist {dist:F0} mode {cf.ActionOrderMode} | {HouseState(HuntForce)}"); }
+            if ((W.PlayerFleetNavControlFlags & 4) == 0) { _ui.Do(new ToggleAnchor(true), "anchor near parked leader"); return true; }
+            _pendingIdle = 4; return false;
         }
         if (_bs.Steps - _chaseUpdStep >= 25)
         {

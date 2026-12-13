@@ -210,6 +210,8 @@ public sealed class NavalBattleController
                 _fight = !preserveStores && (kiteDominant || (my >= en * Engage && HullRatio(me) > 0.6))
                          && (trueEnemyFlag == null || MyRange(w) >= GunRange(w, trueEnemyFlag) + 2);
             }
+            // UW4BOT_FORCE_FIGHT=1 (claude line, house-removal test): always fight while our flagship is healthy
+            if (ForceFight && HullRatio(me) > 0.3 && !preserveStores) { _fight = true; boardable = false; _boardFlag = false; }
             // The ghost ship (type 38): contact does no harm and it cannot be boarded; E29 (-> E299/E296/E102 #180) needs a win or it fleeing.
             if (enemyFlag0.ShipTypeId == 38 && HullRatio(me) > 0.3) { _fight = true; _boardFlag = false; _ghostFight = true; }
             // claude line: sea monsters (the E105 shark) like the ghost: orbit 40..range, never touch (a touch pushes it out past the 192 px boundary)
@@ -668,6 +670,7 @@ public sealed class NavalBattleController
         return flee;
     }
 
+    private static readonly bool ForceFight = Environment.GetEnvironmentVariable("UW4BOT_FORCE_FIGHT") == "1";
     private static readonly bool BattleCollide = Environment.GetEnvironmentVariable("UW4BOT_BATTLECOLLIDE") == "1";
 
     private bool DangerousLongRange(int shipSlot)
