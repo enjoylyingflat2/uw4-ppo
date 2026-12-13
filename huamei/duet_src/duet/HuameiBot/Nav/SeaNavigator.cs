@@ -408,7 +408,9 @@ public sealed partial class SeaNavigator
         else
         {
             target = NextWaypoint(x, y, dest);
-            desired = ChooseHeading(x, y, Sail.DirectionTo(x, y, target.X, target.Y), heading);
+            int toward = Sail.DirectionTo(x, y, target.X, target.Y);
+            // FOLLOWPATH: keep the planned heading unless it is far worse than tacking toward the node (planned wind != wind met).
+            desired = FollowPath && EstimateSpeed(toward, x, y) >= 0.6 * BestVmg(toward, x, y) ? toward : ChooseHeading(x, y, toward, heading);
         }
         if (Unfreeze(x, y) is int free)
         {
@@ -1589,6 +1591,8 @@ public sealed partial class SeaNavigator
     // UW4SR_DEADZONE=1: Core TurnSail (OceanFlow.cs:149-151) does not apply LinkedSailAngle, so sail angles 64..192 are reachable;
     // there CalcShipRawSpeed takes the lateen-only branch with full weight (about +10% thrust for an all-lateen rig).
     private static readonly bool DeadZone = Environment.GetEnvironmentVariable("UW4SR_DEADZONE") == "1";
+    // UW4SR_FOLLOWPATH=1: steer straight at the next path node (no per-step tacking); meant for UW4SR_WIND_ASTAR paths, which already zigzag.
+    private static readonly bool FollowPath = Environment.GetEnvironmentVariable("UW4SR_FOLLOWPATH") == "1";
     // UW4SR_DEADZONE=2: dead-zone sail angles only on open water (steady heading; turning the rudder pushes the angle back out).
     private static readonly bool DeadZoneOpen = Environment.GetEnvironmentVariable("UW4SR_DEADZONE") == "2";
     private bool DeadZoneAt(int x, int y) => DeadZone || (DeadZoneOpen && OpenWater(x, y));
