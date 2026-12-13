@@ -209,6 +209,10 @@ public sealed partial class HuameiRunner
         }
         if (idx != _stepIdx)
         {
+            // Live steps never log "done": count leaving a finished step as done for HM_STOP_AT
+            if (_stopAt == null && _stepIdx >= 0 && _stepIdx < _route.Count && _route[_stepIdx].Live && _route[_stepIdx].Done()
+                && Environment.GetEnvironmentVariable("HM_STOP_AT") is { Length: > 0 } sl && _route[_stepIdx].Name.StartsWith(sl))
+                _stopAt = $"stop-at {_route[_stepIdx].Name} day {_bs.ElapsedDays}";
             _stepIdx = idx;
             _searchTries = 0;
             if (Cur is RouteStep n)

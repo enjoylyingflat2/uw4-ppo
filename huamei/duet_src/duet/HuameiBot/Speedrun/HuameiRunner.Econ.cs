@@ -36,7 +36,7 @@ public sealed partial class HuameiRunner
             if (Cur is RouteStep ws && WaitKnob(ws.Name) is int k && _waitedAt.GetValueOrDefault(ws.Name) < k && HasFacility(town, FInn))
             {
                 _waitedAt[ws.Name] = _waitedAt.GetValueOrDefault(ws.Name) + 1;
-                orders.Add(NewOrder(town, OrderKind.RestAtInn, $"branch wait {_waitedAt[ws.Name]}/{k} at {ws.Name}"));
+                orders.Add(NewOrder(town, OrderKind.RestAtInn, $"wait (branch) {_waitedAt[ws.Name]}/{k} at {ws.Name}"));
                 return;
             }
             PlanRoutePort(town, orders);
