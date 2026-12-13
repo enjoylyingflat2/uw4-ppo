@@ -32,6 +32,7 @@ public sealed partial class HuameiRunner
     private int _autoHop;
     private readonly HashSet<int> _autoSigned = new();
     private bool _autoTestDeck, _autoTestHull;
+    private readonly System.Collections.Generic.HashSet<int> _autoRigged = new();
     private void PlanPort(int town, List<PortOrder> orders)
     {
         // HM_DUMP_ROUTES=path (experiment): write the autosail route graph and town names once, then stop
@@ -51,7 +52,7 @@ public sealed partial class HuameiRunner
             if (_autoHop < hops.Length - 1 && town == hops[_autoHop])
             {
                 if (_autoTestStart >= 0) { Note($"[AUTOTEST] arrive {town} ticks {W.WorldTick - _autoTestStart}"); }
-                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SOLO") == "1" && _bs.ShipCount > 1)
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SOLO") == "1" && _bs.ShipCount > 1 && HasFacility(town, 2))
                 {
                     int sell = ShipIds().First(id => id != FlagshipId());
                     orders.Add(NewOrder(town, OrderKind.SellShip, $"autotest solo sell #{sell}", targetShipId: sell)); return;
@@ -59,6 +60,21 @@ public sealed partial class HuameiRunner
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_SIGN") == "1" && _planner.Share(town) <= 0 && HasFacility(town, FGov) | HasFacility(town, 6) && _autoSigned.Add(town))
                 { orders.Add(NewOrder(town, OrderKind.ContractTown, $"autotest open {_bs.TownName(town)}", maxBags: 1, reserveGold: 8_000)); return; }
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_DECK") == "1" && !_autoTestDeck) { _autoTestDeck = true; orders.Add(NewOrder(town, OrderKind.ApplyDeck, "autotest deck")); return; }
+                // HM_AUTOTEST_RIGALL=1: give every ship the fast rig (existing masts -> 13, bow sail on mid/large, stern sail on large); autosail uses the fleet average.
+                if (Environment.GetEnvironmentVariable("HM_AUTOTEST_RIGALL") == "1" && HasFacility(town, 2))
+                {
+                    foreach (int sid in ShipIds())
+                    {
+                        var sh = W.Ships[sid];
+                        int size = R.Ships.SizeClass(sh);
+                        byte[] want = sh.SailConfig.Take(3).Select(b => (byte)((b & 1) != 0 ? 13 : 0)).ToArray();
+                        int hull = (sh.EquipmentFlags & ~((1 << 0) | (1 << 6) | (1 << 8) | (1 << 1) | (1 << 7))) | (size >= 1 ? 1 : 0) | (size == 2 ? 2 : 0);
+                        if ((sh.SailConfig.Take(3).SequenceEqual(want) && sh.EquipmentFlags == hull) || !_autoRigged.Add(sid)) continue;
+                        Note($"[AUTOTEST] rig #{sid} t{sh.ShipTypeId} [{string.Join(",", sh.SailConfig)}]/{sh.EquipmentFlags} -> [{string.Join(",", want)}]/{hull}");
+                        orders.Add(NewOrder(town, OrderKind.RemodelShip, $"autotest rig #{sid}", targetShipId: sid, desiredSails: want, desiredHullFlags: hull));
+                        return;
+                    }
+                }
                 // HM_AUTOTEST_HULL=bits: remodel the flagship's bow/stern slot first (1 = bow sail, 2 = stern sail, 3 = both).
                 if (Environment.GetEnvironmentVariable("HM_AUTOTEST_HULL") is { Length: > 0 } hb && !_autoTestHull && HasFacility(town, 2))
                 {
