@@ -288,9 +288,13 @@ public sealed partial class HuameiRunner
         yield return FlagTypeStep(26, () => !Gone(force) && !_houseSqueezed.Contains(force) && HasHannibal() && HouseTownsB(force).Any(FullyHeld)) with { Name = $"旗艦換 26 型（壞話開缺口 #{force}）" };
         yield return OpenStep(force);
         yield return WarStep(force, town);
-        yield return SqueezeB(force) with { Ready = () => WarPending(force) || AtWar(force) && HouseTownsB(force).Any(t => !HousePortDone(force, t) && (!FullyHeld(t) || CanSlander())), Done = () => Gone(force) || _houseSqueezed.Contains(force) || (HouseTownsB(force).All(t => HousePortDone(force, t)) || Frozen(force)) && _houseSqueezed.Add(force) };
-        yield return HouseTruceStep(force, town);
-        yield return GoodwillStep(force, town);
+        var sq = SqueezeB(force) with { Ready = () => WarPending(force) || AtWar(force) && HouseTownsB(force).Any(t => !HousePortDone(force, t) && (!FullyHeld(t) || CanSlander())), Done = () => Gone(force) || _houseSqueezed.Contains(force) || (HouseTownsB(force).All(t => HousePortDone(force, t)) || Frozen(force)) && _houseSqueezed.Add(force) };
+        yield return sq;
+        // a squeeze that can go no further (no staff room, the rest held by others) must not leave the war running behind us
+        // Done only after the squeeze: checked ahead of time (earlier steps not ready) "not at war" would mark them done for good
+        yield return HouseTruceStep(force, town) with { Done = () => Gone(force) || !AtWar(force) && _houseSqueezed.Contains(force), Ready = () => !Gone(force) && AtWar(force) && (_houseSqueezed.Contains(force) || !sq.Done() && !sq.Ready!() && Note2($"[SQZ-STUCK] d{_bs.ElapsedDays} #{force}") && _houseSqueezed.Add(force)) };
+        var gw = GoodwillStep(force, town);
+        yield return gw with { Done = () => Gone(force) || _houseSqueezed.Contains(force) && gw.Done() };
         if (!slander) yield break;
         yield return FlagTypeStep(26, () => !Gone(force) && _houseSqueezed.Contains(force) && HasHannibal());
         yield return SlanderStep(force, region);
@@ -581,21 +585,31 @@ public sealed partial class HuameiRunner
 
     private int CapitalOf(int force) => (int)W.Forces[force].CapitalTownId;
 
-    private bool Gone(int force) => W.Forces[force].CapitalTownId == Uw4Constants.NO_TOWN || W.Forces[force].OverlordForceId == PF;
+    // a squeezed capital can drop to NO_TOWN for a while and come back: gone only when no share is left anywhere
+    private bool Gone(int force) => W.Forces[force].CapitalTownId == Uw4Constants.NO_TOWN && ForceTowns(force).Length == 0 || W.Forces[force].OverlordForceId == PF;
 
     private readonly HashSet<(int Cid, int Town)> _goodsBan = new();
     private readonly HashSet<(int Cid, int Day)> _goodsRefit = new();
     private readonly Dictionary<(int Cid, int Town), int> _goodsTries = new();
+    private readonly Dictionary<(int Cid, int Town), long> _goodsPause = new();
+    /// <summary>On any port visit: top up the St George delivery crates where the market is known to list them and we hold a share.</summary>
+    private void SideGoods(int town, List<PortOrder> o)
+    {
+        if (Played(269) && !Flag(33)) return;
+        foreach (var (cid, n, ev) in new[] { (93, 5, 291), (90, 5, 292), (91, 2, 293) })
+            if (!Played(ev) && _port.CratesOf(cid) < n && _port.SeenSells.Contains((cid, town)) && R.Town.GetPlayerShare(town) > 0 && CargoRooms() > CratesAboard())
+                o.Add(NewOrder(town, OrderKind.TradeSingleVisit, $"goods:{cid}x{n}", targetItemId: cid, maxBags: n, reserveGold: 20_000));
+    }
 
     private bool GoodsTownOk(int cid, int t)
-        => !_goodsBan.Contains((cid, t)) && TownQueries.IsActive(W, t) && (R.Town.GetPlayerShare(t) > 0 || _port.AvailableShareRoom(t) > 0);
+        => !_goodsBan.Contains((cid, t)) && !(_goodsPause.TryGetValue((cid, t), out long pu) && _bs.ElapsedDays < pu) && TownQueries.IsActive(W, t) && (R.Town.GetPlayerShare(t) > 0 || _port.AvailableShareRoom(t) > 0);
 
     /// <summary>Buy crates of one commodity at the nearest candidate town where Li holds or can contract a share.</summary>
     /// <summary>The listed towns; when none can sell any more (no share room left), any western town (bans prune non-sellers).</summary>
     private int[] GoodsTowns(int cid, int[] towns)
     {
         var ok = towns.Where(t => GoodsTownOk(cid, t)).ToArray();
-        return ok.Length > 0 ? ok : RegionTownsB(0).Concat(RegionTownsB(1)).Concat(RegionTownsB(2)).Where(t => GoodsTownOk(cid, t)).ToArray();
+        return ok.Length > 0 ? ok : _port.SeenSells.Where(x => x.Cid == cid).Select(x => x.Town).Where(t => GoodsTownOk(cid, t)).ToArray();
     }
     private RouteStep GoodsStep(string name, int cid, int crates, int[] towns, Func<bool>? skip = null)
         => new(name, () => (skip?.Invoke() ?? false) || _port.CratesOf(cid) >= crates,
@@ -620,11 +634,18 @@ public sealed partial class HuameiRunner
                 int sh = R.Town.GetPlayerShare(here);
                 int tries = _goodsTries.TryGetValue((cid, here), out int k) ? k + 1 : 1;
                 _goodsTries[(cid, here)] = tries;
-                if (tries > 3) { _goodsBan.Add((cid, here)); Note($"[GOODS-BAN] {cid} at {_bs.TownName(here)}"); return; }
+                bool sells = _port.SeenSells.Contains((cid, here));
+                if (tries > 3 && !sells) { _goodsBan.Add((cid, here)); Note($"[GOODS-BAN] {cid} at {_bs.TownName(here)}"); return; }
+                // the market lists it but is sold out: rest a day for the restock (no inn: SideGoods tops it up when passing by)
+                if (sells && tries > 1 && tries % 2 == 0)
+                {
+                    if (HasFacility(here, FInn) && tries < 14) { o.Add(NewOrder(here, OrderKind.RestAtInn, $"wait (restock {cid})")); return; }
+                    _goodsPause[(cid, here)] = _bs.ElapsedDays + 120; _goodsTries[(cid, here)] = 0; Note($"[GOODS-PAUSE] {cid} at {_bs.TownName(here)}"); return;
+                }
                 Note($"[GOODS-STEP] d{_bs.ElapsedDays} {_bs.TownName(here)} cid {cid} have {_port.CratesOf(cid)}/{crates} share {sh} room {_port.AvailableShareRoom(here)}");
                 if (sh <= 0) o.Add(NewOrder(here, OrderKind.ContractTown, $"contract for {cid}", maxBags: 30, reserveGold: 20_000));
                 o.Add(NewOrder(here, OrderKind.TradeSingleVisit, $"goods:{cid}x{crates}", targetItemId: cid, maxBags: crates, reserveGold: 20_000));
-            }, Ready: () => GoodsTowns(cid, towns).Length > 0);
+            }, Ready: () => !(Played(269) && !Flag(33)) && GoodsTowns(cid, towns).Length > 0); // never break the timed Ceuta leg
 
     private RouteStep SearchStep(string name, int item, Func<bool>? ready = null)
         => new(name, () => OwnsItem(item), _ => -1, SeaPoint: () => (W.Items[item].PosX, W.Items[item].PosY), SearchItem: item, Ready: ready);
@@ -662,10 +683,12 @@ public sealed partial class HuameiRunner
         // once Hannibal is on (slander opens the full ports). Its leader is met by E51 on the first San Juan visit (q96 d915).
         if (EarlyHouses.Contains(19))
         {
-            Func<bool> armed = () => W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111);
+            // after the Med proof (HM_EARLY19_AFTER_MED=1): Ceuta runs at ~d600 before the Med pirates multiply (Ceuta after d1000 failed 10+ times)
+            bool afterMed = EnvInt("HM_EARLY19_AFTER_MED", 1) == 1;
+            Func<bool> armed = () => W.GetPerson((int)W.ProtagonistId).EquippedItems.Contains((byte)111) && (!afterMed || OwnsItem(149));
             list.Add(OceanRefitStep("橫渡大西洋前改補給艙（早除 #19）", -1, 0, () => armed() && !LeaderMet(19)));
             list.Add(new("聖約翰見 #19 首領（E51）", () => LeaderMet(19) || Gone(19), _ => SanJuan, (h, o) => { }, Ready: armed));
-            list.AddRange(HouseBlock(19, Havana, 6, slander: false));
+            list.AddRange(HouseBlock(19, Havana, 6, slander: false).Select(st => st with { Ready = st.Ready is { } r ? () => LeaderMet(19) && armed() && r() : () => LeaderMet(19) && armed() }));
         }
         list.AddRange(new RouteStep[] {
             FastShipStepAt(Seville, EnvInt("HM_MED_SHIP", 5), () => EnvInt("HM_MED_SHIP", 5) < 0 || Flag(33)),
@@ -679,6 +702,7 @@ public sealed partial class HuameiRunner
             EvStep("E269 伊斯坦堡公會", 269, Istanbul, FGuild, () => Played(268)),
             // the 30-day leg must not stop for supplies: holds beyond the story crates become supply rooms
             OceanRefitStep("休達往返前改補給艙", -1, 0, () => Played(269) && !Flag(33)),
+            FastFlagStep("休達", () => Played(269) && !Flag(33)),
             // E106 (leave Istanbul) starts the clock, E92 at Ceuta, E93 back at Istanbul within 30 days sets flag 33; a late
             // return asks to retry, so the leg repeats until it is fast enough.
             new("休達往返（30 天內）", () => Flag(33), here => PlayCount(106) > PlayCount(92) ? Ceuta : PlayCount(92) > PlayCount(93) ? Istanbul : here == Istanbul ? Ceuta : Istanbul,

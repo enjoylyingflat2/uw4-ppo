@@ -246,7 +246,7 @@ public sealed partial class HuameiRunner
             Note($"[PORT] d{_bs.ElapsedDays} {_bs.TownName(town)}({town}) gold={_bs.Gold:N0} sail={_nav.SailableDays()} fat={_bs.PlayerFleet.Fatigue} step={s?.Name} flagcrew={(_bs.PlayerFleet.ShipInstanceIds[0] is byte fq && fq != Uw4Constants.NO_SHIP ? $"{W.Ships[fq].SailorCount}/{R.Ships.RequiredCrew(W.Ships[fq])}" : "-")} crew={_bs.PlayerShips.Sum(x => (int)x.SailorCount)}/{_bs.PlayerShips.Sum(x => R.Ships.RequiredCrew(x))} w={_bs.PlayerShips.Sum(x => (int)x.Water)} f={_bs.PlayerShips.Sum(x => (int)x.Food)} sup={_bs.PlayerShips.Sum(x => x.RoomTypes.Count(r => r == 9))} arms={_port.CratesOf(93)}/{_port.CratesOf(90)}/{_port.CratesOf(91)} eaInf={Influence(5)} war17={AtWar(17)} ships={_bs.ShipCount} dip={R.Crew.FindFlagshipRolePerson(1)}");
             Housekeeping(town, orders);
             ReqHousekeeping(town, orders);
-            if (RouteB) TrimCrewB(town, orders);
+            if (RouteB) { TrimCrewB(town, orders); SideGoods(town, orders); }
         }
         if (s is { Econ: true })
         {

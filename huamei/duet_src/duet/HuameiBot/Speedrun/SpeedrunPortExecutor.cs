@@ -1157,6 +1157,7 @@ public sealed class SpeedrunPortExecutor
         if (o.Why.StartsWith("goods:"))
         {
             int cid = o.TargetItemId;
+            if (tv.Offers.Any(of => of.CommodityId == cid)) SeenSells.Add((cid, Town));
             if (_log.Count < 20000) _log.Add($"[GOODS] d{_bs.ElapsedDays} town {Town} want {cid}x{o.MaxBags} have {CratesOf(cid)}+{_goodsBought} offers [{string.Join(",", tv.Offers.Select(of => $"{of.CommodityId}:{of.Price}x{of.Remaining}"))}] empty {tv.CargoSlots.Count(c => c.IsRoom && c.CommodityId == null)} sel {tv.SelectedShipSlot}");
             int newCrates = tv.CargoSlots.Count(c => c.IsRoom && c.IsNewPurchase && c.CommodityId == cid);
             long left = (long)_bs.Gold - o.ReserveGold - tv.TotalExpense;
@@ -1435,6 +1436,8 @@ public sealed class SpeedrunPortExecutor
     /// <summary>Cargo rooms holding commodity cid across the player fleet.</summary>
     /// <summary>Story goods (deliveries): ordinary trading never sells them.</summary>
     public HashSet<int> KeepCids { get; } = new();
+    /// <summary>(commodity, town) pairs whose market listed the commodity (even sold out): worth waiting there for restock.</summary>
+    public readonly HashSet<(int Cid, int Town)> SeenSells = new();
     public int CratesOf(int cid)
     {
         int n = 0;

@@ -57,6 +57,7 @@ public sealed partial class HuameiRunner
             foreach (int hf in new[] { 4, 19, 12, 16 })
                 if (!Gone(hf) && (AtWar(hf) || _houseSqueezed.Contains(hf) || _openNeeded.Contains(hf)))
                     Note($"[HSHARE] d{_bs.ElapsedDays} #{hf} war {AtWar(hf)} " + string.Join(" ", HouseTownsB(hf).Select(t => $"T{t}:me{ShareOf(t, 3)}/h{ShareOf(t, hf)}/u{Unoccupied(t)}")));
+            if (_bs.ElapsedDays < 6) Note($"[ITEM4] home {W.Items[4].HomeTownId} flags {W.Items[4].Flags} pos {W.Items[4].PosX},{W.Items[4].PosY}");
             Note($"[MET] d{_bs.ElapsedDays} " + string.Join(" ", new[] { 4, 12, 16, 19 }.Select(f => $"#{f}:{(W.Forces[f].LeaderPersonId < 235 ? W.GetPerson(W.Forces[f].LeaderPersonId).TalkMark : -1)}/{W.Forces[f].TreasuryGold / 1000}k/" + string.Join(",", HouseTownsB(f).Select(t => ShareOf(t, f))))));
             Note($"[LV-M] d{_bs.ElapsedDays} hero sea {AbilityRules.ExpLevel(hp.SeaExp)} trade {AbilityRules.ExpLevel(hp.TradeExp)} scheme {R.Ability.GetPersonStat((int)W.ProtagonistId, 8, 19, 0)} #13 scheme {R.Ability.GetPersonStat(13, 8, 19, 0)} gold {_bs.Gold:N0}");
         }
