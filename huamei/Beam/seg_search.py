@@ -56,7 +56,7 @@ def main():
             env = {"HM_RESUME": snap, "HM_WAIT_AT": f"{m}:{k}", "HM_STOP_AT": m, "HM_WAIT_ALL": wait_all()}
             res = run(env, os.path.join(outdir, f"t{i}_k{k}.log"))
             stop = res.get("Stop", "")
-            day = int(stop.split("day ")[-1]) if stop.startswith("stop-at") else 10**6 + res.get("Days", 0)
+            day = int(stop.split("day ")[-1]) if stop.startswith("stop-at") or stop.startswith("ending") else 10**6 + res.get("Days", 0)
             return k, day, stop
         def wait_all():
             return ";".join(f"{p}:{v}" for p, v in chosen.items())

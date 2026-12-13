@@ -48,7 +48,7 @@ def step(outdir, tag, parent, m, k, nxt):
         day = int(re.search(r"_d(\d+)", files[0]).group(1))
         return day, os.path.join(d, files[0]), r.get("Stop", "")
     stop = r.get("Stop", "")
-    return (int(stop.split("day ")[-1]) if stop.startswith("stop-at") else INF), None, stop
+    return (int(stop.split("day ")[-1]) if stop.startswith("stop-at") or stop.startswith("ending") else INF), None, stop
 
 
 def main():
