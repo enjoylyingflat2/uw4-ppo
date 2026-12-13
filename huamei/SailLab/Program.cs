@@ -1,5 +1,5 @@
 // Sail lab: ship speed polars from the real Core formula (SailingRules.CalcShipRawSpeed via reflection, read-only).
-// For every ship type and every legal sail rig (masts that exist: square/lateen, top sail, jib; hull bits 0/1),
+// For every ship type and every legal sail rig (masts that exist: square/lateen, top sail, jib; hull bit 0 for medium/large, bit 1 for large only),
 // compute speed (fine px/tick) vs relative wind direction, with best manual sail angle and with auto trim.
 using System.Reflection;
 using Uw4.Bot.Harness;
@@ -41,6 +41,9 @@ foreach (var kv in types.OrderBy(k => k.Key))
             sc[masts[i]] |= (byte)(((c & 1) != 0 ? 2 : 0) | ((c & 2) != 0 ? 4 : 0) | ((c & 4) != 0 ? 8 : 0));
         }
         int eq = (code >> (3 * masts.Length)) & 3;
+        // Core remodel (RemodelSession.ApplyHullControl): bow sail bit 0 only size class >= 1, stern sail bit 1 only size class 2
+        int size = shipsR.SizeClass(new Ship { ShipTypeId = (byte)tid });
+        if ((eq & 1) != 0 && size < 1 || (eq & 2) != 0 && size < 2) continue;
         var sh = new Ship { ShipTypeId = (byte)tid, SailConfig = sc, EquipmentFlags = (ushort)eq, RoomTypes = new byte[31], SpecialFlags = 13 };
         sh.SailorCount = (ushort)shipsR.RequiredCrew(sh);
         long sum = 0, sumAuto = 0; int mn = int.MaxValue, mx = 0;
@@ -55,6 +58,6 @@ foreach (var kv in types.OrderBy(k => k.Key))
         double mean = sum / 64.0;
         if (mean > bestMean) { bestMean = mean; bestRig = string.Join(",", sc) + $" eq{eq}"; bMin = mn; bMax = mx; bAuto = sumAuto / 64.0; }
     }
-    string line = $"{tid,2} {jt[tid].Name} | {bestRig} | {bestMean:F0} / {bMin} / {bMax} | {bAuto:F0} | {bestMean * 48 / 128:F0}";
+    string line = $"{tid,2} size{shipsR.SizeClass(new Ship { ShipTypeId = (byte)tid })} {jt[tid].Name} | {bestRig} | {bestMean:F0} / {bMin} / {bMax} | {bAuto:F0} | {bestMean * 48 / 128:F0}";
     Console.WriteLine(line); rows.Add(line);
 }
