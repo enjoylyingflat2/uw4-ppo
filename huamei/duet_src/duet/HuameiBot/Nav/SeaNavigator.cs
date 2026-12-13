@@ -1306,10 +1306,11 @@ public sealed partial class SeaNavigator
         int cur = w.PlayerFleetSailAngle;
         int best = cur;
         long bestThrust = long.MinValue;
+        bool dz = DeadZoneAt(x, y);
         for (int k = -32; k <= 32; k++)
         {
             int a = (cur + 4 * k) & 255;
-            if (!DeadZone && a > 63 && a < 193) continue;
+            if (!dz && a > 63 && a < 193) continue;
             long t = Thrust(rb.Sailing, p, heading, a, sea);
             // 推力相同時取轉動次數少的
             if (t > bestThrust || (t == bestThrust && Math.Abs(k) < Math.Abs(SignedAngle(best - cur)) / 4))
@@ -1588,6 +1589,9 @@ public sealed partial class SeaNavigator
     // UW4SR_DEADZONE=1: Core TurnSail (OceanFlow.cs:149-151) does not apply LinkedSailAngle, so sail angles 64..192 are reachable;
     // there CalcShipRawSpeed takes the lateen-only branch with full weight (about +10% thrust for an all-lateen rig).
     private static readonly bool DeadZone = Environment.GetEnvironmentVariable("UW4SR_DEADZONE") == "1";
+    // UW4SR_DEADZONE=2: dead-zone sail angles only on open water (steady heading; turning the rudder pushes the angle back out).
+    private static readonly bool DeadZoneOpen = Environment.GetEnvironmentVariable("UW4SR_DEADZONE") == "2";
+    private bool DeadZoneAt(int x, int y) => DeadZone || (DeadZoneOpen && OpenWater(x, y));
     private double[]? _windCache; private (int, int, int, int) _windKey; private double _windMax;
     private Func<int, int, int, double> WindSpeedFunc(out double vmax)
     {
@@ -1628,9 +1632,10 @@ public sealed partial class SeaNavigator
         SailPower p = rb.Ships.SailPower(w.Ships[flagId]);
         SeaConditions sea = rb.Sailing.ConditionsAt(x, y);
         long bestT = 96;
+        bool dz = DeadZoneAt(x, y);
         for (int a = 0; a < 256; a += 4)
         {
-            if (!DeadZone && a > 63 && a < 193) continue;
+            if (!dz && a > 63 && a < 193) continue;
             bestT = Math.Max(bestT, Thrust(rb.Sailing, p, h, a, sea));
         }
         double t = bestT;
