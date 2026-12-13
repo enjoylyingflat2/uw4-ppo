@@ -192,7 +192,7 @@ public sealed class NavalBattleController
         }
         if (_fight == null)
         {
-            double my = Power(mine), en = Power(enemies);
+            double my = Power(mine) * MyPowerX, en = Power(enemies);
             // 迎戰條件：整體明顯優勢；或我方旗艦水手是敵旗艦的 2.5 倍以上（直接接舷拿下敵旗艦＝這場就贏了）。
             // Phase 3.8：主線主動獵殺（先確認過我方 ≥ 敵 1.35 倍才開戰）用 1.35 倍門檻、接舷看 1.6 倍水手。
             bool hunting = _combat.HuntFleet >= 0;
@@ -465,6 +465,8 @@ public sealed class NavalBattleController
     public bool StationFight { get; set; }
 
     private double Engage => PureRapidKite ? SpeedrunFlags.P8Engage : 1.8;
+    // UW4BOT_MYPOWER_X (claude line): scale our power estimate (it ignores crew skill; trained crews are far stronger than durability+sailors suggest).
+    private static readonly double MyPowerX = double.TryParse(Environment.GetEnvironmentVariable("UW4BOT_MYPOWER_X"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double mx) ? mx : 1.0;
 
     /// <summary>Core effective cannon range (NavalBattleRules.cs CanFireAndComputeCannonShot): gunner ability <=100 -> base-12, <=300 -> +ab/75, else +ab/30.</summary>
     private static int EffRange(int baseRange, int ab) => ab <= 100 ? baseRange - 12 : ab <= 300 ? baseRange + ab / 75 : baseRange + ab / 30;
