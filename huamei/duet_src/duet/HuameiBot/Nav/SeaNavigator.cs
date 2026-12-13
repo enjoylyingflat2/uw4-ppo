@@ -399,7 +399,7 @@ public sealed partial class SeaNavigator
         (int X, int Y) target;
         int desired;
         TrackLegProgress(x, y, dest);
-        if (TackLeg(x, y, dest) is int tack)
+        if (!FollowPath && TackLeg(x, y, dest) is int tack)
         {
             // Phase 3.7 長腿搶風：固定航向走 3～4 天（不追航點、不做卡點偵測——刻意不朝航點走）。
             desired = tack;
