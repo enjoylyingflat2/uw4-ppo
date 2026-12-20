@@ -78,7 +78,7 @@
 ## 4. Claude（Opus）幫手與 API 備援
 
 - 幫手：`claude -p "<任務>" --model claude-opus-5-5 --effort high --dangerously-skip-permissions`。
-- **包裝腳本：`powershell -NoProfile -File D:\UW4_PPO\tools\opus.ps1 "<任務>"`**（從 `D:\UW4_GAME\artifacts\neon\` 複製過來的同一支）。
+- **包裝腳本：`powershell -NoProfile -File D:\UW4_PPO\tools\opus.ps1 "<任務>"`**。
   - 旁邊有 `tools\prefer_api` 這個檔，所以**先走 API**，API 回「credit balance is too low」才改走 Max。
   - 主人要求先把 API 額度用完，**不要刪 `prefer_api`**。
   - `-Check` 可以看兩邊的登入狀態，`-ApiOnly` 只走 API。
@@ -100,26 +100,19 @@
   - 在本機打包成 linux-x64 自含執行檔（不用另裝 .NET），連同 data、saves 一起上傳。
   - 要用 Python 的 zipfile 壓縮：Windows 內建壓縮會寫入反斜線路徑。
   - Chrome 上傳工具一次最多約 10 MB，所以切成 tar.xz 分段，在 Colab 用 `cat part0* | tar xJ` 解開。
-  - 舊包和腳本在 `D:\UW4_GAME\artifacts\colab_pkg\`，是 Phase 4.4 的舊 Core，**Core 定版後要重打**。
+  - 12/05 的舊包已經過期並移除，要用時以最新版重新打包。
 - Colab 抓不了私人 GitHub 倉庫（需要 token，Claude 不能代輸），所以用上傳的。
 
 ## 6. 主程式（Core）怎麼取得
 
-- **一律用 `core-audit` 的最新版**（主人 12/09 定）：Dot A 一直在修，最新版修好的東西多，主程式就以它為準。不要長期釘在舊 commit；每次開工、打 Colab 包、跑正式比較前先 `fetch`，換到最新版再重跑相關驗收。報告和動作帶要記下用的是哪個 commit。
-- 倉庫 `enjoylyingflat2/uw4-game`，Dot A 在 `core-audit` 分支修，**還沒定版**。七角驗收 4/7（伍丁、拉斐爾、蒂雅、赫德拉姆已通關；麗璐、華梅、杏太郎還在跑）。
-- 本機 `D:\UW4_GAME`：master 是乾淨的舊版。要拿最新 Core：
-  ```powershell
-  git -C D:\UW4_GAME fetch origin
-  git -C D:\UW4_GAME worktree add D:\UW4_PPO_core origin/core-audit
-  ```
-  或直接讀 `git show origin/core-audit:<路徑>`。
+- **一律用 `uw4-game` 的 `master` 最新版**（12/20 主人重申：UW4 的東西都要是最新的）。本機就是 `D:\UW4_GAME`，開工前先 `git -C D:\UW4_GAME pull --ff-only`。報告和動作帶要記下用的是哪個 commit。
+- 本機不留舊版遊戲。bot 用的發行版 `release/core-1216`（`f65a9713`）規則核心和 master 相同。
 - 跑 Bot、重播、測試（在 uw4-game 的 checkout 裡）：
   ```
   dotnet run --project src/Uw4.Bot -c Release -- quest --heroes 3 --max-days 300 --seed 101 --max-steps 30000 --minutes 3 --out <out.md> --logdir <dir> --record <tape.json>
   dotnet run --project src/Uw4.Bot -c Release -- tape-replay <tape.json>
   dotnet test src/Uw4.Core.Tests/Uw4.Core.Tests.csproj -c Release
   ```
-- 精簡版原始碼 ZIP（不含圖檔音效，已確認能編譯）：`D:\UW4_GAME\artifacts\dot_upload\`，是 12/09 `5428524b` 的快照。
 
 ## 7. 強化學習的現況
 
